@@ -175,13 +175,28 @@ export class Ateliers {
     }
   }
 
-  lancer<C extends Commande>(commande: C, delai: number, qui: string | null = null): Promise<ReponseA<C>> {
+  /** Abandonne un travail qui attend, ou arrête le processus qui s'en occupe. */
+  private abandonner(travail: Travail): void {
+    const raison = new ErreurMoteur('arret', 'stopped');
+    const poste = this.postes.find((p) => p.travail === travail);
+    if (poste) return this.renvoyer(poste, raison);
+    const rang = this.file.indexOf(travail);
+    if (rang < 0) return;
+    this.file.splice(rang, 1);
+    this.quitter(travail.qui);
+    travail.echouer(raison);
+  }
+
+  lancer<C extends Commande>(commande: C, delai: number, qui: string | null = null, arret?: AbortSignal): Promise<ReponseA<C>> {
+    if (arret?.aborted) return Promise.reject(new ErreurMoteur('arret', 'stopped'));
     const siennes = qui === null ? 0 : this.file.filter((t) => t.qui === qui).length;
     if (this.file.length >= (this.options.attenteMax ?? 60) || siennes >= ATTENTE_PAR_PERSONNE) {
       return Promise.reject(new ErreurMoteur('surcharge', 'queue full'));
     }
     return new Promise((reussir, echouer) => {
-      this.file.push({ commande, delai, qui, reussir, echouer });
+      const travail: Travail = { commande, delai, qui, reussir, echouer };
+      this.file.push(travail);
+      arret?.addEventListener('abort', () => this.abandonner(travail), { once: true });
       this.avancer();
     });
   }

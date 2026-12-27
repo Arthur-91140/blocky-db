@@ -8,7 +8,7 @@ import type { Cellule, Resultat } from '../commun/resultat.ts';
 import { avecClient, oublier } from './clients.ts';
 import type { Poste } from './clients.ts';
 import { traduireErreurPg } from './erreurs.ts';
-import type { CommandeExecuterPg, CommandePg, ReponsesPg } from './protocole.ts';
+import type { CommandeArreter, CommandeExecuterPg, CommandePg, ReponsesPg } from './protocole.ts';
 import { TYPES_CONNUS, enCellulePg } from './valeurs.ts';
 
 type Prise = pg.Connection & {
@@ -141,7 +141,7 @@ async function lancer(p: Poste, sql: string, { lignesMax, poidsMax, complet }: C
   };
 }
 
-async function executer(p: Poste, c: CommandeExecuterPg): Promise<ReponsesPg['executer']> {
+async function executer(p: Poste, c: CommandeExecuterPg, arret: AbortSignal): Promise<ReponsesPg['executer']> {
   const resultats: Resultat[] = [];
   let rang = 0;
   const reglages = `SET statement_timeout = ${c.delai}; SET idle_in_transaction_session_timeout = ${c.delai + 10_000}`;
@@ -150,7 +150,12 @@ async function executer(p: Poste, c: CommandeExecuterPg): Promise<ReponsesPg['ex
       // Une première lecture fige le mode : plus rien ne peut alors rendre la transaction modifiable
       await p.client.query(`${reglages}; BEGIN ${c.ecriture ? '' : 'READ ONLY'}; SELECT 1`);
     } else await p.client.query(reglages);
-    for (; rang < c.instructions.length; rang++) resultats.push(await lancer(p, c.instructions[rang]!, c));
+    for (; rang < c.instructions.length; rang++) {
+      // Le serveur n'interrompt que ce qui tourne : entre deux instructions, c'est à nous de ne pas continuer
+      if (arret.aborted) throw new ErreurMoteur('arret', 'stopped');
+      resultats.push(await lancer(p, c.instructions[rang]!, c));
+    }
+    if (arret.aborted) throw new ErreurMoteur('arret', 'stopped');
     if (c.atomique) await p.client.query('COMMIT');
     else if ((await p.client.query<{ ouverte: string }>('SELECT now() <> statement_timestamp() AS ouverte')).rows[0]?.ouverte === 't') {
       throw new ErreurMoteur('transaction_ouverte', 'transaction left open');
@@ -160,7 +165,7 @@ async function executer(p: Poste, c: CommandeExecuterPg): Promise<ReponsesPg['ex
     // VACUUM, CREATE DATABASE et quelques autres refusent de tourner dans une transaction
     if ((e as { code?: string }).code === '25001' && c.atomique && c.ecriture && c.instructions.length === 1) {
       await p.client.query('ROLLBACK');
-      return executer(p, { ...c, atomique: false });
+      return executer(p, { ...c, atomique: false }, arret);
     }
     throw traduireErreurPg(e, { instruction: Math.min(rang, c.instructions.length - 1) }, c.delai);
   }
@@ -212,18 +217,18 @@ async function lireSchema(p: Poste, delai: number): Promise<TableSchema[]> {
   return tables.map((t) => t.table);
 }
 
-export async function repondrePg(c: CommandePg, localPermis: boolean): Promise<ReponsesPg[keyof ReponsesPg]> {
+export async function repondrePg(c: Exclude<CommandePg, CommandeArreter>, localPermis: boolean, arret: AbortSignal): Promise<ReponsesPg[keyof ReponsesPg]> {
   if (c.action === 'oublier') {
     oublier(c.cle);
     return { fait: true };
   }
-  return avecClient(c.acces, c.delai, localPermis, async (p) => {
+  return avecClient(c.acces, c.delai, localPermis, arret, async (p) => {
     try {
       switch (c.action) {
         case 'essayer':
           return { version: (await p.client.query<{ server_version: string }>('SHOW server_version')).rows[0]!.server_version };
         case 'executer':
-          return await executer(p, c);
+          return await executer(p, c, arret);
         case 'schema':
           return { tables: await lireSchema(p, c.delai) };
         case 'valider':

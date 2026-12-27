@@ -32,7 +32,8 @@ export interface Visiteur {
 export interface Source {
   dialecte: Dialecte;
   nom: string;
-  executer: (sql: string, plafonds: Plafonds) => Promise<BilanExecution>;
+  /** `arret` interrompt la requête en cours de route. */
+  executer: (sql: string, plafonds: Plafonds, arret?: AbortSignal) => Promise<BilanExecution>;
   schema: () => Promise<TableSchema[]>;
   /** Vérifie un script sans l'exécuter. */
   valider: (sql: string) => Promise<void>;
@@ -65,7 +66,7 @@ export class Sources {
     return {
       dialecte: 'sqlite',
       nom,
-      executer: (sql, plafonds) => this.sqlite.executer(cible, sql, limites, plafonds),
+      executer: (sql, plafonds, arret) => this.sqlite.executer(cible, sql, limites, plafonds, arret),
       schema: () => this.sqlite.schema(cible, limites),
       valider: (sql) => this.sqlite.valider(cible, sql, limites),
       annulables: async () => this.fichiers.combienDInstantanes(await cible.lecture()),
@@ -101,8 +102,8 @@ export class Sources {
     const s = this.surFichier(b.nom, { lecture: fichier, ecriture: fichier }, { ...PROFILS[u.profil], qui: u.id });
     return {
       ...s,
-      executer: async (sql, plafonds) => {
-        const bilan = await s.executer(sql, plafonds);
+      executer: async (sql, plafonds, arret) => {
+        const bilan = await s.executer(sql, plafonds, arret);
         if (bilan.ecrit) await this.importees.peser(b);
         return bilan;
       },

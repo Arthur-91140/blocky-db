@@ -59,7 +59,13 @@ export interface CommandeOublier {
   cle: string;
 }
 
-export type CommandePg = CommandeEssayer | CommandeExecuterPg | CommandeSchemaPg | CommandeValiderPg | CommandeOublier;
+/** Interrompt une demande déjà partie. Elle répondra elle-même qu'elle a été arrêtée. */
+export interface CommandeArreter {
+  action: 'arreter';
+  demande: number;
+}
+
+export type CommandePg = CommandeEssayer | CommandeExecuterPg | CommandeSchemaPg | CommandeValiderPg | CommandeOublier | CommandeArreter;
 
 export interface ReponsesPg {
   essayer: { version: string };
@@ -67,6 +73,7 @@ export interface ReponsesPg {
   schema: { tables: TableSchema[] };
   valider: { valide: true };
   oublier: { fait: true };
+  arreter: { fait: true };
 }
 export type ReponsePgA<C extends CommandePg> = ReponsesPg[C['action']];
 

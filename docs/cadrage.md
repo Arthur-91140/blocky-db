@@ -57,6 +57,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Synchronisation | En direct dès que le SQL est valide. Sinon les vues gardent leur dernier état correct |
 | Disposition | Panneaux libres. Au départ : visuel et SQL en haut, résultats sur toute la largeur en bas |
 | Requêtes | Plusieurs onglets, chacun avec ses vues et son résultat |
+| Arrêt | Une requête qui dure s'arrête d'un clic, en quittant la page ou en fermant son onglet. Une écriture arrêtée ne laisse rien à moitié fait, sauf si le script gère lui-même ses transactions |
 | Erreurs | Expliquées dans la langue de l'interface et montrées à l'endroit fautif, message d'origine dépliable |
 | Requêtes destructrices | Confirmation avec le nombre de lignes touchées, et retour en arrière sur SQLite |
 
@@ -80,6 +81,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Adresses | Internet seulement, en IPv4. Les adresses privées et locales sont refusées. En IPv6, rien ne distingue une machine du réseau local d'un serveur distant |
 | Isolation | Un processus à part, sans accès aux fichiers : un serveur mal intentionné ne peut pas faire tomber le site |
 | Partage | Douze liaisons ouvertes au plus par compte, pour qu'aucun ne prenne toutes celles du site |
+| Arrêt | Demandé au serveur distant par le protocole de PostgreSQL. S'il n'obéit pas en deux secondes, la liaison est coupée |
 | Chiffrement | TLS dès que possible, avertissement et confirmation sinon |
 
 ## L'IA

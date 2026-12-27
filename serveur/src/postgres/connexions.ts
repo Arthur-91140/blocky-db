@@ -145,12 +145,12 @@ export class Connexions {
         const instructions = preparer(sql, 'postgres').instructions.map((i) => i.texte);
         if (instructions.length) await this.lien.demander({ action: 'valider', acces: acces(), delai: PATIENCE_VALIDATION, instructions });
       },
-      executer: (sql, plafonds) => this.executer(c, acces(), sql, delai, plafonds),
+      executer: (sql, plafonds, arret) => this.executer(c, acces(), sql, delai, plafonds, arret),
       annulables: async () => 0,
     };
   }
 
-  private async executer(c: Connexion, acces: Acces, sql: string, delai: number, plafonds: Plafonds): Promise<BilanExecution> {
+  private async executer(c: Connexion, acces: Acces, sql: string, delai: number, plafonds: Plafonds, arret?: AbortSignal): Promise<BilanExecution> {
     const { instructions, ecrit, gereSesTransactions } = preparer(sql, 'postgres');
     if (instructions.length === 0) return { resultats: [], ecrit: false, annulables: 0 };
     for (const [instruction, { texte }] of instructions.entries()) {
@@ -162,7 +162,7 @@ export class Connexions {
     const { resultats } = await this.lien.demander({
       action: 'executer', acces, delai, instructions: instructions.map((i) => i.texte), ecriture: c.ecriture, atomique: !gereSesTransactions,
       lignesMax: plafonds.lignes, poidsMax: plafonds.poids, complet: plafonds.complet ?? false,
-    });
+    }, arret);
     return { resultats, ecrit: ecrit && c.ecriture, annulables: 0 };
   }
 }

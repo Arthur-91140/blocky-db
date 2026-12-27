@@ -59,6 +59,7 @@ export const fr = {
   execution: {
     executer: 'Exécuter',
     enCours: 'En cours…',
+    arreter: 'Arrêter',
     raccourci: 'Ctrl + Entrée',
     raccourciMac: '⌘ + Entrée',
   },
@@ -555,6 +556,7 @@ export const fr = {
     introuvable: 'Cette base n’existe pas ou plus.',
     trop: 'Le fichier est trop volumineux.',
     rienAExporter: 'Cette requête ne renvoie pas de tableau à exporter.',
+    arret: 'Requête arrêtée.',
     delai: (d: string) => `La requête a dépassé ${d} et a été arrêtée. Ajoutez un filtre ou une limite.`,
     memoire: 'La requête demandait trop de mémoire et a été arrêtée.',
     taille: 'La base atteindrait sa taille maximale. Rien n’a été modifié.',

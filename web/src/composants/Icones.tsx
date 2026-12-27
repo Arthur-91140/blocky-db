@@ -25,6 +25,12 @@ export const Lecture = () => (
   </svg>
 );
 
+export const Arret = () => (
+  <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden>
+    <path d="M0 0h10v10H0z" />
+  </svg>
+);
+
 export const Lune = () => (
   <svg {...commun} width="15" height="15" viewBox="0 0 16 16">
     <path d="M13.5 9.8A6 6 0 0 1 6.2 2.5 6 6 0 1 0 13.5 9.8z" />

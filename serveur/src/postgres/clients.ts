@@ -30,6 +30,13 @@ export interface Poste {
   types: Map<number, string>;
 }
 
+/** Ce que les types de pg ne disent pas de ses liaisons. */
+type LiaisonDArret = pg.Connection & {
+  connect: (port: number, hote: string) => void;
+  requestSsl: () => void;
+  cancel: (processus: number, cle: number) => void;
+};
+
 /** Retrouve la liaison d'où vient une exception que personne n'attendait. */
 export const enCause = new AsyncLocalStorage<Socket>();
 
@@ -56,13 +63,15 @@ function retirer(cle: string, p: Poste): void {
   p.prise.destroy();
 }
 
+const chiffrement = ({ hote, liaison }: Acces) => (liaison === 'claire' ? false : { servername: hote, rejectUnauthorized: liaison === 'verifiee' });
+
 async function ouvrir(acces: Acces, localPermis: boolean): Promise<Poste> {
   const adresse = await resoudre(acces.hote, localPermis);
   const prise = new Socket();
   const client = new pg.Client({
     host: adresse, port: acces.port, database: acces.base, user: acces.identifiant, password: acces.motDePasse, application_name: 'blocky-db',
     connectionTimeoutMillis: PATIENCE_CONNEXION, stream: () => prise,
-    ssl: acces.liaison === 'claire' ? false : { servername: acces.hote, rejectUnauthorized: acces.liaison === 'verifiee' },
+    ssl: chiffrement(acces),
     // Les valeurs restent en texte : c'est nous qui les lisons
     types: { getTypeParser: () => (v: unknown) => v as never },
   });
@@ -127,29 +136,79 @@ async function rendre(cle: string, p: Poste): Promise<void> {
   }
 }
 
+/** Attend un client. Si la demande est arrêtée pendant ce temps, il servira à la suivante. */
+function attendre(acces: Acces, localPermis: boolean, arret: AbortSignal): Promise<Poste> {
+  return new Promise((reussir, echouer) => {
+    const abandonner = () => echouer(new ErreurMoteur('arret', 'stopped'));
+    if (arret.aborted) return abandonner();
+    arret.addEventListener('abort', abandonner, { once: true });
+    prendre(acces, localPermis).then((p) => {
+      arret.removeEventListener('abort', abandonner);
+      if (arret.aborted) void rendre(acces.cle, p);
+      else reussir(p);
+    }, echouer);
+  });
+}
+
+/** Demande au serveur d'interrompre ce que fait ce client. Le protocole veut pour cela une liaison à part. */
+function interrompre(p: Poste, acces: Acces): void {
+  const { processID, secretKey } = p.client as unknown as { processID: number | null; secretKey: number };
+  // La même adresse, déjà vérifiée : le nom pourrait mener ailleurs entre-temps
+  const { remoteAddress, remotePort } = p.prise;
+  if (processID === null || !remoteAddress || !remotePort) return;
+  const prise = new Socket();
+  const ssl = chiffrement(acces);
+  const liaison = new pg.Connection({ stream: prise, ssl } as unknown as pg.ConnectionConfig) as LiaisonDArret;
+  const arreter = () => {
+    liaison.cancel(processID, secretKey);
+    liaison.stream.end();
+  };
+  // Sans réponse, la liaison d'origine sera coupée : inutile de s'acharner
+  liaison.on('error', () => prise.destroy());
+  prise.setTimeout(MARGE, () => prise.destroy());
+  liaison.once('connect', () => (ssl ? liaison.requestSsl() : arreter()));
+  liaison.once('sslconnect', arreter);
+  liaison.connect(remotePort, remoteAddress);
+}
+
 /** Prête un client, surveille sa durée et ce qu'il reçoit, puis le range. */
-export async function avecClient<T>(acces: Acces, delai: number, localPermis: boolean, faire: (p: Poste) => Promise<T>): Promise<T> {
-  const p = await prendre(acces, localPermis);
+export async function avecClient<T>(acces: Acces, delai: number, localPermis: boolean, arret: AbortSignal, faire: (p: Poste) => Promise<T>): Promise<T> {
+  const p = await attendre(acces, localPermis, arret);
   const depart = p.prise.bytesRead;
-  const fin = Date.now() + delai + MARGE;
+  let fin = Date.now() + delai + MARGE;
+  const arreter = () => {
+    fin = Math.min(fin, Date.now() + MARGE);
+    interrompre(p, acces);
+  };
+  arret.addEventListener('abort', arreter, { once: true });
   let coupure: ErreurMoteur | null = null;
   const ronde = setInterval(() => {
     if (Date.now() > fin) coupure = new ErreurMoteur('delai', `timeout after ${delai} ms`, { delai });
     else if (p.prise.bytesRead - depart > RECU_MAX) coupure = new ErreurMoteur('memoire', 'response too large');
     if (coupure) p.prise.destroy(coupure);
   }, 50);
+  // Un ordre d'arrêt arrivé trop tard interromprait la requête suivante : ce client ne ressert pas
+  const ranger = () => {
+    arret.removeEventListener('abort', arreter);
+    if (arret.aborted) retirer(acces.cle, p);
+    else void rendre(acces.cle, p);
+  };
   try {
     const r = await faire(p);
     clearInterval(ronde);
-    void rendre(acces.cle, p);
+    ranger();
     return r;
   } catch (e) {
     clearInterval(ronde);
+    if (arret.aborted) {
+      retirer(acces.cle, p);
+      throw new ErreurMoteur('arret', 'stopped');
+    }
     if (coupure) {
       retirer(acces.cle, p);
       throw coupure;
     }
-    void rendre(acces.cle, p);
+    ranger();
     throw e;
   }
 }

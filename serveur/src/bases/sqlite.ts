@@ -44,7 +44,7 @@ export class MoteurSqlite {
     this.fichiers = fichiers;
   }
 
-  async executer(cible: CibleSqlite, sql: string, limites: Limites, plafonds: Plafonds): Promise<BilanExecution> {
+  async executer(cible: CibleSqlite, sql: string, limites: Limites, plafonds: Plafonds, arret?: AbortSignal): Promise<BilanExecution> {
     const script = preparer(sql, 'sqlite');
     if (script.instructions.length === 0) return { resultats: [], ecrit: false, annulables: 0 };
     const commande = {
@@ -59,7 +59,7 @@ export class MoteurSqlite {
     if (!script.ecrit && !script.gereSesTransactions) {
       const fichier = await cible.lecture();
       try {
-        const { resultats } = await this.ateliers.lancer({ ...commande, fichier, ecriture: false, atomique: false }, limites.delai, limites.qui);
+        const { resultats } = await this.ateliers.lancer({ ...commande, fichier, ecriture: false, atomique: false }, limites.delai, limites.qui, arret);
         return { resultats, ecrit: false, annulables: await this.fichiers.combienDInstantanes(fichier) };
       } catch (e) {
         // Une écriture prise pour une lecture : on recommence avec les précautions d'usage
@@ -68,7 +68,7 @@ export class MoteurSqlite {
     }
 
     const fichier = await cible.ecriture();
-    const ecrire = () => this.ateliers.lancer({ ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions }, limites.delai, limites.qui);
+    const ecrire = () => this.ateliers.lancer({ ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions }, limites.delai, limites.qui, arret);
     // Un script qui valide lui-même en cours de route a pu écrire avant d'échouer
     const { resultats } = await this.ecrire(fichier, ecrire, script.gereSesTransactions);
     return { resultats, ecrit: true, annulables: await this.fichiers.combienDInstantanes(fichier) };

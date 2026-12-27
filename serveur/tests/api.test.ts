@@ -103,3 +103,46 @@ it('répond aux autres quand un visiteur occupe le serveur', async () => {
     await s.fermer();
   }
 });
+
+describe('arrêt d’une requête', () => {
+  const SANS_FIN = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n';
+  const execution = '00000000-0000-4000-8000-000000000001';
+  const pause = (ms: number) => new Promise((fin) => setTimeout(fin, ms));
+
+  it('rend la main tout de suite, sans rien modifier', async () => {
+    const [ana, bob] = [visiteur(), visiteur()];
+    await ana.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' });
+    await bob.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' });
+    const longue = ana.envoyer(`${EXEMPLE}/executer`, { sql: `DELETE FROM amis; ${SANS_FIN}`, execution });
+    await pause(400);
+    // Un autre visiteur ne peut rien arrêter, même en connaissant le repère
+    expect((await bob.envoyer(`${EXEMPLE}/arreter`, { execution })).json()).toEqual({ fait: false });
+    const debut = Date.now();
+    expect((await ana.envoyer(`${EXEMPLE}/arreter`, { execution })).json()).toEqual({ fait: true });
+    const r = await longue;
+    expect([r.statusCode, r.json().erreur.code]).toEqual([422, 'moteur_arret']);
+    expect(Date.now() - debut).toBeLessThan(2000);
+    expect((await ana.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT COUNT(*) FROM amis' })).json().resultats[0].lignes).toEqual([[412]]);
+    expect((await ana.envoyer(`${EXEMPLE}/arreter`, { execution })).json()).toEqual({ fait: false });
+  });
+
+  it.each(['executer', 'exporter'])('arrête aussi quand la page se ferme (%s)', async (action) => {
+    const s = await demarrer();
+    try {
+      const adresse = await s.app.listen({ port: 0, host: '127.0.0.1' });
+      const depart = new AbortController();
+      const corps = { sql: SANS_FIN, ...(action === 'exporter' ? { format: 'csv' } : {}) };
+      const longue = fetch(`${adresse}${EXEMPLE}/${action}`, {
+        method: 'POST', body: JSON.stringify(corps), headers: { 'content-type': 'application/json', origin: 'http://localhost:5173' }, signal: depart.signal,
+      }).then(() => 'répondu', () => 'fermée');
+      await pause(500);
+      depart.abort();
+      expect(await longue).toBe('fermée');
+      // Le seul processus est libre : la suite n'attend pas les 10 secondes permises
+      const suite = new Navigateur(s.app).envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' }).then((r) => r.statusCode);
+      expect(await Promise.race([suite, pause(3000)])).toBe(200);
+    } finally {
+      await s.fermer();
+    }
+  });
+});

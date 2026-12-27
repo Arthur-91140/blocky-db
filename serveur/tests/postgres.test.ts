@@ -10,6 +10,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ErreurMoteur } from '../src/commun/resultat.ts';
 import { estPublique, resoudre } from '../src/postgres/adresses.ts';
+import { repondrePg } from '../src/postgres/actions.ts';
 import { avecClient } from '../src/postgres/clients.ts';
 import { MOT_DE_PASSE, demarrer, inscrire } from './outils.ts';
 import type { Navigateur, Serveur } from './outils.ts';
@@ -215,7 +216,7 @@ it('ne laisse pas un compte prendre toutes les liaisons', async () => {
   const prises: Socket[] = [];
   const muet = await ecouter((prise) => prises.push(prise));
   const ouvrir = (compte: string, k: number) =>
-    avecClient({ cle: `${compte}:${k}`, compte, hote: '127.0.0.1', port: muet, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' }, 5000, true, async () => 'ouverte')
+    avecClient({ cle: `${compte}:${k}`, compte, hote: '127.0.0.1', port: muet, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' }, 5000, true, new AbortController().signal, async () => 'ouverte')
       .catch((e: ErreurMoteur) => e.code);
   const siennes = Array.from({ length: 13 }, (_, k) => ouvrir('ana', k));
   expect(await siennes[12]).toBe('surcharge');
@@ -230,13 +231,111 @@ it('ne laisse pas un compte prendre toutes les liaisons', async () => {
   expect(await suivante).toBe('connexion');
 });
 
-describe('serveur hostile', () => {
-  const trame = (genre: string, corps: Buffer) => {
-    const longueur = Buffer.alloc(4);
-    longueur.writeUInt32BE(corps.length + 4);
-    return Buffer.concat([Buffer.from(genre), longueur, corps]);
+const trame = (genre: string, corps: Buffer) => {
+  const longueur = Buffer.alloc(4);
+  longueur.writeUInt32BE(corps.length + 4);
+  return Buffer.concat([Buffer.from(genre), longueur, corps]);
+};
+const entrer = Buffer.concat([trame('R', Buffer.alloc(4)), trame('Z', Buffer.from('I'))]);
+
+describe('arrêt', () => {
+  const PROCESSUS = Buffer.from([0, 0, 0, 7, 0, 0, 0, 42]);
+  const ANNULATION = 80877102;
+
+  /** Imite un serveur qui répond aux réglages, puis ne finit jamais la requête. */
+  const lent = async (obeir: boolean) => {
+    const vu = { annulations: [] as Buffer[], requetes: 0 };
+    let principale: Socket;
+    const prises: Socket[] = [];
+    const adresse = await ecouter((prise) => {
+      prises.push(prise);
+      prise.once('data', (premier) => {
+        if (premier.readInt32BE(4) === ANNULATION) {
+          vu.annulations.push(premier.subarray(8, 16));
+          if (obeir) principale.write(Buffer.concat([trame('E', Buffer.from('SERROR\0C57014\0Mcanceling statement due to user request\0\0')), trame('Z', Buffer.from('E'))]));
+          return;
+        }
+        principale = prise;
+        prise.write(Buffer.concat([trame('R', Buffer.alloc(4)), trame('K', PROCESSUS), trame('Z', Buffer.from('I'))]));
+        prise.on('data', (d) => {
+          if (d[0] === 'Q'.charCodeAt(0)) prise.write(Buffer.concat([trame('C', Buffer.from('SET\0')), trame('Z', Buffer.from('T'))]));
+          else vu.requetes++;
+        });
+      });
+    });
+    return { vu, adresse, fermees: () => prises.every((p) => p.destroyed) };
   };
-  const entrer = Buffer.concat([trame('R', Buffer.alloc(4)), trame('Z', Buffer.from('I'))]);
+  const partir = (adresse: number, arret: AbortSignal) =>
+    repondrePg({
+      action: 'executer', delai: 20_000, instructions: ['SELECT pg_sleep(60)'], ecriture: true, atomique: true, lignesMax: 10, poidsMax: 1e6, complet: false,
+      acces: { cle: `arret:${adresse}`, compte: 'arret', hote: '127.0.0.1', port: adresse, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' },
+    }, true, arret).then(() => 'finie', (e: ErreurMoteur) => e.code);
+
+  it('demande au serveur d’interrompre la requête, puis ferme la liaison', async () => {
+    const { vu, adresse, fermees } = await lent(true);
+    const arret = new AbortController();
+    const requete = partir(adresse, arret.signal);
+    await expect.poll(() => vu.requetes).toBeGreaterThan(0);
+    arret.abort();
+    expect(await requete).toBe('arret');
+    expect(vu.annulations).toEqual([PROCESSUS]);
+    await expect.poll(fermees).toBe(true);
+  });
+
+  it('coupe la liaison si le serveur n’obéit pas', async () => {
+    const { vu, adresse, fermees } = await lent(false);
+    const arret = new AbortController();
+    const requete = partir(adresse, arret.signal);
+    await expect.poll(() => vu.requetes).toBeGreaterThan(0);
+    const debut = Date.now();
+    arret.abort();
+    expect(await requete).toBe('arret');
+    expect(Date.now() - debut).toBeLessThan(4000);
+    await expect.poll(fermees).toBe(true);
+  });
+
+  it('n’attend pas un serveur qui ne répond pas à la connexion', async () => {
+    const prises: Socket[] = [];
+    const muet = await ecouter((prise) => prises.push(prise));
+    const arret = new AbortController();
+    const requete = partir(muet, arret.signal);
+    await expect.poll(() => prises.length).toBe(1);
+    arret.abort();
+    expect(await requete).toBe('arret');
+    prises[0]!.destroy();
+  });
+
+  it('passe de la page jusqu’au serveur distant', async () => {
+    const n = await compte();
+    let retenue: Socket | null = null;
+    let annulations = 0;
+    const ERREUR = Buffer.concat([trame('E', Buffer.from('SERROR\0C57014\0Mcanceling statement due to user request\0\0')), trame('Z', Buffer.from('E'))]);
+    // Transmet tout à PGlite, sauf la requête trop longue, qu'il garde sans répondre
+    const relais = await ecouter((prise) => {
+      const suite = connect(port, '127.0.0.1');
+      suite.on('error', () => prise.destroy());
+      suite.pipe(prise);
+      prise.on('close', () => suite.destroy());
+      prise.on('data', (d) => {
+        if (d.length === 16 && d.readInt32BE(4) === ANNULATION) {
+          annulations++;
+          retenue?.write(ERREUR);
+        } else if (retenue === prise || d.includes('pg_sleep')) retenue = prise;
+        else suite.write(d);
+      });
+    });
+    const { id } = (await creer(n, { port: relais })).json().connexion;
+    const execution = '00000000-0000-4000-8000-000000000002';
+    const requete = n.envoyer(`/api/sources/pg:${id}/executer`, { sql: 'SELECT pg_sleep(60)', execution });
+    await expect.poll(() => retenue).not.toBeNull();
+    expect((await n.envoyer(`/api/sources/pg:${id}/arreter`, { execution })).json()).toEqual({ fait: true });
+    expect(erreur(await requete)).toEqual([422, 'moteur_arret', undefined]);
+    expect(annulations).toBe(1);
+    expect((await executer(n, id, 'SELECT 1')).resultats[0].lignes).toEqual([[1]]);
+  });
+});
+
+describe('serveur hostile', () => {
 
   it.each([
     ['des lignes que personne n’a demandées', trame('D', Buffer.from([0, 1, 0, 0, 0, 1, 65]))],
