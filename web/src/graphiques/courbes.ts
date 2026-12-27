@@ -4,7 +4,7 @@ import type { EChartsOption, SeriesOption } from 'echarts';
 import { AUTRES, cleDe, comparer, croiser, ecrireInstant, estCycle, instantDe, nombreDe as enNombre, separer, suivante } from '@blocky-db/graphiques';
 import type { Croisement, Donnees, Filtre, Pas, Periode, Sortie, Tranche, Valeur } from '@blocky-db/graphiques';
 import {
-  EFFACE, POLICE, axeDeValeurs, bulle, cadre, categorie, couleurDe, borneRonde, disposer, ecrire, estRetenue, filtreDe, formatDe, habiller, indexDe, infobulle, legende,
+  EFFACE, POLICE, axeDeValeurs, bulle, cadre, categorie, couleurDe, borneRonde, disposer, ecrire, estRetenue, filtreDe, formatDe, habiller, indexDe, infobulle, largeurDe, legende,
   mesuresDe, nomDe, px, ranger, titreDeCase,
 } from './contexte.ts';
 import type { Contexte, LigneBulle, Trace, Vise } from './contexte.ts';
@@ -173,8 +173,17 @@ function parCategories(c: Contexte): Trace {
     const bandeMin = couche ? px(c, 17) : suivies.some((s) => s.trace === 'barres') ? px(c, Math.min(40, 9 * (empilee ? 1 : suivies.filter((s) => s.trace === 'barres').length))) : 0;
     const defile = !c.fige && bandeMin > 0 && pasBande < bandeMin * 0.8 && avenir.length > 12;
     const curseur = defile ? px(c, couche ? 14 : 18) : 0;
+    const cr = croisees[n]!;
+    const etiquettes = f.etiquettes ?? 'auto';
+    const chiffrer = etiquettes === 'toutes' || (etiquettes === 'auto' && seule && suivies[0]!.trace === 'barres' && categories.length <= 14 && !multiple && pasBande >= px(c, couche ? 15 : 30));
+    // La plus longue barre touche parfois le bord : la valeur écrite à son bout a besoin de place
+    const bout = couche && chiffrer && !empilee && categories.length <= 200
+      ? Math.max(0, ...suivies.flatMap((s) => lire(cr, s).map((v) => (v === null ? 0 : largeurDe(ecrire(c, v, s.s.champ, { court: true }), px(c, 12)) + px(c, 6)))))
+      : 0;
+    // Debout, elle toucherait le nom de l'axe : ils ont chacun leur ligne
+    const dessus = !couche && chiffrer && !empilee && nomY ? px(c, 14) : 0;
     (grilles as Record<string, unknown>[]).push({
-      left: place.x, top: place.y, width: place.l - (couche ? curseur : 0), height: place.h - (couche ? 0 : curseur), outerBoundsMode: 'same', outerBoundsContain: 'all',
+      left: place.x, top: place.y + dessus, width: place.l - (couche ? curseur + bout : 0), height: place.h - dessus - (couche ? 0 : curseur), outerBoundsMode: 'same', outerBoundsContain: 'all',
       outerBoundsClampWidth: '35%', outerBoundsClampHeight: '35%',
     });
     const etiquette = etiqueter(c, avenir, x, pasBande);
@@ -200,7 +209,7 @@ function parCategories(c: Contexte): Trace {
         ...(enPart ? { max: 100, interval: 25, axisLabel: { ...axeDeValeurs(c, a, undefined).axisLabel, formatter: (v: number) => `${v}\u00a0%` } } : {}),
         ...(rang ? { splitLine: { show: false }, position: 'right' } : {}),
         ...(nom && (!multiple || a?.titre)
-          ? { name: nom, nameLocation: couche ? 'middle' : 'end', nameGap: px(c, 10), nameTextStyle: { color: c.couleurs.doux, fontSize: px(c, 12), fontFamily: POLICE, align: couche ? 'center' : rang ? 'right' : 'left' } }
+          ? { name: nom, nameLocation: couche ? 'middle' : 'end', nameGap: px(c, 10) + dessus, nameTextStyle: { color: c.couleurs.doux, fontSize: px(c, 12), fontFamily: POLICE, align: couche ? 'center' : rang ? 'right' : 'left' } }
           : {}),
       };
     };
@@ -221,9 +230,6 @@ function parCategories(c: Contexte): Trace {
       }, { type: 'inside', ...(couche ? { yAxisIndex: premierY } : { xAxisIndex: premierX }), zoomOnMouseWheel: false, moveOnMouseWheel: true, moveOnMouseMove: false, filterMode: 'none' });
     }
 
-    const cr = croisees[n]!;
-    const etiquettes = f.etiquettes ?? 'auto';
-    const chiffrer = etiquettes === 'toutes' || (etiquettes === 'auto' && seule && suivies[0]!.trace === 'barres' && categories.length <= 14 && !multiple && pasBande >= px(c, couche ? 15 : 30));
     const suites: Suite[] = [];
     for (const s of suivies) {
       const brutes = lire(cr, s);
