@@ -163,6 +163,7 @@ function Entree({ inscription, raison }: { inscription: boolean; raison?: string
           {inscription ? t.compte.connexion : t.compte.inscription}
         </button>
       </p>
+      <p><button type="button" className="lien" onClick={() => ouvrir({ genre: 'donnees' })}>{t.compte.donnees}</button></p>
     </form>
   );
 }
@@ -246,6 +247,28 @@ function Parametres({ compte }: { compte: Compte }) {
   );
 }
 
+const CONTACT = 'blocky-db@pruvost-rivière.fr';
+/** Même adresse, sous la forme que tous les logiciels de messagerie comprennent. */
+const CONTACT_TECHNIQUE = 'blocky-db@xn--pruvost-rivire-6jb.fr';
+
+/** Ce que le site garde, dit simplement. */
+function Donnees() {
+  const t = useTextes().donnees;
+  return (
+    <div className="donnees">
+      {t.parties.map(([titre, texte]) => (
+        <section key={titre}>
+          <h3>{titre}</h3>
+          <p>{texte}</p>
+        </section>
+      ))}
+      <p>
+        {t.contact} <a href={`mailto:${CONTACT_TECHNIQUE}`}>{CONTACT}</a>. {t.cnil}
+      </p>
+    </div>
+  );
+}
+
 export function FenetresCompte() {
   const t = useTextes().compte;
   const { fenetre, compte, ouvrir } = useCompte();
@@ -264,6 +287,8 @@ export function FenetresCompte() {
       return <Dialogue titre={t.choisir} fermer={fermer}><NouveauMotDePasse jeton={fenetre.jeton} /></Dialogue>;
     case 'parametres':
       return compte && <Dialogue titre={t.parametres} fermer={() => useCompte.getState().fenetre?.genre === 'parametres' && fermer()}><Parametres compte={compte} /></Dialogue>;
+    case 'donnees':
+      return <Dialogue titre={t.donnees} fermer={fermer}><Donnees /></Dialogue>;
     default:
       return null;
   }

@@ -308,6 +308,18 @@ export const en: Textes = {
     postgres: 'connect to PostgreSQL',
   },
 
+  donnees: {
+    parties: [
+      ['Without an account', 'A cookie links your browser to your own copy of the sample database, erased after a day without changes. Another one remembers your language. Your queries stay in your browser.'],
+      ['With an account', 'We keep your email address, a fingerprint of your password that cannot be turned back into it, your settings, your imported databases, your queries and your shared links. The password of a PostgreSQL connection is kept only if you ask for it, and it is encrypted.'],
+      ['With GitHub or Google', 'They send us your identifier and your confirmed email address, nothing more. They learn that you sign in here.'],
+      ['What we do not do', 'No advertising, no audience tracking, no resale. Your IP address is used to limit abuse and is not recorded.'],
+      ['Erasing', 'Deleting the account, in its settings, erases all of the above at once. A link shared without an account is erased after 90 days.'],
+    ],
+    contact: 'Data controller: Arthur Pruvost Rivière. For any question, or to exercise your rights of access and correction, write to',
+    cnil: 'You can also contact your data protection authority.',
+  },
+
   refus: {
     identifiants_incorrects: 'Wrong address or password.',
     email_non_verifie: 'Your address is not confirmed yet. We have just sent you the link again.',
