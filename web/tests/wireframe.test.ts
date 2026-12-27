@@ -1,8 +1,9 @@
 import { ecrireRequete, lire, planDe } from '@blocky-db/sql';
 import type { Etape, InstructionRequete, TableSchema } from '@blocky-db/sql';
+import { getViewportForBounds } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import { disposerSchema, hauteurDe } from '../src/schema/disposition.ts';
-import { descend, disposer } from '../src/wireframe/disposition.ts';
+import { descend, disposer, planEntier } from '../src/wireframe/disposition.ts';
 import { cheminDeLEtape, filles, niveauDuChemin, racineDe, requeteAu, requeteAutonome } from '../src/wireframe/niveaux.ts';
 import { positionDuChemin } from '../src/etat/liens.ts';
 
@@ -42,6 +43,24 @@ describe('rangement', () => {
     const { places, enColonnes } = disposer(p, taille, { largeur: 700, hauteur: 420 });
     expect(enColonnes).toBe(true);
     expect(descend(places['0:jointure:j']!, places['0:jointure:s']!)).toBe(true);
+  });
+});
+
+describe('cadrage', () => {
+  // Panneau relevé dans une fenêtre de 1440 × 900, à chaque zoom de l'affichage
+  it.each([[0.8, 755, 483], [1, 727, 466], [1.5, 695, 418]])('au zoom %d, garde une marge autour du plan entier', (zoom, largeur, hauteur) => {
+    for (const sql of [COMPLETE, UNION, 'SELECT * FROM jeux LIMIT 1']) {
+      const places = Object.values(disposer(plan(sql), taille, { largeur: largeur / zoom, hauteur: hauteur / zoom }).places);
+      const [x, y] = [Math.min(...places.map((p) => p.x)), Math.min(...places.map((p) => p.y))];
+      const [width, height] = [Math.max(...places.map((p) => p.x)) + 190 - x, Math.max(...places.map((p) => p.y)) + 84 - y];
+      const { padding, maxZoom } = planEntier(zoom);
+      const vue = getViewportForBounds({ x, y, width, height }, largeur, hauteur, 0.3 * zoom, maxZoom, padding);
+      const [gauche, haut] = [vue.x + x * vue.zoom, vue.y + y * vue.zoom];
+      const marges = [gauche, haut, largeur - gauche - width * vue.zoom, hauteur - haut - height * vue.zoom];
+      // À deux pixels près : React Flow arrondit
+      expect(Math.min(...marges), sql).toBeGreaterThan(20 * zoom - 2);
+      expect(vue.zoom, sql).toBeLessThanOrEqual(zoom);
+    }
   });
 });
 
