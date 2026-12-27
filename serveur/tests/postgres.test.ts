@@ -105,6 +105,8 @@ describe('connexion', () => {
     expect((await executer(n, id, `COMMIT; ${ajout}`)).erreur).toMatchObject({ code: 'moteur_interdit', detail: { lecture: true } });
     expect(await compter()).toBe(2);
     await n.demander('PATCH', `/api/connexions/${id}`, { ecriture: true });
+    // Un graphique se relit seul : il n'écrit pas, même là où l'écriture est permise
+    expect((await n.envoyer(`/api/sources/pg:${id}/valeurs`, { sql: `${ajout} RETURNING nom` })).json().erreur.detail.origine).toBe('25006');
     expect((await executer(n, id, `${ajout}; SELECT absente`)).erreur).toMatchObject({ detail: { instruction: 1, position: 7, origine: '42703' } });
     expect(await compter()).toBe(2);
     expect(await executer(n, id, `${ajout} RETURNING nom`)).toMatchObject({ ecrit: true, resultats: [{ lignes: [['C']], modifiees: 1 }] });

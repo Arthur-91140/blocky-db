@@ -36,6 +36,7 @@ describe('la base et le navigateur trouvent la même chose', () => {
     ['les dernières années', { type: 'barres', champs: { ...x({ colonne: 'annee' }), y: [compte] }, limite: { n: 3, garder: 'dernieres', autres: true } }],
     ['un filtre', { type: 'barres', champs: { ...x({ colonne: 'titre' }), y: [compte] } }, { filtres: [{ colonne: 'debut', pas: 'mois', valeurs: ['2026-03-01'] }, { colonne: 'pays', valeurs: ['France', 'Japon'] }] }],
     ['un filtre à l’envers, cases vides comprises', { type: 'barres', champs: { ...x({ colonne: 'genre' }), y: [compte] } }, { filtres: [{ colonne: 'score', valeurs: [null], sauf: true }, { colonne: 'pays', valeurs: ['France'], sauf: true }] }],
+    ['une tranche', { type: 'barres', champs: { ...x({ colonne: 'genre' }), y: [compte] } }, { filtres: [{ colonne: 'duree_min', tranche: 0.1, valeurs: [Math.floor(43 / 0.1) * 0.1] }] }],
     ['une zone', { type: 'nuage', champs: { ...x({ colonne: 'duree_min' }), y: [{ colonne: 'score' }] } }, { zones: [{ colonne: 'debut', de: Date.UTC(2026, 0, 1), a: Date.UTC(2026, 1, 1) }, { colonne: 'duree_min', de: 30, a: 60 }] }],
     ['un chiffre', { type: 'chiffre', champs: { y: [{ colonne: 'duree_min', calcul: 'somme' }] } }],
     ['des niveaux', { type: 'treemap', champs: { x: [{ colonne: 'genre' }, { colonne: 'titre' }], y: [compte] } }],
@@ -159,6 +160,23 @@ FROM (
 GROUP BY 1
 ORDER BY 1;`);
     expect(executer(ecrit.slice(0, -1)).lignes.length).toBe(24);
+  });
+
+  it('remonte avant le GROUP BY pour montrer les lignes comptées', () => {
+    const sql = `SELECT j.titre, u.pays, COUNT(*) AS parties FROM parties p JOIN jeux j ON j.id = p.jeu_id JOIN joueurs u ON u.id = p.joueur_id
+      WHERE p.duree_min > 20 OR p.score IS NULL GROUP BY 1, 2 HAVING COUNT(*) > 3 ORDER BY 3 DESC`;
+    const lues = executer(sql);
+    const [titre, pays, combien] = lues.lignes[4]!;
+    const detail = ecrireDetail(depart(sql, lues), { filtres: [{ colonne: 'titre', valeurs: [titre as string] }, { colonne: 'pays', valeurs: [pays as string, null] }] });
+    expect(detail).toContain('WHERE (p.duree_min > 20 OR p.score IS NULL)');
+    expect(executer(detail).lignes).toHaveLength(combien as number);
+  });
+
+  it('se contente de la requête quand le point vient d’un calcul', () => {
+    const sql = 'SELECT pays, COUNT(*) AS n FROM joueurs GROUP BY pays';
+    const lues = executer(sql);
+    const n = lues.lignes[0]![1] as number;
+    expect(executer(ecrireDetail(depart(sql, lues), { filtres: [{ colonne: 'n', valeurs: [n] }] })).lignes).toContainEqual(lues.lignes[0]);
   });
 
   it('retrouve les lignes derrière un point', () => {

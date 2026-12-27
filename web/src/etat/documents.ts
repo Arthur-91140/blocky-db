@@ -8,6 +8,7 @@
 
 import { ErreurSql, ecrire, lire } from '@blocky-db/sql';
 import type { Dialecte, Instruction } from '@blocky-db/sql';
+import type { Graphique } from '@blocky-db/graphiques';
 import type { OngletGarde } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { clesLocales, ecrireLocal, lireLocal, oublierLocal, textes } from './preferences.ts';
@@ -68,6 +69,8 @@ interface Documents {
   viderLesFermes: () => void;
   renommer: (id: string, nom: string) => void;
   placer: (places: Onglet['places']) => void;
+  /** Garde le graphique réglé pour une requête. `null` revient à celui que le site propose. */
+  dessiner: (id: string, graphique: Graphique | null) => void;
   /** Reprend les requêtes gardées dans le compte, fermées comprises. */
   recevoir: (requetes: Onglet[], vu: number, change: boolean) => void;
   /** Note que le compte a bien reçu ces requêtes. */
@@ -335,6 +338,13 @@ export const useDocuments = create<Documents>((set, get) => {
     placer: (places) => {
       if (get().lecture) return;
       set(avec(get().actif, { places }));
+      garder(get());
+    },
+
+    dessiner: (id, graphique) => {
+      if (get().lecture) return;
+      const { onglets } = avec(id, {});
+      set({ onglets: onglets.map(({ graphique: avant, ...o }) => (o.id === id ? { ...o, ...(graphique ? { graphique } : {}) } : { ...o, ...(avant ? { graphique: avant } : {}) })), change: true });
       garder(get());
     },
 

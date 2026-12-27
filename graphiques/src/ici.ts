@@ -29,8 +29,11 @@ export class Ici {
     this.colonnes = colonnes;
     const conditions: ((ligne: number) => boolean)[] = [
       ...(vue.filtres ?? []).map((f) => {
-        const [lire, valeurs] = [this.dimension(f), new Set(f.valeurs.map(cleDe))];
-        return (l: number) => valeurs.has(cleDe(lire(l))) !== (f.sauf ?? false);
+        const { tranche } = f;
+        const lire = this.dimension(tranche ? { colonne: f.colonne } : f);
+        const valeurs = new Set(f.valeurs.map((v) => cleDe(tranche && v !== null ? Math.round(Number(v) / tranche) : v)));
+        const cle = (v: Valeur) => cleDe(tranche && typeof v === 'number' ? Math.floor(v / tranche) : v);
+        return (l: number) => valeurs.has(cle(lire(l))) !== (f.sauf ?? false);
       }),
       ...(vue.zones ?? []).map((z) => {
         const lire = this.mesurable(z.colonne);

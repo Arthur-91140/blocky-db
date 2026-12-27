@@ -53,6 +53,24 @@ describe('couleurs des clauses', () => {
   });
 });
 
+describe('couleurs des graphiques', () => {
+  const rangs = Array.from({ length: 12 }, (_, k) => k + 1);
+  /** Seuil d'un tracé, qui se voit sans avoir à se lire (WCAG 1.4.11). */
+  const VISIBLE = 3;
+
+  it.each([['clair', false], ['sombre', true]] as const)('ressortent toutes sur le fond en thème %s', (_, sombre) => {
+    const c = theme(sombre);
+    for (const k of rangs) expect(contraste(rvb(c[`donnee-${k}`]!), rvb(c.fond!)), `donnee-${k}`).toBeGreaterThanOrEqual(VISIBLE);
+    for (const sens of ['bien', 'mal']) expect(contraste(rvb(c[sens]!), rvb(c.fond!)), sens).toBeGreaterThan(LISIBLE);
+  });
+
+  it('ne reprennent aucune couleur de clause', () => {
+    const c = theme(false);
+    const clauses = CLAUSES.map((s) => c[`bloc-${s}`]);
+    for (const k of rangs) expect(clauses).not.toContain(c[`donnee-${k}`]);
+  });
+});
+
 /** Teinte sur le cercle des couleurs, en degrés, et écart entre le plus fort et le plus faible des trois tons. */
 function teinte(hexa: string): { angle: number; vivacite: number } {
   const [r, v, b] = rvb(hexa) as [number, number, number];

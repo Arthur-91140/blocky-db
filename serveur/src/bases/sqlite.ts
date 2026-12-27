@@ -26,6 +26,8 @@ export interface Plafonds {
   poids: number;
   /** Garde les textes longs en entier, pour un export. */
   complet?: boolean;
+  /** Refuse toute écriture : un graphique se relit seul, sans que personne ne l'ait demandé. */
+  lecture?: boolean;
 }
 
 export interface BilanExecution {
@@ -56,6 +58,7 @@ export class MoteurSqlite {
       tailleMax: limites.octets,
     };
 
+    if (plafonds.lecture && (script.ecrit || script.gereSesTransactions)) throw new ErreurMoteur('lecture_seule', 'read-only request');
     if (!script.ecrit && !script.gereSesTransactions) {
       const fichier = await cible.lecture();
       try {
@@ -63,7 +66,7 @@ export class MoteurSqlite {
         return { resultats, ecrit: false, annulables: await this.fichiers.combienDInstantanes(fichier) };
       } catch (e) {
         // Une écriture prise pour une lecture : on recommence avec les précautions d'usage
-        if (!(e instanceof ErreurMoteur) || e.code !== 'lecture_seule') throw e;
+        if (!(e instanceof ErreurMoteur) || e.code !== 'lecture_seule' || plafonds.lecture) throw e;
       }
     }
 

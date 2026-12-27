@@ -39,9 +39,16 @@ describe('propositions', () => {
     expect(ligne!.champs).toEqual({ x: [{ colonne: 'jour', pas: 'semaine' }], y: [{ colonne: 'quantite', calcul: 'somme' }] });
   });
 
-  it('compare des noms en barres, couchées s’ils sont longs, avec le reste dans l’infobulle', () => {
+  it('compte des lignes à réunir quand leur mesure ne s’additionne pas', () => {
+    const r = resultat(['jour', 'genre', 'prix'], Array.from({ length: 400 }, (_, k): Cellule[] => [`2026-0${1 + (k % 9)}-15`, `g${k % 11}`, 10 + (k % 30)]));
+    const [ligne] = proposees(r);
+    expect(ligne!.champs).toMatchObject({ y: [{ colonne: '*', calcul: 'compte' }], infobulle: [{ colonne: 'prix', calcul: 'moyenne' }] });
+    for (const g of proposees(r).filter((x) => x.type === 'treemap' || x.type === 'secteurs')) expect(g.champs.y).toEqual([{ colonne: '*', calcul: 'compte' }]);
+  });
+
+  it('compare des noms en barres, avec le reste dans l’infobulle', () => {
     const r = resultat(['titre', 'parties', 'duree_moy'], Array.from({ length: 10 }, (_, k): Cellule[] => [`Un titre de jeu assez long ${k}`, 90 - k, 40 + k]));
-    expect(proposees(r)[0]).toEqual({ type: 'barres', champs: { x: [{ colonne: 'titre' }], y: [{ colonne: 'parties' }], infobulle: [{ colonne: 'duree_moy' }] }, format: { couche: true } });
+    expect(proposees(r)[0]).toEqual({ type: 'barres', champs: { x: [{ colonne: 'titre' }], y: [{ colonne: 'parties' }], infobulle: [{ colonne: 'duree_moy' }] } });
   });
 
   it('compte les lignes quand il n’y a rien à mesurer', () => {

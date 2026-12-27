@@ -148,6 +148,7 @@ export interface FormatNombre {
 export interface Format {
   titre?: string;
   sousTitre?: string;
+  /** Barres couchées. Absent : selon la place que prennent les noms. */
   couche?: boolean;
   empilement?: 'cote' | 'empile' | 'pourcent';
   courbe?: 'droite' | 'lisse' | 'escalier';
