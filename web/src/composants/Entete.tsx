@@ -1,7 +1,7 @@
-import { telecharger } from '../api.ts';
+import { demander, telecharger } from '../api.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
 import type { Langue, Theme } from '../etat/preferences.ts';
-import { demander } from '../api.ts';
+import { useCompte } from '../etat/compte.ts';
 import { adresse, useSources } from '../etat/sources.ts';
 import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
 import { Lune, Marque, Soleil } from './Icones.tsx';
@@ -12,6 +12,7 @@ export function Entete() {
   const { langue, theme, sombre, changerLangue, changerTheme } = usePreferences();
   const { cle, nom, relire } = useSources();
   const { visibles, basculer, reinitialiser } = useDisposition();
+  const { compte, pret, ouvrir, sortir } = useCompte();
 
   const themes: [Theme, string][] = [['auto', t.entete.themeAuto], ['clair', t.entete.themeClair], ['sombre', t.entete.themeSombre]];
   const langues: [Langue, string][] = [['fr', 'Français'], ['en', 'English']];
@@ -64,6 +65,18 @@ export function Entete() {
       >
         {sombre ? <Soleil /> : <Lune />}
       </Menu>
+      {pret && !compte && <button type="button" className="bouton" onClick={() => ouvrir({ genre: 'connexion' })}>{t.compte.connexion}</button>}
+      {compte && (
+        <Menu
+          cote="droite"
+          entrees={[
+            { texte: t.compte.parametres, faire: () => ouvrir({ genre: 'parametres' }) },
+            { texte: t.compte.deconnexion, faire: () => void sortir() },
+          ]}
+        >
+          <span className="entete-compte">{compte.email}</span>
+        </Menu>
+      )}
     </header>
   );
 }

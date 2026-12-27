@@ -4,6 +4,9 @@ import { Disposition } from './composants/Disposition.tsx';
 import { Entete } from './composants/Entete.tsx';
 import { Onglets } from './composants/Onglets.tsx';
 import { Tables } from './composants/Tables.tsx';
+import { FenetresCompte } from './comptes/Fenetres.tsx';
+import { traiterLArrivee } from './comptes/arrivee.ts';
+import { useCompte } from './etat/compte.ts';
 import { useDocuments } from './etat/documents.ts';
 import { REQUETES_EXEMPLE } from './etat/exemples.ts';
 import { useExecutions } from './etat/execution.ts';
@@ -14,6 +17,11 @@ import { surveillerLaSaisie } from './etat/validation.ts';
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
   const langue = usePreferences((p) => p.langue);
+  const annonce = useCompte((c) => c.annonce);
+
+  useEffect(() => {
+    void useCompte.getState().charger().then(traiterLArrivee);
+  }, []);
 
   // La base d'exemple existe dans chaque langue, avec ses propres noms de tables
   useEffect(() => {
@@ -48,6 +56,8 @@ export function App() {
         <Disposition />
       </main>
       <Confirmation />
+      <FenetresCompte />
+      {annonce && <p className="annonce" role="status">{annonce}</p>}
     </div>
   );
 }
