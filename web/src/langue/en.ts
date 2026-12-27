@@ -27,6 +27,7 @@ export const en: Textes = {
     themeSombre: 'Dark',
     panneaux: 'Panels',
     dispositionOrigine: 'Reset layout',
+    zoom: (niveau) => `Zoom: ${niveau}`,
     connexion: 'Sign in',
     telecharger: 'Download database',
     reinitialiser: 'Reset the sample',
