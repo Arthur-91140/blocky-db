@@ -1,0 +1,9 @@
+{
+  "name": "@blocky-db/sql",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lecture, écriture et analyse du SQL. Aucune dépendance.",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" }
+}

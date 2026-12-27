@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "../node_modules/.cache/types/sql", "lib": ["ES2024"], "types": [], "emitDeclarationOnly": true },
+  "include": ["src"]
+}
