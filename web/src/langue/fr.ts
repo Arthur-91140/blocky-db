@@ -310,6 +310,18 @@ export const fr = {
     postgres: 'vous connecter à PostgreSQL',
   },
 
+  donnees: {
+    parties: [
+      ['Sans compte', 'Un cookie relie votre navigateur à votre copie de la base d’exemple, effacée après un jour sans écriture. Un autre retient votre langue. Vos requêtes restent dans votre navigateur.'],
+      ['Avec un compte', 'Nous gardons votre adresse e-mail, une empreinte de votre mot de passe qui ne permet pas de le retrouver, vos réglages, vos bases importées, vos requêtes et vos liens partagés. Le mot de passe d’une connexion PostgreSQL n’est gardé que si vous le demandez, et il est chiffré.'],
+      ['Avec GitHub ou Google', 'Ils nous transmettent votre identifiant et votre adresse e-mail confirmée, rien de plus. Ils apprennent que vous vous connectez ici.'],
+      ['Ce que nous ne faisons pas', 'Ni publicité, ni mesure d’audience, ni revente. Votre adresse IP sert à limiter les abus et n’est pas enregistrée.'],
+      ['Effacer', 'La suppression du compte, dans ses paramètres, efface tout ce qui précède immédiatement. Un lien partagé sans compte s’efface au bout de 90 jours.'],
+    ] as [string, string][],
+    contact: 'Responsable : Arthur Pruvost Rivière. Pour toute question, ou pour exercer vos droits d’accès et de rectification, écrivez à',
+    cnil: 'Vous pouvez aussi saisir la CNIL.',
+  },
+
   refus: {
     identifiants_incorrects: 'Adresse ou mot de passe incorrect.',
     email_non_verifie: 'Votre adresse n’est pas encore confirmée. Nous venons de vous renvoyer le lien.',

@@ -741,6 +741,15 @@
   gap: 8px;
 }
 
+.donnees {
+  display: grid;
+  gap: 12px;
+}
+
+.donnees h3 {
+  font-size: 14px;
+}
+
 /* Partage */
 
 .partage-lien {
