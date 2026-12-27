@@ -4,11 +4,12 @@ import type { SVGProps } from 'react';
 
 const commun: SVGProps<SVGSVGElement> = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, 'aria-hidden': true };
 
+/** Trois blocs emboîtés en base de données, dans l'ordre d'une requête : SELECT, FROM, WHERE. */
 export const Marque = ({ taille = 24 }: { taille?: number }) => (
-  <svg width={taille} height={taille} viewBox="0 0 48 48" fill="currentColor" aria-hidden>
-    <path d="M6 10C6 6 14 4 24 4s18 2 18 6v5.5H25L23 19h-8l-2-3.5H6z" />
-    <path d="M6 18h5.55l2 3.5h10.9l2-3.5H42v11H25l-2 3.5h-8L13 29H6z" />
-    <path d="M6 31.5h5.55l2 3.5h10.9l2-3.5H42V38c0 4-8 6-18 6S6 42 6 38z" />
+  <svg width={taille} height={taille} viewBox="0 0 48 48" aria-hidden>
+    <path fill="var(--logo-select)" d="M6 10C6 6 14 4 24 4s18 2 18 6v6H27l-6 4h-3l-6-4H6z" />
+    <path fill="var(--logo-source)" d="M6 18h5.4l6 4h4.2l6-4H42v12H27l-6 4h-3l-6-4H6z" />
+    <path fill="var(--logo-filtre)" d="M6 32h5.4l6 4h4.2l6-4H42v6c0 4-8 6-18 6S6 42 6 38z" />
   </svg>
 );
 

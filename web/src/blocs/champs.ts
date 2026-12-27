@@ -1,14 +1,15 @@
 /** Champs des blocs : titres, mots, menus et boutons. */
 
 import * as Blockly from 'blockly/core';
-import { HAUTEUR_CHAMP } from './rendu.ts';
+
+export const HAUTEUR_CHAMP = 22;
 
 const { Svg, dom } = { Svg: Blockly.utils.Svg, dom: Blockly.utils.dom };
 const { Size } = Blockly.utils;
 
 /** Mot-clé en tête d'une clause. Tous les titres ont la même largeur, pour aligner la suite. */
 export class ChampTitre extends Blockly.FieldLabel {
-  static readonly LARGEUR = 74;
+  static readonly LARGEUR = 67;
   private readonly largeur: number;
 
   constructor(texte: string, largeur = ChampTitre.LARGEUR) {
@@ -107,10 +108,10 @@ export interface ReglagesChoix {
   indication?: () => string;
   /** Montré quand le champ est vide. */
   vide?: string;
-  mot?: boolean;
 }
 
-const FLECHE = { largeur: 8, ecart: 6 };
+const MARGE = 6;
+const FLECHE = { largeur: 8, ecart: 5 };
 
 /**
  * Ouvre une liste flottante sous un champ. Blockly la range dans son propre
@@ -132,7 +133,7 @@ function ouvrirListe(champ: Blockly.Field, contenu: HTMLElement, fermeture?: () 
   cadre.style.top = `${dessous ? r.bottom + 4 : Math.max(8, r.top - hauteur - 4)}px`;
 }
 
-/** Champ blanc qui ouvre une liste filtrable, et qui accepte au besoin un texte tapé. */
+/** Champ clair qui ouvre une liste filtrable, et qui accepte au besoin un texte tapé. */
 export class ChampChoix extends Blockly.Field {
   override SERIALIZABLE = true;
   private readonly reglages: ReglagesChoix;
@@ -161,8 +162,7 @@ export class ChampChoix extends Blockly.Field {
     this.createBorderRect_();
     this.createTextElement_();
     dom.addClass(this.fieldGroup_!, 'bloc-champ');
-    if (this.reglages.mot) dom.addClass(this.fieldGroup_!, 'bloc-champ-mot');
-    this.fleche = dom.createSvgElement(Svg.PATH, { class: 'bloc-fleche', d: 'M0 0l3.5 3.5L7 0' }, this.fieldGroup_);
+    this.fleche = dom.createSvgElement(Svg.PATH, { class: 'bloc-fleche', d: 'M0 0h8L4 6.5z' }, this.fieldGroup_);
   }
 
   protected override render_(): void {
@@ -171,12 +171,11 @@ export class ChampChoix extends Blockly.Field {
   }
 
   protected override updateSize_(): void {
-    const marge = 8;
     const texte = dom.getTextSize(this.textElement_!).width;
-    this.size_ = new Size(marge * 2 + texte + FLECHE.ecart + FLECHE.largeur, HAUTEUR_CHAMP);
-    this.positionTextElement_(marge, texte);
+    this.size_ = new Size(MARGE * 2 + texte + FLECHE.ecart + FLECHE.largeur, HAUTEUR_CHAMP);
+    this.positionTextElement_(MARGE, texte);
     this.positionBorderRect_();
-    this.fleche?.setAttribute('transform', `translate(${marge + texte + FLECHE.ecart}, ${HAUTEUR_CHAMP / 2 - 1.5})`);
+    this.fleche?.setAttribute('transform', `translate(${MARGE + texte + FLECHE.ecart}, ${HAUTEUR_CHAMP / 2 - 2.5})`);
   }
 
   private prendre(valeur: string): void {
@@ -326,12 +325,12 @@ export class ChampSql extends Blockly.Field {
     const montre = texte.length > ChampSql.LIGNES_MAX ? [...texte.slice(0, ChampSql.LIGNES_MAX - 1), '…'] : texte;
     let large = 24;
     this.lignes = montre.map((l: string, k: number) => {
-      const t = dom.createSvgElement(Svg.TEXT, { class: 'blocklyText', x: 8, y: 16 + k * ChampSql.INTERLIGNE }, this.fieldGroup_);
+      const t = dom.createSvgElement(Svg.TEXT, { class: 'blocklyText', x: MARGE, y: 16 + k * ChampSql.INTERLIGNE }, this.fieldGroup_);
       t.textContent = (l.length > 90 ? `${l.slice(0, 89)}…` : l) || '\u00a0';
       large = Math.max(large, t.getComputedTextLength());
       return t;
     });
-    this.size_ = new Size(large + 16, HAUTEUR_CHAMP + (montre.length - 1) * ChampSql.INTERLIGNE);
+    this.size_ = new Size(large + 2 * MARGE, HAUTEUR_CHAMP + (montre.length - 1) * ChampSql.INTERLIGNE);
     this.positionBorderRect_();
   }
 

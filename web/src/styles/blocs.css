@@ -21,11 +21,31 @@
 }
 
 .blocklySvg.blocklySvg {
-  background: var(--plan);
+  background: var(--fond);
 }
 
 .blocklyMainBackground {
   stroke: none;
+}
+
+/* Teintes : chaque clause a la sienne, les valeurs suivent celle qui les contient */
+
+.injectionDiv {
+  --teinte: var(--bloc-libre);
+}
+
+:is(.blocklyBlock, .blocklyToolboxCategory).select { --teinte: var(--bloc-select); }
+:is(.blocklyBlock, .blocklyToolboxCategory).source { --teinte: var(--bloc-source); }
+:is(.blocklyBlock, .blocklyToolboxCategory).filtre { --teinte: var(--bloc-filtre); }
+:is(.blocklyBlock, .blocklyToolboxCategory).groupe { --teinte: var(--bloc-groupe); }
+:is(.blocklyBlock, .blocklyToolboxCategory).tri { --teinte: var(--bloc-tri); }
+:is(.blocklyBlock, .blocklyToolboxCategory).calcul { --teinte: var(--bloc-calcul); }
+:is(.blocklyBlock, .blocklyToolboxCategory).ecrit { --teinte: var(--bloc-ecrit); }
+:is(.blocklyBlock, .blocklyToolboxCategory).libre { --teinte: var(--bloc-libre); }
+
+/* La condition d'une jointure en prend la couleur, y compris au fil des AND et des OR */
+:is(.sql_join, .sql_condition, .sql_logique, .sql_non) > :is(.sql_condition, .sql_logique, .sql_non, .sql_existe) {
+  --teinte: inherit;
 }
 
 /* Palette */
@@ -40,7 +60,7 @@
 }
 
 .blocklyToolboxCategory.blocklyToolboxCategory {
-  height: 25px;
+  height: 24px;
   margin: 0;
   padding: 0 8px 0 12px !important;
   border: 0;
@@ -52,23 +72,21 @@
 .blocklyToolboxCategory > div {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   height: 100%;
 }
 
 .blocklyToolboxCategoryIcon.blocklyToolboxCategoryIcon {
   flex: none;
   visibility: visible;
-  width: 9px;
-  height: 15px;
-  border-radius: 1px;
-  background: var(--pastille);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texte) 14%, transparent);
+  width: 14px;
+  height: 14px;
+  background: var(--teinte);
 }
 
 .blocklyToolboxCategoryLabel.blocklyToolboxCategoryLabel {
-  color: var(--texte);
-  font: 400 13.5px/1.2 var(--police);
+  color: var(--texte-doux);
+  font: 400 14px/1.2 var(--police);
 }
 
 .blocklyToolboxCategory:hover,
@@ -77,7 +95,12 @@
 }
 
 .blocklyToolboxSelected .blocklyToolboxCategoryLabel {
-  font-weight: 600;
+  color: var(--texte);
+}
+
+.blocklyTreeSeparator.blocklyTreeSeparator {
+  margin: 6px 0;
+  border-bottom: 1px solid var(--ligne-douce);
 }
 
 .blocklyFlyoutBackground.blocklyFlyoutBackground {
@@ -99,70 +122,33 @@
   fill: none;
 }
 
-.blocklyFlyout .bloc-puce > .bloc-champ > rect {
-  stroke: var(--ligne);
-}
-
-/* Blocs */
+/* Blocs : un aplat, un texte noir et un liseré de la couleur du fond */
 
 .blocklyPath {
-  stroke: var(--plan);
-  stroke-width: 2px;
-}
-
-.blocklyFlyout .blocklyPath {
+  fill: var(--teinte);
   stroke: var(--fond);
-}
-
-/* Un bloc dans un autre se pose à plat, sans liseré */
-.blocklyBlock .blocklyBlock:not(.blocklyStatementBlock) > .blocklyPath,
-.blocklyBlock .bloc-puce > .blocklyPath {
-  stroke: none;
-}
-
-.bloc-puce > .blocklyPath {
-  fill: transparent !important;
-  stroke: none;
-}
-
-.blocklyBlock .bloc-cadre.bloc-cadre > .blocklyPath {
-  stroke: rgb(255 255 255 / 0.5);
-  stroke-width: 1px;
+  stroke-width: 1.5px;
 }
 
 .blocklyText {
+  fill: var(--bloc-encre);
+  font: 400 14px var(--police);
+}
+
+/* Champs : du blanc posé sur la couleur du bloc */
+
+.blocklyFieldRect {
   fill: #ffffff;
-  font: 500 14px var(--police);
-}
-
-.bloc-titre {
-  font-weight: 700;
-}
-
-.bloc-mot {
-  font-weight: 500;
-}
-
-/* Champs blancs */
-
-.bloc-champ > rect {
-  fill: var(--champ);
+  fill-opacity: 0.6;
   stroke: none;
-}
-
-.bloc-champ > text,
-.bloc-champ > g > text {
-  fill: var(--texte);
-  font: 400 13px var(--police-code);
 }
 
 .bloc-champ {
   cursor: pointer;
 }
 
-.bloc-champ:hover > rect {
-  stroke: color-mix(in srgb, var(--texte) 45%, transparent);
-  stroke-width: 1.5px;
+.bloc-champ:hover > .blocklyFieldRect {
+  fill-opacity: 0.85;
 }
 
 .bloc-champ-sql,
@@ -170,34 +156,18 @@
   cursor: text;
 }
 
+.bloc-champ-sql > text {
+  font-family: var(--police-code);
+  font-size: 13px;
+}
+
 .bloc-champ-vide > text {
-  fill: var(--texte-doux);
+  fill-opacity: 0.6;
 }
 
 .bloc-fleche {
-  fill: none;
-  stroke: var(--texte);
-  stroke-width: 1.4;
+  fill: var(--teinte);
   pointer-events: none;
-}
-
-/* Nom de fonction : un mot du bloc, mais qu'on peut changer */
-.bloc-champ-mot > rect {
-  fill: transparent;
-}
-
-.bloc-champ-mot > text {
-  fill: #ffffff;
-  font: 600 14px var(--police);
-}
-
-.bloc-champ-mot > .bloc-fleche {
-  stroke: #ffffff;
-}
-
-.bloc-champ-mot:hover > rect {
-  fill: rgb(255 255 255 / 0.16);
-  stroke: none;
 }
 
 /* Actions écrites dans les blocs */
@@ -207,8 +177,7 @@
 }
 
 .bloc-bouton > text {
-  fill: #ffffff;
-  font: 400 13px var(--police);
+  font-size: 13px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -219,12 +188,6 @@
 
 .bloc-bouton-range {
   display: none;
-}
-
-/* Les blocs de SQL libre et les sous-requêtes sont clairs : leur encre est sombre */
-.sql_instruction > .blocklyLabelField > text,
-.sql_sous_requete > .blocklyLabelField > text {
-  fill: var(--bloc-libre-encre);
 }
 
 /* États */

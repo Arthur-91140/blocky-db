@@ -19,7 +19,6 @@ export interface BlocSql extends Blockly.BlockSvg {
 }
 
 const t = () => textes().blocs;
-const CARRE = 3;
 
 // ------------------------------------------------------------------ changer la forme d'un bloc
 
@@ -119,7 +118,6 @@ interface Definition {
   soi?: string | null;
   /** Emplacements où une valeur s'emboîte. */
   sortie?: string[];
-  classe?: string;
   construire: (b: BlocSql, f: Forme) => void;
 }
 
@@ -134,15 +132,10 @@ function definir(type: string, d: Definition): void {
       this.setStyle(d.style);
       this.setInputsInline(true);
       this.setTooltip(() => t().aide[type] ?? '');
-      if (d.sortie) {
-        this.setOutput(true, d.sortie);
-        this.setOutputShape(CARRE);
-      }
+      if (d.sortie) this.setOutput(true, d.sortie);
       if (d.apres !== undefined) this.setPreviousStatement(true, d.apres);
       if (d.soi) this.setNextStatement(true, d.soi);
       former(this);
-      // Un espace sans affichage, comme dans les tests, n'a pas de style
-      if (d.classe && 'addClass' in this) this.addClass(d.classe);
     },
     saveExtraState(this: BlocSql) {
       return this.forme;
@@ -331,7 +324,7 @@ export function definirLesBlocs(): void {
     style: 'select', apres: [...LECTURE], soi: 'lien',
     construire: (b) => {
       const choix = () => LIENS.filter((l) => schemaActuel().dialecte === 'postgres' || !/^(INTERSECT|EXCEPT) ALL$/.test(l)).map((l) => ({ valeur: l, detail: t().liens[l] ?? '' }));
-      b.appendDummyInput('TETE').appendField(new ChampChoix('UNION', { choix, mot: true }), 'LIEN');
+      b.appendDummyInput('TETE').appendField(new ChampChoix('UNION', { choix }), 'LIEN');
     },
   });
 
@@ -343,7 +336,6 @@ export function definirLesBlocs(): void {
       const e = b.appendDummyInput('TETE').appendField(new ChampTitre('INSERT'));
       e.appendField(new ChampChoix('', {
         choix: () => ['', 'OR IGNORE', 'OR REPLACE', 'OR ABORT', 'OR FAIL', 'OR ROLLBACK'].map((v) => ({ valeur: v, texte: v ? `${v} INTO` : 'INTO' })), vide: 'INTO',
-        mot: true,
       }), 'CONFLIT').appendField(champTable(b), 'TABLE');
       for (let k = 0; k < f.n; k++) {
         const c = b.appendDummyInput(`C${k}`).appendField(champColonne(b), `COL${k}`);
@@ -405,7 +397,7 @@ export function definirLesBlocs(): void {
   // ---------------------------------------------------------------- valeurs
 
   definir('sql_simple', {
-    style: 'puce', sortie: VALEUR, classe: 'bloc-puce',
+    style: 'suiveur', sortie: VALEUR,
     construire: (b) => {
       const champ = new ChampChoix('', {
         choix: () => choixDeValeurs(b),
@@ -430,7 +422,7 @@ export function definirLesBlocs(): void {
   });
 
   definir('sql_table', {
-    style: 'puce', sortie: ['Table'], classe: 'bloc-puce',
+    style: 'suiveur', sortie: ['Table'],
     construire: (b) => void b.appendDummyInput('TETE').appendField(champTable(b), 'T'),
   });
 
@@ -480,11 +472,11 @@ export function definirLesBlocs(): void {
   });
 
   definir('sql_logique', {
-    style: 'filtre', forme: { n: 2 }, sortie: VALEUR, classe: 'bloc-cadre',
+    style: 'filtre', forme: { n: 2 }, sortie: VALEUR,
     construire: (b, f) => {
       for (let k = 0; k < f.n; k++) {
         const e = valeur(b, `C${k}`);
-        if (k === 1) e.appendField(new ChampChoix('OR', { choix: () => operateurs(['AND', 'OR']), mot: true }), 'OP');
+        if (k === 1) e.appendField(new ChampChoix('OR', { choix: () => operateurs(['AND', 'OR']) }), 'OP');
         else if (k > 1) e.appendField(new ChampMot(String(b.getFieldValue('OP') ?? 'OR')));
         if (f.n > 2) b.appendDummyInput(`FIN${k}`).appendField(croix(b, { entrees: ['C'] }, k, f.n));
       }
@@ -495,7 +487,7 @@ export function definirLesBlocs(): void {
     },
   });
 
-  definir('sql_non', { style: 'filtre', sortie: VALEUR, classe: 'bloc-cadre', construire: (b) => void valeur(b, 'X').appendField(new ChampMot('NOT')) });
+  definir('sql_non', { style: 'filtre', sortie: VALEUR, construire: (b) => void valeur(b, 'X').appendField(new ChampMot('NOT')) });
 
   definir('sql_calcul', {
     style: 'calcul', sortie: VALEUR,
@@ -510,7 +502,7 @@ export function definirLesBlocs(): void {
     style: 'groupe', forme: { n: 1, distinct: false }, sortie: VALEUR,
     construire: (b, f) => {
       const choix = () => AGREGATS[schemaActuel().dialecte].map((a) => ({ valeur: a, detail: t().agregats[a] ?? '' }));
-      const e = b.appendDummyInput('TETE').appendField(new ChampChoix('COUNT', { choix, mot: true }), 'NOM');
+      const e = b.appendDummyInput('TETE').appendField(new ChampChoix('COUNT', { choix }), 'NOM');
       if (f.distinct) e.appendField(new ChampMot('DISTINCT'));
       for (let k = 0; k < f.n; k++) valeur(b, `ARG${k}`);
       b.appendDummyInput('FIN').appendField(discret(b, f.distinct ? '× DISTINCT' : 'DISTINCT', t().distinct, (x) => (x.extraState.distinct = !f.distinct)));
@@ -522,7 +514,7 @@ export function definirLesBlocs(): void {
     construire: (b, f) => {
       const choix = () => Object.keys(FONCTIONS[schemaActuel().dialecte]).map((n) => ({ valeur: n }));
       const nom = new ChampChoix('ROUND', {
-        choix, libre: (s) => (/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(s) ? [{ valeur: s }] : []), mot: true,
+        choix, libre: (s) => (/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(s) ? [{ valeur: s }] : []),
         // Chaque fonction attend un nombre de valeurs habituel
         valider: (v) => {
           const n = FONCTIONS[schemaActuel().dialecte][v.toUpperCase()];
@@ -555,7 +547,7 @@ export function definirLesBlocs(): void {
       const { dialecte } = schemaActuel();
       const choix = () => [...FONCTIONS_FENETRE, ...AGREGATS[dialecte]].map((n) => ({ valeur: n, detail: t().agregats[n] ?? '' }));
       const nom = new ChampChoix('ROW_NUMBER', {
-        choix, mot: true,
+        choix,
         valider: (v) => {
           const sansValeur = ['ROW_NUMBER', 'RANK', 'DENSE_RANK', 'PERCENT_RANK', 'CUME_DIST'].includes(v);
           const n = sansValeur ? 0 : Math.max(1, f.n);
@@ -639,7 +631,7 @@ export function definirLesBlocs(): void {
   });
 
   definir('sql_existe', {
-    style: 'filtre', sortie: VALEUR, classe: 'bloc-cadre',
+    style: 'filtre', sortie: VALEUR,
     construire: (b) => {
       b.appendDummyInput('TETE').appendField(new ChampMot('EXISTS'));
       b.appendStatementInput('CORPS').setCheck('corps');
@@ -647,7 +639,7 @@ export function definirLesBlocs(): void {
   });
 
   definir('sql_sous_requete', {
-    style: 'libre', sortie: ['Valeur', 'Table'], classe: 'bloc-sous-requete',
+    style: 'libre', sortie: ['Valeur', 'Table'],
     construire: (b) => void b.appendStatementInput('CORPS').setCheck('corps'),
   });
 }

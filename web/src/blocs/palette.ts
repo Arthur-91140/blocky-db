@@ -111,14 +111,13 @@ export const CATEGORIES: Categorie[] = [
   { nom: '', style: 'libre', contenu: () => [bloc('sql_instruction'), bloc('sql_clause_libre'), bloc('sql_libre'), bloc('sql_table_libre')] },
 ];
 
+/** Un filet sépare la lecture, l'écriture et le SQL libre. */
+const OUVRENT_UN_GROUPE = new Set(['INSERT', '']);
+
 const cle = (c: Categorie) => `PALETTE_${c.nom || 'LIBRE'}`;
 
-/** Pastille de couleur devant le nom, au lieu du filet de Blockly. */
+/** Carré de couleur devant le nom, au lieu du filet de Blockly. */
 class CategorieColoree extends Blockly.ToolboxCategory {
-  protected override addColourBorder_(couleur: string): void {
-    this.rowDiv_?.style.setProperty('--pastille', couleur);
-  }
-
   override setSelected(choisie: boolean): void {
     super.setSelected(choisie);
     if (this.rowDiv_) this.rowDiv_.style.backgroundColor = '';
@@ -130,7 +129,10 @@ Blockly.registry.register(Blockly.registry.Type.TOOLBOX_ITEM, Blockly.ToolboxCat
 export function definitionPalette(): Blockly.utils.toolbox.ToolboxDefinition {
   return {
     kind: 'categoryToolbox',
-    contents: CATEGORIES.map((c) => ({ kind: 'category', name: c.nom || textes().blocs.libre, custom: cle(c), categorystyle: c.style })),
+    contents: CATEGORIES.flatMap((c) => [
+      ...(OUVRENT_UN_GROUPE.has(c.nom) ? [{ kind: 'sep' }] : []),
+      { kind: 'category', name: c.nom || textes().blocs.libre, custom: cle(c), cssConfig: { row: `blocklyToolboxCategory ${c.style}` } },
+    ]),
   } as unknown as Blockly.utils.toolbox.ToolboxDefinition;
 }
 

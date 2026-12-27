@@ -13,7 +13,7 @@ import { activer } from './champs.ts';
 import { definirLesBlocs } from './definitions.ts';
 import type { BlocSql } from './definitions.ts';
 import { brancherPalette, definitionPalette } from './palette.ts';
-import { NOM_RENDU, themeCourant } from './rendu.ts';
+import { NOM_RENDU, THEME } from './rendu.ts';
 import { VersArbre } from './versArbre.ts';
 import { VersBlocs } from './versBlocs.ts';
 
@@ -43,17 +43,6 @@ let prepare = false;
 
 function parler(langue: 'fr' | 'en'): void {
   Blockly.setLocale((langue === 'fr' ? frBlockly : enBlockly) as unknown as Record<string, string>);
-}
-
-/** Un bloc de condition prend la couleur de la clause où il se trouve. */
-function accorderLesCouleurs(espace: Blockly.WorkspaceSvg): void {
-  for (const b of espace.getAllBlocks(false)) {
-    if (!['sql_condition', 'sql_logique', 'sql_non', 'sql_existe'].includes(b.type)) continue;
-    let p = b.getParent();
-    while (p && p.outputConnection && ['sql_condition', 'sql_logique', 'sql_non', 'sql_existe'].includes(p.type)) p = p.getParent();
-    const style = p && !p.outputConnection ? p.getStyleName() : 'filtre';
-    if (b.getStyleName() !== style) b.setStyle(style);
-  }
 }
 
 /**
@@ -103,7 +92,7 @@ export function VueBlocs() {
   const dernierChoisi = useRef<string | null>(null);
   const [pret, setPret] = useState(false);
   const { version, origine, choisi, lu, dialecte, lecture } = useDocuments();
-  const { langue, sombre } = usePreferences();
+  const { langue } = usePreferences();
   const tables = useSources((s) => s.tables);
   const vide = lu.instructions.length === 0;
 
@@ -117,13 +106,13 @@ export function VueBlocs() {
     prepare = true;
 
     // Les champs se mesurent à l'écran : les polices doivent être là avant
-    void Promise.all(['600 14px', '700 14px', '400 13px'].map((p) =>
+    void Promise.all(['400 14px', '400 13px'].map((p) =>
       Promise.all([document.fonts.load(`${p} "Atkinson Hyperlegible Next Variable"`), document.fonts.load(`${p} "Atkinson Hyperlegible Mono Variable"`)]),
     )).then(() => {
       if (annule || !cadre.current) return;
       parler(usePreferences.getState().langue);
       ws = Blockly.inject(cadre.current, {
-        toolbox: definitionPalette(), renderer: NOM_RENDU, theme: themeCourant(), media: '/blockly/', sounds: false, trashcan: false,
+        toolbox: definitionPalette(), renderer: NOM_RENDU, theme: THEME, media: '/blockly/', sounds: false, trashcan: false,
         move: { scrollbars: true, drag: true, wheel: true }, zoom: { wheel: true, controls: false, startScale: 1, minScale: 0.4, maxScale: 2, pinch: true },
       });
       ws.MAX_UNDO = 0;
@@ -145,7 +134,6 @@ export function VueBlocs() {
           if (n) instructions.push(n);
           b.getSvgRoot().classList.toggle('bloc-detache', !n);
         }
-        accorderLesCouleurs(e);
         d.poser(instructions, 'blocs');
       };
       ws.addChangeListener((e) => {
@@ -206,7 +194,6 @@ export function VueBlocs() {
       const suite = aligner(blocs);
       aligner(libres, suite);
       for (const b of libres) b.getSvgRoot().classList.add('bloc-detache');
-      accorderLesCouleurs(e);
       if (depuisLeDebut) {
         e.setScale(1);
         e.scroll(0, 0);
@@ -234,11 +221,6 @@ export function VueBlocs() {
     espace.current?.updateToolbox(definitionPalette());
     dessiner(false);
   }, [pret, langue, dialecte]);
-
-  useEffect(() => {
-    if (pret) espace.current?.setTheme(themeCourant());
-    if (pret && espace.current) accorderLesCouleurs(espace.current);
-  }, [pret, sombre]);
 
   // La palette propose des tables : elle se referme quand la base change
   useEffect(() => {

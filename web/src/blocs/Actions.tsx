@@ -33,7 +33,7 @@ async function dessinerBlocs(): Promise<Dessin | null> {
   if (!contenu) return null;
   contenu.removeAttribute('transform');
   const { left, right, top, bottom } = espace.getBlocksBoundingBox();
-  return { contenu: [contenu], cadre: { x: left, y: top, largeur: right - left, hauteur: bottom - top } };
+  return { contenu: [contenu], cadre: { x: left, y: top, largeur: right - left, hauteur: bottom - top }, fond: '--fond' };
 }
 
 export function ActionsBlocs() {

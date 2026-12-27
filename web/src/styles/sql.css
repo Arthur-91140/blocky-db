@@ -28,8 +28,8 @@
 .sql-valeur { color: var(--code-filtre); }
 .sql-note { color: var(--texte-doux); font-style: italic; }
 
-.sql-choisi { --part: 14%; background: color-mix(in srgb, var(--teinte) var(--part), transparent); }
-[data-theme='sombre'] .sql-choisi { --part: 28%; }
+.sql-choisi { --part: 34%; background: color-mix(in srgb, var(--teinte) var(--part), transparent); }
+[data-theme='sombre'] .sql-choisi { --part: 26%; }
 .sql-choisi-select { --teinte: var(--bloc-select); }
 .sql-choisi-source { --teinte: var(--bloc-source); }
 .sql-choisi-filtre { --teinte: var(--bloc-filtre); }
