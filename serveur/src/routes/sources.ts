@@ -81,12 +81,12 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
     },
   );
 
-  app.post<AvecSource & { Body: { sql: string } }>(
+  app.post<AvecSource & { Body: { sql: string; lignes?: number } }>(
     '/api/sources/:source/valeurs',
     // Un dashboard en demande beaucoup d'un coup, et recommence à chaque filtre
     { schema: { params: parametres, body: corpsSql }, config: { rateLimit: { max: 400, timeWindow: '1 minute' } } },
     async (r, reponse) => {
-      const { resultats } = await (await trouver(r)).executer(r.body.sql, VALEURS, arretAuDepart(reponse).signal);
+      const { resultats } = await (await trouver(r)).executer(r.body.sql, { ...VALEURS, ...(r.body.lignes ? { lignes: r.body.lignes } : {}) }, arretAuDepart(reponse).signal);
       const dernier = resultats.findLast((x) => x.colonnes.length > 0);
       if (!dernier) throw new Refus(422, 'rien_a_dessiner');
       const texte = JSON.stringify(dernier);
