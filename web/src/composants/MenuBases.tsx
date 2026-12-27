@@ -9,7 +9,7 @@ import { avecCompte, useCompte } from '../etat/compte.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { adresse, estExemple, useSources } from '../etat/sources.ts';
 import { EtatPostgres } from '../postgres/Fenetres.tsx';
-import { Dialogue } from './Dialogue.tsx';
+import { Dialogue, PREMIER } from './Dialogue.tsx';
 import { Menu } from './Menu.tsx';
 import type { Entree } from './Menu.tsx';
 
@@ -95,7 +95,7 @@ function Supprimer({ base }: { base: BaseImportee }) {
       <p>{t.bases.supprimerAide}</p>
       <Faute>{faute}</Faute>
       <footer>
-        <button type="button" className="bouton" autoFocus onClick={() => ouvrir(null)}>{t.commun.annuler}</button>
+        <button type="button" className="bouton" {...PREMIER} onClick={() => ouvrir(null)}>{t.commun.annuler}</button>
         <button type="button" className="bouton danger-bouton" disabled={enCours} onClick={() => void supprimer()}>{t.commun.supprimer}</button>
       </footer>
     </>

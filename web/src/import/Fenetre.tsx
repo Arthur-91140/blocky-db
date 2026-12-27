@@ -6,7 +6,7 @@ import type { TypeColonne } from '@blocky-db/serveur/colonnes';
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { ErreurApi, demander, deposer } from '../api.ts';
-import { Dialogue } from '../composants/Dialogue.tsx';
+import { Dialogue, PREMIER } from '../composants/Dialogue.tsx';
 import { Champ, Faute, messageDeRefus } from '../comptes/Fenetres.tsx';
 import { useBases } from '../etat/bases.ts';
 import { useCompte } from '../etat/compte.ts';
@@ -55,7 +55,7 @@ function Zone({ choisir }: { choisir: (f: File) => void }) {
       >
         <p>
           {t.deposer}{' '}
-          <button type="button" className="lien" autoFocus onClick={() => champ.current?.click()}>{t.choisir}</button>
+          <button type="button" className="lien" {...PREMIER} onClick={() => champ.current?.click()}>{t.choisir}</button>
         </p>
         <input ref={champ} type="file" hidden accept={EXTENSIONS.join(',')} onChange={(e) => e.target.files?.[0] && choisir(e.target.files[0])} />
       </div>

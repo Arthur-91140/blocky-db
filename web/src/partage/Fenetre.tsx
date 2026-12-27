@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { demander } from '../api.ts';
 import { Faute, useEnvoi } from '../comptes/Fenetres.tsx';
-import { Dialogue } from '../composants/Dialogue.tsx';
+import { Dialogue, PREMIER } from '../composants/Dialogue.tsx';
 import { useCompte } from '../etat/compte.ts';
 import { creerLeLien } from '../etat/partage.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
@@ -29,11 +29,11 @@ export function FenetrePartage() {
       {lien ? (
         <div className="partage-lien">
           <input className="champ" readOnly value={lien} aria-label={t.lien} onFocus={(e) => e.target.select()} />
-          <button type="button" className="bouton fort" autoFocus onClick={() => void copier()}>{copie ? t.copie : t.copier}</button>
+          <button type="button" className="bouton fort" {...PREMIER} onClick={() => void copier()}>{copie ? t.copie : t.copier}</button>
         </div>
       ) : (
         <footer>
-          <button type="button" className="bouton fort" autoFocus disabled={enCours} onClick={() => void creer()}>{t.creer}</button>
+          <button type="button" className="bouton fort" {...PREMIER} disabled={enCours} onClick={() => void creer()}>{t.creer}</button>
         </footer>
       )}
     </Dialogue>
