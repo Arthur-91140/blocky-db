@@ -8,7 +8,7 @@ hote=${1:?"Usage : $0 <hôte ssh> [dossier]"}
 dossier=${2:-blocky-db}
 
 npm run construire
-ssh "$hote" "mkdir -p '$dossier/donnees'"
+ssh "$hote" "mkdir -p '$dossier/donnees' && chmod 700 '$dossier/donnees'"
 # Une archive suffit : le serveur n'a rien à installer pour la recevoir
 tar -cz serveur/dist web/dist deploiement .dockerignore .env.example LICENSE.md |
   ssh "$hote" "cd '$dossier' && rm -rf serveur/dist web/dist && tar -xz"
