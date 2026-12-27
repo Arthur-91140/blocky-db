@@ -23,6 +23,7 @@ import type { Reglages } from './reglages.ts';
 import { routesBases } from './routes/bases.ts';
 import { routesClasseurs } from './routes/classeurs.ts';
 import { routesComptes } from './routes/comptes.ts';
+import { DUREE_SANS_COMPTE, routesPartages } from './routes/partages.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
 import type { Visiteur } from './sources.ts';
@@ -97,7 +98,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   const comptes = new Comptes(magasin, envoyer, reglages.adresse);
 
   const menage = setInterval(() => {
-    magasin.nettoyer();
+    magasin.nettoyer(DUREE_SANS_COMPTE);
     void importees.nettoyer();
     void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e));
   }, JOUR / 24);
@@ -142,6 +143,8 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
       reponse.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
     }
     if (r.url.startsWith('/api/')) reponse.header('cache-control', 'no-store');
+    // Un lien partagé ne vaut que pour ceux à qui on le donne
+    if (r.url.startsWith('/p/')) reponse.header('x-robots-tag', 'noindex');
   });
 
   app.setErrorHandler((e: Error & { statusCode?: number; validation?: unknown }, r, reponse) => {
@@ -165,6 +168,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer });
   await routesBases(app, importees, magasin);
   routesClasseurs(app, magasin);
+  routesPartages(app, magasin);
   routesSources(app, sources, (r) => r.visiteur);
 
   if (reglages.interface) {

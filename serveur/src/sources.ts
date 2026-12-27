@@ -64,9 +64,9 @@ export class Sources {
     };
   }
 
-  private exemple(v: Visiteur): Source {
-    const commune = this.fichiers.exemple(v.langue);
-    const copie = this.fichiers.essai(`${v.essai}-${v.langue}`);
+  private exemple(v: Visiteur, langue: Langue): Source {
+    const commune = this.fichiers.exemple(langue);
+    const copie = this.fichiers.essai(`${v.essai}-${langue}`);
     const cible: CibleSqlite = {
       lecture: async () => ((await this.fichiers.existe(copie)) ? copie : commune),
       ecriture: () =>
@@ -79,7 +79,7 @@ export class Sources {
         }),
     };
     return {
-      ...this.surFichier(v.langue === 'fr' ? 'jeux_video.sqlite' : 'video_games.sqlite', cible, PROFIL_INVITE),
+      ...this.surFichier(langue === 'fr' ? 'jeux_video.sqlite' : 'video_games.sqlite', cible, PROFIL_INVITE),
       reinitialiser: () => this.fichiers.exclusif(copie, () => this.fichiers.supprimer(copie)),
     };
   }
@@ -100,8 +100,10 @@ export class Sources {
   }
 
   async trouver(cle: string, visiteur: Visiteur): Promise<Source> {
-    if (cle === 'exemple') return this.exemple(visiteur);
+    // `exemple` suit la langue du visiteur ; `exemple:fr` sert aux requêtes venues d'un lien
+    if (cle === 'exemple') return this.exemple(visiteur, visiteur.langue);
     const [genre, id] = cle.split(':') as [string, string];
+    if (genre === 'exemple') return this.exemple(visiteur, id as Langue);
     if (!visiteur.utilisateur) throw new Refus(401, 'connexion_requise');
     if (genre === 'base') return this.importee(id, visiteur.utilisateur);
     throw new Refus(404, 'source_inconnue');

@@ -17,7 +17,7 @@ interface AvecSource {
 
 const parametres = {
   type: 'object',
-  properties: { source: { type: 'string', pattern: '^(exemple|(base|pg):[\\w-]{1,60})$' } },
+  properties: { source: { type: 'string', pattern: '^(exemple(:(fr|en))?|(base|pg):[\\w-]{1,60})$' } },
   required: ['source'],
 } as const;
 
