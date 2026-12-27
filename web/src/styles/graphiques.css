@@ -75,6 +75,10 @@
   zoom: var(--zoom);
 }
 
+.graphique-souci > :is(.lien, .bouton) {
+  justify-self: center;
+}
+
 .graphique-souci pre {
   font: 13px/1.5 var(--police-code);
   white-space: pre-wrap;

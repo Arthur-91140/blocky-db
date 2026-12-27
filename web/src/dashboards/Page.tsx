@@ -25,6 +25,8 @@ import { Actualiser } from '../graphiques/icones.tsx';
 import { Volet } from '../graphiques/Volet.tsx';
 import { useTaille } from '../graphiques/VueGraphique.tsx';
 import { EXEMPLE } from './exemples.ts';
+import { PanneauIa } from './PanneauIa.tsx';
+import { ouvrirLIa } from './assistant.ts';
 import { ChoisirUneRequete, ReglerUneVariable, RelierLesBases, SupprimerLeDashboard, useNomDeBase } from './Fenetres.tsx';
 import { enregistrerLeFichier, importerUnFichier } from './fichier.ts';
 import { enregistrerLImage, imprimer } from './image.ts';
@@ -125,7 +127,7 @@ function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: Pho
   const t = useTextes();
   const d = t.dashboards;
   const langue = usePreferences((p) => p.langue);
-  const { ouvert, edition, luLe, passe, futur, lecture } = useDashboards();
+  const { ouvert, edition, luLe, passe, futur, lecture, ia } = useDashboards();
   const telephone = useTelephone();
   const [nom, setNom] = useState(ouvert!.nom);
   useEffect(() => setNom(ouvert!.nom), [ouvert!.nom]);
@@ -163,6 +165,7 @@ function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: Pho
           {ouvert!.rythme ? d.rythmesCourts[ouvert!.rythme]! : d.rythme}
         </Menu>
       )}
+      {!lecture && !telephone && <button type="button" className="bouton" aria-pressed={ia} onClick={() => (ia ? useDashboards.setState({ ia: false }) : ouvrirLIa())}>{t.panneaux.ia}</button>}
       {!telephone && <button type="button" className="bouton" onClick={() => presenter(true)}>{d.presenter}</button>}
       {!lecture && <button type="button" className="bouton" onClick={() => demander({ genre: 'partage' })}>{t.partage.partager}</button>}
       <Menu cote="droite" etiquette={t.commun.plus} fleche={false} entrees={[
@@ -297,7 +300,7 @@ type Fenetre = { genre: 'requete'; pour: 'graphique' | 'tableau' } | { genre: 'v
 /** `recu` : le dashboard vient d'un lien, avec ou sans la photo de ses données. */
 function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | undefined; recu?: boolean }) {
   const t = useTextes().dashboards;
-  const { ouvert, etat, reglee, edition, presente } = useDashboards();
+  const { ouvert, etat, reglee, edition, presente, ia } = useDashboards();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const fermer = () => setFenetre(null);
 
@@ -353,11 +356,16 @@ function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | unde
           {ouvert.tuiles.length === 0 ? (
             <div className="dashboards-vide">
               <p>{t.vide}</p>
-              {edition && <button type="button" className="bouton fort" onClick={() => setFenetre({ genre: 'requete', pour: 'graphique' })}><Plus />{t.ajouterGraphique}</button>}
+              {edition && (
+                <span className="dashboards-gestes">
+                  <button type="button" className="bouton fort" onClick={() => setFenetre({ genre: 'requete', pour: 'graphique' })}><Plus />{t.ajouterGraphique}</button>
+                  <button type="button" className="bouton cadre" onClick={() => ouvrirLIa(true)}>{t.composerIa}</button>
+                </span>
+              )}
             </div>
           ) : <Grille d={ouvert} photo={photo} recu={recu} />}
         </div>
-        {tuile && edition && <ReglagesDeTuile key={tuile.id} tuile={tuile} />}
+        {tuile && edition ? <ReglagesDeTuile key={tuile.id} tuile={tuile} /> : ia && !recu && !presente && !telephone && <PanneauIa key={ouvert.id} />}
       </div>
       {fenetre?.genre === 'requete' && <ChoisirUneRequete genre={fenetre.pour} fermer={fermer} />}
       {fenetre?.genre === 'variable' && <ReglerUneVariable variable={fenetre.variable} fermer={fermer} />}
