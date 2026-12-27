@@ -4,7 +4,7 @@ import type { NomProfil } from '@blocky-db/serveur/api';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ErreurApi, demander } from '../api.ts';
-import { Dialogue } from '../composants/Dialogue.tsx';
+import { Dialogue, PREMIER } from '../composants/Dialogue.tsx';
 import { useCompte } from '../etat/compte.ts';
 import type { Compte } from '../etat/compte.ts';
 import { enErreurApi } from '../etat/execution.ts';
@@ -54,7 +54,7 @@ export function Champ({ nom, type = 'text', valeur, changer, aide, remplir, min,
     <label className="formulaire-champ">
       <span>{nom}</span>
       <input
-        className="champ" type={type} value={valeur} autoComplete={remplir} minLength={min} required={requis} autoFocus={premier} spellCheck={false}
+        className="champ" type={type} value={valeur} autoComplete={remplir} minLength={min} required={requis} {...(premier ? PREMIER : {})} spellCheck={false}
         onChange={(e) => changer(e.target.value)}
       />
       {aide && <small className="doux">{aide}</small>}

@@ -12,11 +12,18 @@ interface Props {
   large?: boolean;
 }
 
+/**
+ * À poser sur l'élément à cibler. `autoFocus` seul ne suffit pas : React l'applique
+ * avant l'ouverture de la fenêtre, qui donne ensuite le focus à sa croix.
+ */
+export const PREMIER = { autoFocus: true, 'data-premier': true } as const;
+
 export function Dialogue({ titre, children, fermer, large = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useTextes();
   useEffect(() => {
     ref.current?.showModal();
+    ref.current?.querySelector<HTMLElement>('[data-premier]')?.focus();
   }, []);
   return (
     <dialog

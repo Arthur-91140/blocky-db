@@ -1,6 +1,6 @@
 /** Éditeur de code. Suit le document partagé, et le modifie quand on y tape. */
 
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { autocompletion, closeBrackets, closeBracketsKeymap, closeCompletion, completionKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { PostgreSQL, SQLite, sql } from '@codemirror/lang-sql';
 import { bracketMatching } from '@codemirror/language';
@@ -130,6 +130,7 @@ export function EditeurSql() {
             {
               key: 'Mod-Enter',
               run: (e) => {
+                closeCompletion(e);
                 const { from, to } = e.state.selection.main;
                 void useExecutions.getState().lancer(from === to ? undefined : e.state.sliceDoc(from, to));
                 return true;

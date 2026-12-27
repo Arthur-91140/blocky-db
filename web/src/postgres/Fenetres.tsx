@@ -4,7 +4,7 @@ import type { ConnexionPubliee } from '@blocky-db/serveur/api';
 import { useState } from 'react';
 import { ErreurApi, demander } from '../api.ts';
 import { Champ, Faute, messageDeRefus } from '../comptes/Fenetres.tsx';
-import { Dialogue } from '../composants/Dialogue.tsx';
+import { Dialogue, PREMIER } from '../composants/Dialogue.tsx';
 import { useBases } from '../etat/bases.ts';
 import { useCompte } from '../etat/compte.ts';
 import { enErreurApi } from '../etat/execution.ts';
@@ -162,7 +162,7 @@ function Supprimer({ connexion }: { connexion: ConnexionPubliee }) {
       <p>{t.postgres.supprimerAide}</p>
       <Faute>{faute}</Faute>
       <footer>
-        <button type="button" className="bouton" autoFocus onClick={() => ouvrir(null)}>{t.commun.annuler}</button>
+        <button type="button" className="bouton" {...PREMIER} onClick={() => ouvrir(null)}>{t.commun.annuler}</button>
         <button
           type="button" className="bouton danger-bouton" disabled={enCours}
           onClick={() =>

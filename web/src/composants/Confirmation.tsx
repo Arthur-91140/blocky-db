@@ -3,7 +3,7 @@
 import { useDocuments } from '../etat/documents.ts';
 import { useExecutions } from '../etat/execution.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
-import { Dialogue } from './Dialogue.tsx';
+import { Dialogue, PREMIER } from './Dialogue.tsx';
 
 export function Confirmation() {
   const t = useTextes();
@@ -29,8 +29,8 @@ export function Confirmation() {
       </ul>
       <p className="doux">{dialecte === 'sqlite' ? t.danger.retourPossible : t.danger.retourImpossible}</p>
       <footer>
-        <button type="button" className="bouton" onClick={renoncer}>{t.commun.annuler}</button>
-        <button type="button" className="bouton danger-bouton" autoFocus onClick={() => void confirmer()}>
+        <button type="button" className="bouton" {...PREMIER} onClick={renoncer}>{t.commun.annuler}</button>
+        <button type="button" className="bouton danger-bouton" onClick={() => void confirmer()}>
           {premier!.genre === 'tout_modifier' ? t.danger.confirmerModifier : t.danger.confirmerSupprimer}
         </button>
       </footer>
