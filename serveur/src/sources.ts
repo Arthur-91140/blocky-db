@@ -11,6 +11,7 @@ import type { BilanExecution, CibleSqlite, Limites, MoteurSqlite, Plafonds } fro
 import type { Importees } from './bases/importees.ts';
 import type { Magasin, Utilisateur } from './comptes/magasin.ts';
 import type { Langue } from './exemple/generer.ts';
+import type { Connexions } from './postgres/connexions.ts';
 import { PROFILS, PROFIL_INVITE } from './reglages.ts';
 
 /** Place que toutes les copies d'essai, réunies, peuvent prendre sur le disque. */
@@ -22,6 +23,8 @@ export interface Visiteur {
   langue: Langue;
   /** null sans compte. */
   utilisateur: Utilisateur | null;
+  /** Repère de la session ouverte, null sans compte. */
+  session: string | null;
 }
 
 export interface Source {
@@ -46,12 +49,14 @@ export class Sources {
   private readonly sqlite: MoteurSqlite;
   private readonly magasin: Magasin;
   private readonly importees: Importees;
+  private readonly connexions: Connexions;
 
-  constructor(fichiers: Fichiers, sqlite: MoteurSqlite, magasin: Magasin, importees: Importees) {
+  constructor(fichiers: Fichiers, sqlite: MoteurSqlite, magasin: Magasin, importees: Importees, connexions: Connexions) {
     this.fichiers = fichiers;
     this.sqlite = sqlite;
     this.magasin = magasin;
     this.importees = importees;
+    this.connexions = connexions;
   }
 
   private surFichier(nom: string, cible: CibleSqlite, limites: Limites): Source {
@@ -108,7 +113,6 @@ export class Sources {
     const [genre, id] = cle.split(':') as [string, string];
     if (genre === 'exemple') return this.exemple(visiteur, id as Langue);
     if (!visiteur.utilisateur) throw new Refus(401, 'connexion_requise');
-    if (genre === 'base') return this.importee(id, visiteur.utilisateur);
-    throw new Refus(404, 'source_inconnue');
+    return genre === 'pg' ? this.connexions.source(visiteur.utilisateur, visiteur.session!, id) : this.importee(id, visiteur.utilisateur);
   }
 }

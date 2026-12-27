@@ -37,7 +37,9 @@ export function routesClasseurs(app: FastifyInstance, magasin: Magasin): void {
   /** On ne garde des requêtes que pour une base du compte. */
   const verifier = (u: Utilisateur, source: string) => {
     const [genre, id] = source.split(':') as [string, string];
-    if (genre === 'base' && !magasin.base(id, u.id)) throw new Refus(404, 'source_inconnue');
+    if (genre === 'exemple') return;
+    const sienne = genre === 'base' ? magasin.base(id, u.id) !== null : magasin.connexionsDe(u.id).some((c) => c.id === id);
+    if (!sienne) throw new Refus(404, 'source_inconnue');
   };
   const lire = (u: Utilisateur, source: string) => {
     const c = magasin.classeur(u.id, source);

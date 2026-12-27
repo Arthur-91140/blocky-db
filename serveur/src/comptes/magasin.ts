@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import type { Liaison } from '../postgres/protocole.ts';
 import type { NomProfil } from '../reglages.ts';
 
 /** Chaque entrée fait passer la base d'une version à la suivante. On n'en modifie jamais une déjà publiée. */
@@ -90,6 +91,20 @@ export interface BaseImportee {
   nom: string;
   octets: number;
   creeLe: number;
+}
+
+/** Connexion à un serveur PostgreSQL. */
+export interface Connexion {
+  id: string;
+  nom: string;
+  hote: string;
+  port: number;
+  base: string;
+  identifiant: string;
+  /** Mot de passe chiffré, quand le compte a demandé à le garder. */
+  secret: string | null;
+  liaison: Liaison;
+  ecriture: boolean;
 }
 
 export type GenreJeton = 'verification' | 'connexion' | 'mot_de_passe';
@@ -264,6 +279,31 @@ export class Magasin {
 
   oublierBase(id: string): void {
     this.db.prepare('DELETE FROM bases WHERE id = ?').run(id);
+  }
+
+  // ---------------------------------------------------------------- connexions PostgreSQL
+
+  connexionsDe(utilisateur: string): Connexion[] {
+    const lignes = this.db
+      .prepare('SELECT id, nom, hote, port, base, identifiant, secret, liaison, ecriture FROM connexions WHERE utilisateur = ? ORDER BY nom COLLATE NOCASE')
+      .all(utilisateur) as unknown as (Omit<Connexion, 'ecriture'> & { ecriture: number })[];
+    return lignes.map((l) => ({ ...l, ecriture: l.ecriture === 1 }));
+  }
+
+  noterConnexion(utilisateur: string, c: Connexion): void {
+    this.db
+      .prepare('INSERT INTO connexions (id, utilisateur, nom, hote, port, base, identifiant, secret, liaison, ecriture, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(c.id, utilisateur, c.nom, c.hote, c.port, c.base, c.identifiant, c.secret, c.liaison, Number(c.ecriture), Date.now());
+  }
+
+  modifierConnexion(c: Connexion): void {
+    this.db
+      .prepare('UPDATE connexions SET nom = ?, hote = ?, port = ?, base = ?, identifiant = ?, secret = ?, liaison = ?, ecriture = ? WHERE id = ?')
+      .run(c.nom, c.hote, c.port, c.base, c.identifiant, c.secret, c.liaison, Number(c.ecriture), c.id);
+  }
+
+  oublierConnexion(id: string): void {
+    this.db.prepare('DELETE FROM connexions WHERE id = ?').run(id);
   }
 
   // ---------------------------------------------------------------- requêtes gardées

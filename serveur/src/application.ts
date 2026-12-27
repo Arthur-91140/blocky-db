@@ -15,14 +15,18 @@ import { preparerEnvoi } from './comptes/courriels.ts';
 import type { Envoyer } from './comptes/courriels.ts';
 import { Magasin } from './comptes/magasin.ts';
 import type { Utilisateur } from './comptes/magasin.ts';
+import { Coffre, empreinteJeton } from './comptes/secrets.ts';
 import { Comptes, DUREE_SESSION } from './comptes/service.ts';
 import { ErreurMoteur } from './commun/resultat.ts';
 import { VERSION_EXEMPLE, genererExemple } from './exemple/generer.ts';
 import type { Langue } from './exemple/generer.ts';
+import { Connexions } from './postgres/connexions.ts';
+import { LienPostgres } from './postgres/lien.ts';
 import type { Reglages } from './reglages.ts';
 import { routesBases } from './routes/bases.ts';
 import { routesClasseurs } from './routes/classeurs.ts';
 import { routesComptes } from './routes/comptes.ts';
+import { routesConnexions } from './routes/connexions.ts';
 import { DUREE_SANS_COMPTE, routesPartages } from './routes/partages.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
@@ -93,19 +97,23 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   for (const f of await fichiers.interrompues()) await sqlite.reparer(f).catch((e) => app.log.error(e, 'base non réparée'));
   const magasin = new Magasin(path.join(reglages.donnees, 'application.sqlite'));
   const importees = new Importees(magasin, fichiers, ateliers, sqlite, reglages.placeMax);
-  const sources = new Sources(fichiers, sqlite, magasin, importees);
+  const lien = new LienPostgres(reglages.postgresLocal);
+  const connexions = new Connexions(magasin, new Coffre(reglages.secret), lien);
+  const sources = new Sources(fichiers, sqlite, magasin, importees, connexions);
   const envoyer = dependances.envoyer ?? preparerEnvoi(reglages.courriels, (t) => app.log.info(t));
   const comptes = new Comptes(magasin, envoyer, reglages.adresse);
 
   const menage = setInterval(() => {
     magasin.nettoyer(DUREE_SANS_COMPTE);
     void importees.nettoyer();
+    connexions.nettoyer();
     void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e));
   }, JOUR / 24);
   menage.unref();
   app.addHook('onClose', async () => {
     clearInterval(menage);
     ateliers.arreter();
+    lien.arreter();
     magasin.fermer();
   });
 
@@ -132,7 +140,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
     if (connu?.prolongee) {
       reponse.setCookie('session', jeton!, { path: '/', httpOnly: true, sameSite: 'lax', secure: securise, maxAge: DUREE_SESSION / 1000 });
     }
-    r.visiteur = { essai, langue: langueDe(r), utilisateur: connu?.utilisateur ?? null };
+    r.visiteur = { essai, langue: langueDe(r), utilisateur: connu?.utilisateur ?? null, session: connu ? empreinteJeton(jeton!) : null };
   });
 
   app.addHook('onSend', async (r, reponse) => {
@@ -165,8 +173,9 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
     await importees.toutSupprimer(u);
     magasin.supprimerUtilisateur(u.id);
   };
-  routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer });
+  routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer, auDepart: (session) => connexions.oublierSession(session) });
   await routesBases(app, importees, magasin);
+  routesConnexions(app, connexions);
   routesClasseurs(app, magasin);
   routesPartages(app, magasin);
   routesSources(app, sources, (r) => r.visiteur);
