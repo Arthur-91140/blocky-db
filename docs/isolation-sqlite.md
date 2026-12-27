@@ -7,9 +7,10 @@ empêche une requête de sortir de sa base ou de bloquer le serveur.
 
 Le serveur n'ouvre jamais lui-même la base d'un visiteur. Il confie la requête à
 un processus séparé (`serveur/src/sqlite/executeur.ts`), lancé avec le modèle de
-permissions de Node. Ce processus n'a pas accès au réseau, ne lit que le code du
-site et le dossier des bases, et n'écrit que dans ce dossier. Les secrets du
-serveur ne lui sont pas transmis.
+permissions de Node. Ce processus n'a pas accès au réseau. Il lit le code du
+site, la base d'exemple et les fichiers déposés, et n'écrit que dans les dossiers
+des bases. La base des comptes et la clé de chiffrement lui sont fermées, et les
+secrets du serveur ne lui sont pas transmis.
 
 ## Ce que SQLite refuse
 
