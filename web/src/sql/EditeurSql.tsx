@@ -16,7 +16,7 @@ import type { Dialecte, Position } from '@blocky-db/sql';
 import { useEffect, useMemo, useRef } from 'react';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
-import { useTextes } from '../etat/preferences.ts';
+import { surZoom, useTextes } from '../etat/preferences.ts';
 import { cheminAuCurseur, positionDuChemin } from '../etat/liens.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { expliquer, expliquerLecture } from '../langue/erreurs.ts';
@@ -187,6 +187,9 @@ export function EditeurSql() {
       ],
     });
   }, [dialecte, t, reglages, lecture]);
+
+  // Les numéros de ligne restent en face du texte quand sa taille change
+  useEffect(() => surZoom(() => vue.current?.requestMeasure()), []);
 
   // Surligne la clause choisie dans les blocs ou le wireframe
   useEffect(() => {
