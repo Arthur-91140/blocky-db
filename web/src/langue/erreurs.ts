@@ -202,6 +202,8 @@ export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
       return simple(t.rienAExporter);
     case 'moteur_delai':
       return simple(t.delai(duree(detail.delai ?? 0)));
+    case 'moteur_arret':
+      return simple(t.arret);
     case 'moteur_memoire':
       return simple(t.memoire);
     case 'moteur_taille':

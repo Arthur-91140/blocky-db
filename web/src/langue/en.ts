@@ -59,6 +59,7 @@ export const en: Textes = {
   execution: {
     executer: 'Run',
     enCours: 'Running…',
+    arreter: 'Stop',
     raccourci: 'Ctrl + Enter',
     raccourciMac: '⌘ + Enter',
   },
@@ -552,6 +553,7 @@ export const en: Textes = {
     introuvable: 'This database does not exist any more.',
     trop: 'The file is too large.',
     rienAExporter: 'This query returns no table to export.',
+    arret: 'Query stopped.',
     delai: (d) => `The query ran past ${d} and was stopped. Add a filter or a limit.`,
     memoire: 'The query needed too much memory and was stopped.',
     taille: 'The database would exceed its maximum size. Nothing was changed.',

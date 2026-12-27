@@ -141,12 +141,14 @@ function Bilan({ resultat }: { resultat: Resultat }) {
 }
 
 export function Resultats() {
-  const t = useTextes().resultat;
+  const textes = useTextes();
+  const t = textes.resultat;
   const execution = useExecution();
   const montrer = useExecutions((e) => e.montrer);
   const { sql } = useOnglet();
 
   if (!execution) return <p className="resultat-vide doux">{t.vide}</p>;
+  if (execution.etat === 'erreur' && execution.erreur.code === 'moteur_arret') return <p className="resultat-vide doux" role="status">{textes.erreurs.arret}</p>;
   if (execution.etat === 'erreur') return <Faute sql={execution.sql ?? sql} />;
   const bilan = execution.etat === 'fait' ? execution.bilan : execution.avant;
   if (!bilan || bilan.resultats.length === 0) return <p className="resultat-vide doux">{execution.etat === 'encours' ? '' : t.vide}</p>;

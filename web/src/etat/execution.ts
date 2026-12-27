@@ -10,7 +10,7 @@ import { useDocuments } from './documents.ts';
 import { adresse, useSources } from './sources.ts';
 
 export type Execution =
-  | { etat: 'encours'; avant: BilanExecution | null }
+  | { etat: 'encours'; avant: BilanExecution | null; arreter: () => void }
   | { etat: 'fait'; sql: string; bilan: BilanExecution; rang: number }
   | { etat: 'erreur'; sql: string; erreur: ErreurApi };
 
@@ -28,6 +28,8 @@ interface Executions {
   lancer: (sql?: string) => Promise<void>;
   confirmer: () => Promise<void>;
   renoncer: () => void;
+  /** Arrête la requête d'un onglet, si elle tourne encore. */
+  arreter: (id: string) => void;
   montrer: (rang: number) => void;
   revenirEnArriere: () => Promise<boolean>;
 }
@@ -35,12 +37,10 @@ interface Executions {
 export const enErreurApi = (e: unknown): ErreurApi =>
   e instanceof ErreurApi ? e : new ErreurApi(0, { code: 'interne', message: String(e), detail: {} });
 
-const appeler = (sql: string, lignes?: number) =>
-  demander<BilanExecution>('POST', adresse(useSources.getState().cle, 'executer'), lignes ? { sql, lignes } : { sql });
-
 /** Exécute sans rien afficher : comptages, aperçus du wireframe. */
 export async function interroger(sql: string, lignes?: number): Promise<BilanExecution['resultats'][number]> {
-  return (await appeler(sql, lignes)).resultats[0]!;
+  const url = adresse(useSources.getState().cle, 'executer');
+  return (await demander<BilanExecution>('POST', url, lignes ? { sql, lignes } : { sql })).resultats[0]!;
 }
 
 function dangersDe(sql: string): Danger[] {
@@ -59,9 +59,14 @@ export const useExecutions = create<Executions>((set, get) => {
     const id = useDocuments.getState().actif;
     const avant = get().parOnglet[id];
     if (avant?.etat === 'encours') return;
-    noter(id, { etat: 'encours', avant: avant?.etat === 'fait' ? avant.bilan : null });
+    const { cle } = useSources.getState();
+    const execution = crypto.randomUUID();
+    const coupure = new AbortController();
+    // On attend la réponse de la requête : elle a pu se terminer juste avant. Sans nouvelles du serveur, on raccroche
+    const arreter = () => void demander('POST', adresse(cle, 'arreter'), { execution }).catch(() => coupure.abort());
+    noter(id, { etat: 'encours', avant: avant?.etat === 'fait' ? avant.bilan : null, arreter });
     try {
-      const bilan = await appeler(sql);
+      const bilan = await demander<BilanExecution>('POST', adresse(cle, 'executer'), { sql, execution }, coupure.signal);
       // On montre d'abord le dernier résultat qui a un tableau
       const rang = Math.max(bilan.resultats.findLastIndex((r) => r.colonnes.length > 0), 0);
       noter(id, { etat: 'fait', sql, bilan, rang });
@@ -100,6 +105,11 @@ export const useExecutions = create<Executions>((set, get) => {
     },
 
     renoncer: () => set({ aConfirmer: null }),
+
+    arreter: (id) => {
+      const e = get().parOnglet[id];
+      if (e?.etat === 'encours') e.arreter();
+    },
 
     montrer: (rang) => {
       const id = useDocuments.getState().actif;
