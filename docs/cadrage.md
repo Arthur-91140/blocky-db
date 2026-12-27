@@ -137,10 +137,12 @@ sur un dashboard.
 | Filtres | Des variables écrites dans le SQL, comme `:pays`, dont la valeur se choisit en haut de la page. Un clic sur un graphique filtre aussi les autres |
 | Actualisation | À l'ouverture, sur demande, et toutes les 1, 5, 15 ou 60 minutes si on le souhaite |
 | Sans compte | Possible sur la base d'exemple. Le dashboard reste dans le navigateur, puis rejoint le compte si l'on en crée un |
-| Partage | En lecture. Une base privée ne montre ses chiffres que si l'on joint une photo des résultats, figée et datée, après un avertissement |
+| Enregistrement | Tout seul, dans le compte. Si le compte ne répond pas, les changements attendent dans le navigateur. Deux versions qui divergent donnent deux dashboards, aucune ne se perd |
+| Partage | En lecture. Une base privée ne montre ses chiffres que si l'on joint une photo des résultats, figée et datée. La fenêtre liste ce qui partira, tuile par tuile. Il faut un compte, pour pouvoir la retirer |
+| Poids d'une photo | 6 Mo par lien, 60 Mo par compte. Trop lourde, elle est refusée au lieu d'être coupée |
 | Téléphone | Lecture seulement, les tuiles l'une sous l'autre |
 | Fichier | Un dashboard s'enregistre dans un fichier et se réimporte |
-| IA | Elle propose ou modifie un graphique, compose un dashboard, commente et répare une tuile, avec les mêmes règles que pour une requête |
+| IA | Elle propose ou modifie un graphique, compose un dashboard, commente et répare une tuile, avec les mêmes règles que pour une requête. Les valeurs d'un graphique suivent le réglage des résultats |
 
 ## La réalisation
 
