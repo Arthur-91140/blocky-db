@@ -1,7 +1,8 @@
 /*
  * Couleurs, polices et mesures, nommées par leur rôle.
  * La couleur est réservée aux clauses SQL. Elle a le même sens dans les blocs,
- * le wireframe, l'éditeur de code et le logo ; le reste de l'interface est neutre.
+ * le wireframe et l'éditeur de code ; le reste de l'interface est neutre. Le logo
+ * reprend les teintes de SELECT, FROM et WHERE, un peu plus vives (--logo-*).
  * Les aplats (--bloc-*) sont ceux de la démonstration du site de Blockly, sauf
  * le jaune, adouci pour ne pas être deux fois plus vif que ses voisins. Ils sont
  * les mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
@@ -40,6 +41,10 @@
   --bloc-ecrit: #ef9a9a;
   --bloc-libre: #e1e5e5;
   --bloc-encre: #000000;
+
+  --logo-select: #0096fa;
+  --logo-source: #9dd9a0;
+  --logo-filtre: #f6cf5f;
 
   --code-select: #1258a8;
   --code-source: #29702d;

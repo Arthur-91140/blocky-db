@@ -53,12 +53,27 @@ describe('couleurs des clauses', () => {
   });
 });
 
+/** Teinte sur le cercle des couleurs, en degrés, et écart entre le plus fort et le plus faible des trois tons. */
+function teinte(hexa: string): { angle: number; vivacite: number } {
+  const [r, v, b] = rvb(hexa) as [number, number, number];
+  const [haut, vivacite] = [Math.max(r, v, b), Math.max(r, v, b) - Math.min(r, v, b)];
+  const angle = haut === r ? (v - b) / vivacite : haut === v ? 2 + (b - r) / vivacite : 4 + (r - v) / vivacite;
+  return { angle: (angle * 60 + 360) % 360, vivacite };
+}
+
 describe('logo', () => {
+  it.each(['select', 'source', 'filtre'])('reprend la teinte de %s, en plus vif', (s) => {
+    const c = theme(false);
+    const [bloc, logo] = [teinte(c[`bloc-${s}`]!), teinte(c[`logo-${s}`]!)];
+    expect(Math.abs(logo.angle - bloc.angle)).toBeLessThan(6);
+    expect(logo.vivacite).toBeGreaterThan(bloc.vivacite);
+  });
+
   it.each(['../public/logo.svg', '../public/icone.svg', '../../docs/images/logo-clair.svg', '../../docs/images/logo-sombre.svg'])(
     '%s suit l’ordre d’une requête : SELECT, FROM, WHERE', (chemin) => {
       const c = theme(false);
       const remplissages = [...lire(chemin).matchAll(/fill="(#[0-9a-f]{6})"/g)].map(([, f]) => f);
-      expect(remplissages.slice(0, 3)).toEqual([c['bloc-select'], c['bloc-source'], c['bloc-filtre']]);
+      expect(remplissages.slice(0, 3)).toEqual([c['logo-select'], c['logo-source'], c['logo-filtre']]);
     },
   );
 });

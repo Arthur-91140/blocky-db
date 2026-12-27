@@ -7,9 +7,9 @@ const commun: SVGProps<SVGSVGElement> = { fill: 'none', stroke: 'currentColor', 
 /** Trois blocs emboîtés en base de données, dans l'ordre d'une requête : SELECT, FROM, WHERE. */
 export const Marque = ({ taille = 24 }: { taille?: number }) => (
   <svg width={taille} height={taille} viewBox="0 0 48 48" aria-hidden>
-    <path fill="var(--bloc-select)" d="M6 10C6 6 14 4 24 4s18 2 18 6v6H27l-6 4h-3l-6-4H6z" />
-    <path fill="var(--bloc-source)" d="M6 18h5.4l6 4h4.2l6-4H42v12H27l-6 4h-3l-6-4H6z" />
-    <path fill="var(--bloc-filtre)" d="M6 32h5.4l6 4h4.2l6-4H42v6c0 4-8 6-18 6S6 42 6 38z" />
+    <path fill="var(--logo-select)" d="M6 10C6 6 14 4 24 4s18 2 18 6v6H27l-6 4h-3l-6-4H6z" />
+    <path fill="var(--logo-source)" d="M6 18h5.4l6 4h4.2l6-4H42v12H27l-6 4h-3l-6-4H6z" />
+    <path fill="var(--logo-filtre)" d="M6 32h5.4l6 4h4.2l6-4H42v6c0 4-8 6-18 6S6 42 6 38z" />
   </svg>
 );
 
