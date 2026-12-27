@@ -15,6 +15,8 @@ export interface Terrain {
   cle: string;
   depart: Depart;
   lu?: ResultatLu;
+  /** Données déjà calculées, figées au moment d'un partage : il n'y a rien d'autre à montrer. */
+  photo?: Donnees;
   /** null quand la requête ne peut pas être relancée sans risque. */
   executer: ((sql: string, arret?: AbortSignal) => Promise<ResultatLu>) | null;
 }
@@ -53,13 +55,13 @@ function garder(cle: string, resultat: ResultatLu): void {
 }
 
 /** Fait lire une requête, ou ressort sa réponse. `fraicheur` change quand il faut relire. */
-export async function lireValeurs(source: string, sql: string, fraicheur: string, arret?: AbortSignal): Promise<ResultatLu> {
-  const cle = `${fraicheur}\u0000${source}\u0000${sql}`;
+export async function lireValeurs(source: string, sql: string, fraicheur: string, arret?: AbortSignal, lignes?: number): Promise<ResultatLu> {
+  const cle = `${fraicheur}\u0000${lignes ?? ''}\u0000${source}\u0000${sql}`;
   const deja = gardes.get(cle);
   if (deja) return deja.resultat;
   const resultat = await chacunSonTour(async () => {
     arret?.throwIfAborted();
-    return demander<ResultatLu>('POST', adresse(source, 'valeurs'), { sql }, arret);
+    return demander<ResultatLu>('POST', adresse(source, 'valeurs'), lignes ? { sql, lignes } : { sql }, arret);
   });
   garder(cle, resultat);
   return resultat;
@@ -115,6 +117,7 @@ export function useDonnees(terrain: Terrain | null, g: Graphique, vue: Vue): Eta
   useEffect(() => {
     const { terrain: t, g: graphique, vue: v } = sources.current;
     if (!t) return;
+    if (t.photo) return setEtat({ donnees: t.photo, enCours: false, erreur: null });
     const arret = new AbortController();
     const debut = performance.now();
     /** `fini` : la réponse est là. `perimee` : elle n'intéresse plus personne. */
