@@ -31,6 +31,7 @@ const typeCourt = (type: string) => type.toLowerCase().replace('character varyin
 
 function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: boolean; basculer: () => void }) {
   const t = useTextes().tables;
+  const lecture = useDocuments((d) => d.lecture);
   const nom = table.schema ? `${table.schema}.${table.nom}` : table.nom;
   return (
     <li>
@@ -47,14 +48,16 @@ function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: bool
           <span>{nom}</span>
           <span className="doux nombre table-nombre">{table.genre === 'vue' ? t.vue : table.lignes !== null && nombre(table.lignes)}</span>
         </button>
-        <span className="table-actions">
-          <button type="button" className="bouton icone" title={t.voir(nom)} aria-label={t.voir(nom)} onClick={() => voirLeContenu(table)}>
-            <Lignes />
-          </button>
-          <button type="button" className="bouton icone" title={t.ajouter(nom)} aria-label={t.ajouter(nom)} onClick={() => ajouterALaRequete(table)}>
-            <Plus />
-          </button>
-        </span>
+        {!lecture && (
+          <span className="table-actions">
+            <button type="button" className="bouton icone" title={t.voir(nom)} aria-label={t.voir(nom)} onClick={() => voirLeContenu(table)}>
+              <Lignes />
+            </button>
+            <button type="button" className="bouton icone" title={t.ajouter(nom)} aria-label={t.ajouter(nom)} onClick={() => ajouterALaRequete(table)}>
+              <Plus />
+            </button>
+          </span>
+        )}
       </div>
       {ouverte && (
         <ul className="colonnes">

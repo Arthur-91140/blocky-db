@@ -7,7 +7,7 @@ import { Champ, Faute, useEnvoi } from '../comptes/Fenetres.tsx';
 import { useBases } from '../etat/bases.ts';
 import { avecCompte, useCompte } from '../etat/compte.ts';
 import { useTextes } from '../etat/preferences.ts';
-import { adresse, useSources } from '../etat/sources.ts';
+import { adresse, estExemple, useSources } from '../etat/sources.ts';
 import { Dialogue } from './Dialogue.tsx';
 import { Menu } from './Menu.tsx';
 import type { Entree } from './Menu.tsx';
@@ -20,7 +20,7 @@ export function MenuBases() {
   const ouverte = bases.find((b) => cle === `base:${b.id}`);
 
   const entrees: Entree[] = [
-    { texte: t.entete.exemple, choisie: cle === 'exemple', faire: () => void choisir('exemple') },
+    { texte: t.entete.exemple, choisie: estExemple(cle), faire: () => void choisir('exemple') },
     ...(bases.length ? [{ genre: 'titre' as const, texte: t.bases.importees }] : []),
     ...bases.map((b) => ({ texte: b.nom, choisie: b === ouverte, faire: () => void choisir(`base:${b.id}`) })),
     { genre: 'filet' },
@@ -28,7 +28,7 @@ export function MenuBases() {
     { genre: 'filet' },
     { texte: t.entete.telecharger, faire: () => void telecharger(adresse(cle, 'fichier')) },
   ];
-  if (cle === 'exemple') {
+  if (estExemple(cle)) {
     entrees.push({
       texte: t.entete.reinitialiser,
       faire: () => void demander('POST', adresse(cle, 'reinitialiser')).then(relire).then(() => annoncer(t.bases.aNeuf)),
@@ -45,7 +45,7 @@ export function MenuBases() {
       <Menu etiquette={t.entete.choisirBase} entrees={entrees}>
         <span className="entete-base">{nom || t.commun.chargement}</span>
       </Menu>
-      {cle === 'exemple' && <span className="doux entete-note">{t.entete.exemple}</span>}
+      {estExemple(cle) && <span className="doux entete-note">{t.entete.exemple}</span>}
     </>
   );
 }
