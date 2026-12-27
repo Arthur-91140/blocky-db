@@ -11,7 +11,7 @@ import { usePartage } from '../etat/partage.ts';
 import { duree, nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { adresse, schemaActuel, useSources } from '../etat/sources.ts';
 import { useGraphiqueMontre } from '../etat/graphiques.ts';
-import { ActionsGraphique, BasculeResultat, useExports } from '../graphiques/Panneau.tsx';
+import { ActionsGraphique, BasculeResultat, useExports } from '../graphiques/Paresseux.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 export function ResumeResultat() {

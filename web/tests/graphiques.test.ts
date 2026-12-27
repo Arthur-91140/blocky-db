@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { genererExemple } from '../../serveur/src/exemple/generer.ts';
 import type { Contexte, Trace, Vise } from '../src/graphiques/contexte.ts';
 import { teintesDe } from '../src/graphiques/couleurs.ts';
-import { tableauDesValeurs } from '../src/graphiques/image.ts';
+import { tableauDesValeurs } from '../src/graphiques/valeurs.ts';
 import { boucle, disperser } from '../src/graphiques/liens.ts';
 import { init, registerMap } from '../src/graphiques/moteur.ts';
 import { lireCouleurs } from '../src/graphiques/palette.ts';
