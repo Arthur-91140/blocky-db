@@ -183,13 +183,14 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   if (reglages.interface) {
     await app.register(statique, {
       root: reglages.interface,
+      preCompressed: true,
       setHeaders: (reponse, chemin) => {
         // Les fichiers construits portent une empreinte dans leur nom : ils ne changent jamais
         reponse.header('cache-control', chemin.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
       },
     });
     app.setNotFoundHandler((r, reponse) => {
-      if (r.url.startsWith('/api/') || r.method !== 'GET' || /\.\w+$/.test(r.url.split('?')[0]!)) {
+      if (r.url.startsWith('/api/') || !['GET', 'HEAD'].includes(r.method) || /\.\w+$/.test(r.url.split('?')[0]!)) {
         return reponse.code(404).send({ erreur: { code: 'introuvable', detail: {} } });
       }
       return reponse.header('cache-control', 'no-cache').sendFile('index.html');
