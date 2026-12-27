@@ -2,7 +2,7 @@
 
 import { createReadStream } from 'node:fs';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { envoyerJson } from '../commun/envoi.ts';
+import { envoyerComprime } from '../commun/envoi.ts';
 import { FORMATS, exporter } from '../commun/export.ts';
 import type { Format } from '../commun/export.ts';
 import { Refus } from '../commun/refus.ts';
@@ -11,7 +11,7 @@ import type { Source, Sources, Visiteur } from '../sources.ts';
 const SQL_MAX = 200_000;
 const APERCU = { lignes: 1000, poids: 4_000_000 };
 /** Un graphique lit tout ce qu'il peut : ses valeurs sont courtes, et il n'en demande que quelques colonnes. */
-const VALEURS = { lignes: 200_000, poids: 16_000_000, lecture: true };
+const VALEURS = { lignes: 200_000, poids: 16_000_000, lecture: true, enJson: true };
 const EXPORT = { lignes: 200_000, poids: 40_000_000, complet: true };
 
 interface AvecSource {
@@ -83,8 +83,8 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
     async (r, reponse) => {
       const { resultats } = await (await trouver(r)).executer(r.body.sql, { ...VALEURS, ...(r.body.lignes ? { lignes: r.body.lignes } : {}) }, arretAuDepart(reponse).signal);
       const dernier = resultats.findLast((x) => x.colonnes.length > 0);
-      if (!dernier) throw new Refus(422, 'rien_a_dessiner');
-      return envoyerJson(r, reponse, JSON.stringify(dernier));
+      if (!dernier?.json) throw new Refus(422, 'rien_a_dessiner');
+      return envoyerComprime(r, reponse, dernier.json);
     },
   );
 
