@@ -35,10 +35,16 @@ export async function appelerDehors(adresse: string | URL | Request, options: Re
     if (e instanceof ErreurMoteur) throw new Refus(422, 'ia_adresse', { complement: e.detail.complement });
     throw e;
   });
+  return appelerIci(u, ip, options);
+}
+
+/** Joint ce serveur à cette adresse IP. Le certificat doit porter le nom demandé. `ca` ne sert qu'aux tests. */
+export function appelerIci(u: URL, ip: string, options: RequestInit, ca?: string): Promise<Response> {
   return new Promise((reussir, echouer) => {
     const demande = request(
       u,
       {
+        ...(ca ? { ca } : {}),
         method: options.method ?? 'GET',
         headers: Object.fromEntries(new Headers(options.headers)),
         lookup: (_hote, o, rendre) => (o.all ? rendre(null, [{ address: ip, family: 4 }]) : rendre(null, ip, 4)),
