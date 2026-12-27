@@ -12,17 +12,16 @@ import { ActionsBlocs } from '../blocs/Actions.tsx';
 import { VueBlocs } from '../blocs/VueBlocs.tsx';
 import { ActionsWireframe } from '../wireframe/Actions.tsx';
 import { VueWireframe } from '../wireframe/VueWireframe.tsx';
+import { VueSchema } from '../schema/VueSchema.tsx';
 import { useDisposition } from '../etat/disposition.ts';
 import type { Panneau } from '../etat/disposition.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
 import { Croix } from './Icones.tsx';
 
-const Bientot: FunctionComponent = () => <p className="resultat-vide doux">…</p>;
-
 const COMPOSANTS: Record<Panneau, FunctionComponent> = {
   blocs: VueBlocs,
   wireframe: VueWireframe,
-  schema: Bientot,
+  schema: VueSchema,
   sql: EditeurSql,
   resultat: Resultats,
 };

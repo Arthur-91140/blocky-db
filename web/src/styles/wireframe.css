@@ -339,3 +339,23 @@
   padding: 2px 14px 12px;
   color: var(--texte-doux);
 }
+
+/* Plan de la base */
+
+.schema {
+  height: 100%;
+  background: var(--plan);
+}
+
+.schema-table.schema-table {
+  width: 200px;
+}
+
+.schema-colonne {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 23px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
