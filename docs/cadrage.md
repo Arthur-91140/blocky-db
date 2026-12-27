@@ -57,6 +57,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Synchronisation | En direct dès que le SQL est valide. Sinon les vues gardent leur dernier état correct |
 | Disposition | Panneaux libres. Au départ : visuel et SQL en haut, résultats sur toute la largeur en bas |
 | Requêtes | Plusieurs onglets, chacun avec ses vues et son résultat |
+| Requêtes fermées | Les vingt dernières de chaque base se rouvrent, avec leur discussion. On peut effacer la liste |
 | Arrêt | Une requête qui dure s'arrête d'un clic, en quittant la page ou en fermant son onglet. Une écriture arrêtée ne laisse rien à moitié fait, sauf si le script gère lui-même ses transactions |
 | Erreurs | Expliquées dans la langue de l'interface et montrées à l'endroit fautif, message d'origine dépliable |
 | Requêtes destructrices | Confirmation avec le nombre de lignes touchées, et retour en arrière sur SQLite |
@@ -70,7 +71,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Inscription | Ouverte, avec e-mail vérifié |
 | Partage | Un lien ouvre la requête en lecture, avec un bouton pour en faire une copie. Les données ne sont jamais partagées |
 | Durée des liens | Sans compte, 90 jours : personne ne pourrait les retirer. Avec un compte, jusqu'à ce qu'on les supprime |
-| Requêtes gardées | Dans le navigateur, et dans le compte quand on est connecté. Deux versions qui divergent sont réunies, aucune requête ne se perd |
+| Requêtes gardées | Ouvertes ou fermées, dans le navigateur, et dans le compte quand on est connecté. Deux versions qui divergent sont réunies, aucune requête ne se perd |
 
 ## PostgreSQL distant
 
@@ -100,7 +101,7 @@ bouton posé sur l'éditeur SQL.
 | Proposition | Les changements sont montrés ligne par ligne. Rien n'est remplacé sans un clic, et « Annuler » revient en arrière |
 | Vérification | La base contrôle la requête sans l'exécuter. Si elle la refuse, le modèle a deux essais pour la corriger. Un script qui crée ses tables n'est contrôlé que jusqu'à la première création |
 | Exécution | Toujours par l'utilisateur |
-| Discussions | Une par requête, gardées dans le compte. Fermer la requête efface la sienne. Jamais jointes à un lien partagé |
+| Discussions | Une par requête, gardées dans le compte. Elle s'efface avec sa requête, quand celle-ci ne peut plus être rouverte. Jamais jointes à un lien partagé |
 
 Les branchements ont été écrits d'après la documentation des fournisseurs et
 testés sur des réponses simulées, sans clé réelle.

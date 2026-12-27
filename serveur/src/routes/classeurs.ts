@@ -13,6 +13,8 @@ export interface OngletGarde {
   places: Record<string, { x: number; y: number }>;
   /** Dernière modification par l'utilisateur, 0 si l'onglet est tel qu'à l'ouverture. */
   quand: number;
+  /** Moment où la requête a été fermée. Elle reste là pour pouvoir être rouverte. */
+  ferme?: number;
 }
 
 /** Taille totale d'un classeur, en octets. */
@@ -26,6 +28,7 @@ const onglet = {
   type: 'object', required: ['id', 'nom', 'sql', 'places', 'quand'], additionalProperties: false,
   properties: {
     id: { type: 'string', maxLength: 40 }, nom: { type: 'string', maxLength: 80 }, sql: { type: 'string', maxLength: 200_000 }, quand: { type: 'integer', minimum: 0 },
+    ferme: { type: 'integer', minimum: 1 },
     places: {
       type: 'object', maxProperties: 500,
       additionalProperties: { type: 'object', required: ['x', 'y'], additionalProperties: false, properties: { x: { type: 'number' }, y: { type: 'number' } } },
@@ -59,7 +62,7 @@ export function routesClasseurs(app: FastifyInstance, magasin: Magasin): void {
         ...parametres,
         body: {
           type: 'object', required: ['onglets', 'vu'], additionalProperties: false,
-          properties: { onglets: { type: 'array', minItems: 1, maxItems: 200, items: onglet }, vu: { type: 'integer', minimum: 0 } },
+          properties: { onglets: { type: 'array', minItems: 1, maxItems: 220, items: onglet }, vu: { type: 'integer', minimum: 0 } },
         },
       },
     },

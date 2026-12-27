@@ -32,6 +32,11 @@ export type Fenetre =
   | { genre: 'donnees' }
   | { genre: 'cles_ia' | 'modele_ia' };
 
+export interface Annonce {
+  texte: string;
+  geste?: { texte: string; faire: () => void };
+}
+
 interface EtatCompte {
   compte: Compte | null;
   /** Vrai une fois la session lue. */
@@ -39,14 +44,14 @@ interface EtatCompte {
   fournisseurs: string[];
   profils: Record<NomProfil, Profil> | null;
   fenetre: Fenetre | null;
-  /** Message bref affiché en bas de l'écran. */
-  annonce: string | null;
+  /** Message bref affiché en bas de l'écran, avec parfois un geste à proposer. */
+  annonce: Annonce | null;
 
   charger: () => Promise<void>;
   entrer: (compte: Compte) => void;
   sortir: () => Promise<void>;
   ouvrir: (f: Fenetre | null) => void;
-  annoncer: (texte: string) => void;
+  annoncer: (texte: string, geste?: Annonce['geste']) => void;
 }
 
 export const useCompte = create<EtatCompte>((set, get) => ({
@@ -81,9 +86,11 @@ export const useCompte = create<EtatCompte>((set, get) => ({
 
   ouvrir: (fenetre) => set({ fenetre }),
 
-  annoncer: (annonce) => {
+  annoncer: (texte, geste) => {
+    const annonce: Annonce = { texte, ...(geste ? { geste } : {}) };
     set({ annonce });
-    setTimeout(() => get().annonce === annonce && set({ annonce: null }), 6000);
+    // Il faut le temps de lire, puis d'aller cliquer
+    setTimeout(() => get().annonce === annonce && set({ annonce: null }), geste ? 10_000 : 6000);
   },
 }));
 

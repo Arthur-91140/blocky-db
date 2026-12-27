@@ -94,3 +94,69 @@ describe('liens entre les vues', () => {
     expect(positionDuChemin(instructions, cheminAuCurseur(instructions, sql.length)!)).toMatchObject({ teinte: 'tri' });
   });
 });
+
+describe('requêtes fermées', () => {
+  const [une, deux] = [0, 1].map((k) => () => d().onglets[k]!.id) as [() => string, () => string];
+  const sqls = (l: { sql: string }[]) => l.map((o) => o.sql);
+
+  it('se rouvrent telles quelles, avec leur retour en arrière', () => {
+    const id = une();
+    d().taper('SELECT 3');
+    d().renommer(id, 'Trois');
+    d().fermer(id);
+    expect([sqls(d().onglets), sqls(d().fermes)]).toEqual([['SELECT 2'], ['SELECT 3']]);
+    d().rouvrir(id);
+    expect(d().fermes).toEqual([]);
+    expect([d().actif, texte(), d().onglets.at(-1)!.nom]).toEqual([id, 'SELECT 3', 'Trois']);
+    expect(d().onglets.at(-1)).not.toHaveProperty('ferme');
+    d().revenir();
+    expect(texte()).toBe('SELECT id FROM jeux');
+  });
+
+  it('restent là après un rechargement', () => {
+    const { cle } = d();
+    const id = deux();
+    d().fermer(id);
+    vi.advanceTimersByTime(300);
+    d().ouvrir('ailleurs', 'sqlite', []);
+    expect(d().fermes).toEqual([]);
+    d().ouvrir(cle, 'sqlite', []);
+    expect([sqls(d().onglets), sqls(d().fermes)]).toEqual([['SELECT id FROM jeux'], ['SELECT 2']]);
+  });
+
+  it('reprennent la place de l’onglet vide laissé par la dernière', () => {
+    const [a, b] = [une(), deux()];
+    d().fermer(a);
+    d().fermer(b);
+    expect(sqls(d().onglets)).toEqual(['']);
+    d().rouvrir(b);
+    expect(sqls(d().onglets)).toEqual(['SELECT 2']);
+  });
+
+  it('ne comptent pas les onglets vides', () => {
+    d().ajouter();
+    d().fermer(d().actif);
+    expect(d().fermes).toEqual([]);
+  });
+
+  it('restent en nombre et en taille raisonnables', () => {
+    for (let k = 0; k < 25; k++) {
+      vi.advanceTimersByTime(1);
+      d().ajouter('', `SELECT ${k} AS n`);
+      d().fermer(d().actif);
+    }
+    expect(d().fermes).toHaveLength(20);
+    expect(d().fermes[0]!.sql).toBe('SELECT 24 AS n');
+    vi.advanceTimersByTime(1);
+    // Trop longue pour laisser de la place aux autres, mais c'est elle qu'on vient de fermer
+    d().ajouter('', `SELECT '${'x'.repeat(250_000)}'`);
+    d().fermer(d().actif);
+    expect(d().fermes).toHaveLength(1);
+  });
+
+  it('s’effacent pour de bon sur demande', () => {
+    d().fermer(une());
+    d().viderLesFermes();
+    expect([d().fermes, d().change]).toEqual([[], true]);
+  });
+});

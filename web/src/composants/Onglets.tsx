@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
-import { oublierLaDiscussion } from '../etat/ia.ts';
+import { effacerLesFermees, fermerLaRequete } from '../etat/fermeture.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
-import { Arret, Croix, Lecture, Plus } from './Icones.tsx';
+import { Arret, Croix, Horloge, Lecture, Plus } from './Icones.tsx';
+import { Menu } from './Menu.tsx';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
@@ -52,16 +53,33 @@ function BoutonExecuter() {
   );
 }
 
+/** Les requêtes fermées, tant qu'il y en a. */
+function MenuFermees() {
+  const t = useTextes().onglets;
+  const { fermes, rouvrir } = useDocuments();
+  if (fermes.length === 0) return null;
+  return (
+    <Menu
+      cote="droite"
+      classe="bouton icone"
+      etiquette={t.fermees}
+      fleche={false}
+      entrees={[
+        { genre: 'titre', texte: t.fermees },
+        ...fermes.map((o) => ({ texte: o.nom || t.sansTitre, aide: o.sql.replace(/\s+/g, ' ').trim().slice(0, 90), faire: () => rouvrir(o.id) })),
+        { genre: 'filet' },
+        { texte: t.effacerFermees, faire: effacerLesFermees },
+      ]}
+    >
+      <span title={t.fermees}><Horloge /></span>
+    </Menu>
+  );
+}
+
 export function Onglets() {
   const t = useTextes();
-  const { onglets, actif, lecture, activer, ajouter, fermer, renommer } = useDocuments();
+  const { onglets, actif, lecture, activer, ajouter, renommer } = useDocuments();
   const [renomme, setRenomme] = useState<string | null>(null);
-  const arreter = useExecutions((e) => e.arreter);
-  const fermerTout = (id: string) => {
-    arreter(id);
-    oublierLaDiscussion(id);
-    fermer(id);
-  };
 
   return (
     <div className="onglets">
@@ -101,12 +119,12 @@ export function Onglets() {
                 onClick={() => activer(o.id)}
                 onDoubleClick={() => setRenomme(o.id)}
                 onKeyDown={(e) => e.key === 'F2' && setRenomme(o.id)}
-                onAuxClick={(e) => e.button === 1 && !lecture && fermerTout(o.id)}
+                onAuxClick={(e) => e.button === 1 && !lecture && fermerLaRequete(o.id)}
               >
                 {nom}
               </button>
               {!lecture && (
-                <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermerTout(o.id)}>
+                <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermerLaRequete(o.id)}>
                   <Croix />
                 </button>
               )}
@@ -119,6 +137,7 @@ export function Onglets() {
           </button>
         )}
       </div>
+      {!lecture && <MenuFermees />}
       <span className="doux onglets-raccourci">{MAC ? t.execution.raccourciMac : t.execution.raccourci}</span>
       <BoutonExecuter />
     </div>

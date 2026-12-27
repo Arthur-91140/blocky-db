@@ -53,6 +53,10 @@ export const fr = {
     fermer: (nom: string) => `Fermer ${nom}`,
     renommer: 'Double-cliquer pour renommer',
     nom: 'Nom de la requête',
+    fermee: (nom: string) => `« ${nom} » est fermée.`,
+    fermees: 'Requêtes fermées',
+    rouvrir: 'Rouvrir',
+    effacerFermees: 'Effacer cette liste',
     tropLongs: 'Ces requêtes sont trop longues pour être gardées dans votre compte. Elles restent dans ce navigateur.',
   },
 
@@ -399,7 +403,7 @@ export const fr = {
   donnees: {
     parties: [
       ['Sans compte', 'Un cookie relie votre navigateur à votre copie de la base d’exemple, effacée après un jour sans écriture. Un autre retient votre langue. Vos requêtes restent dans votre navigateur.'],
-      ['Avec un compte', 'Nous gardons votre adresse e-mail, une empreinte de votre mot de passe qui ne permet pas de le retrouver, vos réglages, vos bases importées, vos requêtes et vos liens partagés. Le mot de passe d’une connexion PostgreSQL n’est gardé que si vous le demandez, et il est chiffré.'],
+      ['Avec un compte', 'Nous gardons votre adresse e-mail, une empreinte de votre mot de passe qui ne permet pas de le retrouver, vos réglages, vos bases importées, vos requêtes, dont les dernières fermées, et vos liens partagés. Le mot de passe d’une connexion PostgreSQL n’est gardé que si vous le demandez, et il est chiffré.'],
       ['Avec l’IA', 'Vos demandes partent chez le fournisseur dont vous avez donné la clé, avec la requête ouverte, la structure de la base et, si vous le permettez pour cette base, des valeurs et des résultats. Il les traite selon ses propres conditions. Vos discussions sont gardées dans votre compte. Votre clé ne l’est que si vous le demandez, et elle est chiffrée.'],
       ['Avec GitHub ou Google', 'Ils nous transmettent votre identifiant et votre adresse e-mail confirmée, rien de plus. Ils apprennent que vous vous connectez ici.'],
       ['Ce que nous ne faisons pas', 'Ni publicité, ni mesure d’audience, ni revente. Votre adresse IP sert à limiter les abus et n’est pas enregistrée.'],

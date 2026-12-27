@@ -906,3 +906,9 @@
   color: var(--action-encre);
   transform: translateX(-50%);
 }
+
+.annonce .lien {
+  margin-left: 14px;
+  color: inherit;
+  font-weight: 600;
+}

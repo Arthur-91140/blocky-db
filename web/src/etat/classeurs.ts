@@ -15,7 +15,8 @@ interface Version {
 
 /**
  * Réunit deux versions d'une liste de requêtes modifiées chacune de leur côté.
- * La plus récente de chaque requête l'emporte, et aucune ne disparaît.
+ * La plus récente de chaque requête l'emporte, et aucune ne disparaît. Fermer une
+ * requête est une modification comme une autre.
  */
 export function reunir(ici: readonly Onglet[], la: readonly Onglet[]): Onglet[] {
   const ailleurs = new Map(la.map((o) => [o.id, o]));
@@ -29,22 +30,29 @@ export function reunir(ici: readonly Onglet[], la: readonly Onglet[]): Onglet[] 
   return [...reunis, ...ailleurs.values()];
 }
 
+const toutes = (d: { onglets: Onglet[]; fermes: Onglet[] }): Onglet[] => [...d.onglets, ...d.fermes];
+
 /** Une seule synchronisation à la fois : la suivante attend la fin de la précédente. */
 let file: Promise<unknown> = Promise.resolve();
 
 async function envoyer(cle: string): Promise<void> {
   const d = useDocuments.getState();
   if (d.cle !== cle || d.lecture || !d.change || !useCompte.getState().compte) return;
-  const { onglets } = d;
+  const { onglets, fermes } = d;
+  const partir = (requetes: Onglet[]) => demander<{ vu: number }>('PUT', `/api/classeurs/${cle}`, { onglets: requetes, vu: d.vu });
   try {
-    const { vu } = await demander<{ vu: number }>('PUT', `/api/classeurs/${cle}`, { onglets, vu: d.vu });
-    if (useDocuments.getState().cle === cle) useDocuments.getState().accuser(onglets, vu);
+    const { vu } = await partir([...onglets, ...fermes]).catch((e) => {
+      // S'il n'y a pas la place pour tout, les requêtes ouvertes passent d'abord
+      if (e instanceof ErreurApi && e.code === 'trop_volumineux' && fermes.length) return partir(onglets);
+      throw e;
+    });
+    if (useDocuments.getState().cle === cle) useDocuments.getState().accuser({ onglets, fermes }, vu);
   } catch (e) {
     if (!(e instanceof ErreurApi)) throw e;
     if (e.code === 'classeur_change') {
       const la = e.detail as unknown as Version;
       if (useDocuments.getState().cle !== cle) return;
-      useDocuments.getState().recevoir(reunir(useDocuments.getState().onglets, la.onglets ?? []), la.vu, true);
+      useDocuments.getState().recevoir(reunir(toutes(useDocuments.getState()), la.onglets ?? []), la.vu, true);
       return envoyer(cle);
     }
     // Le reste se rattrape au prochain changement : le navigateur garde sa copie
@@ -58,8 +66,8 @@ async function comparer(cle: string): Promise<void> {
   const la = await demander<Version>('GET', `/api/classeurs/${cle}`).catch(() => null);
   const d = useDocuments.getState();
   if (!la || d.cle !== cle) return;
-  const touches = d.change && d.onglets.some((o) => o.quand > 0);
-  if (la.onglets && la.vu !== d.vu) d.recevoir(touches ? reunir(d.onglets, la.onglets) : la.onglets, la.vu, touches);
+  const touches = d.change && toutes(d).some((o) => o.quand > 0);
+  if (la.onglets && la.vu !== d.vu) d.recevoir(touches ? reunir(toutes(d), la.onglets) : la.onglets, la.vu, touches);
   await envoyer(cle);
 }
 
@@ -78,7 +86,7 @@ export function synchroniserLesRequetes(): () => void {
       if (d.cle !== avant.cle) {
         clearTimeout(minuterie);
         void ensuite(() => comparer(d.cle));
-      } else if (d.change && d.onglets !== avant.onglets) {
+      } else if (d.change && (d.onglets !== avant.onglets || d.fermes !== avant.fermes)) {
         clearTimeout(minuterie);
         minuterie = setTimeout(partir, PAUSE);
       }

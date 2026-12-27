@@ -35,6 +35,8 @@ interface Documents {
   cle: string;
   dialecte: Dialecte;
   onglets: Onglet[];
+  /** Requêtes fermées qu'on peut rouvrir, la dernière d'abord. */
+  fermes: Onglet[];
   actif: string;
   /** Version du compte dont ces onglets viennent, et s'ils ont changé depuis. */
   vu: number;
@@ -61,15 +63,33 @@ interface Documents {
   activer: (id: string) => void;
   ajouter: (nom?: string, sql?: string, places?: Onglet['places']) => void;
   fermer: (id: string) => void;
+  rouvrir: (id: string) => void;
+  /** Efface pour de bon les requêtes fermées. */
+  viderLesFermes: () => void;
   renommer: (id: string, nom: string) => void;
   placer: (places: Onglet['places']) => void;
-  /** Reprend les onglets gardés dans le compte. */
-  recevoir: (onglets: Onglet[], vu: number, change: boolean) => void;
-  /** Note que le compte a bien reçu ces onglets. */
-  accuser: (envoyes: Onglet[], vu: number) => void;
+  /** Reprend les requêtes gardées dans le compte, fermées comprises. */
+  recevoir: (requetes: Onglet[], vu: number, change: boolean) => void;
+  /** Note que le compte a bien reçu ces requêtes. */
+  accuser: (envoyes: Pick<Documents, 'onglets' | 'fermes'>, vu: number) => void;
 }
 
 const nouvelOnglet = (nom = '', sql = '', places: Onglet['places'] = {}): Onglet => ({ id: crypto.randomUUID(), nom, sql, places, quand: 0 });
+
+const FERMES_MAX = 20;
+/** Place prise au plus par les requêtes fermées, en caractères : les autres passent avant. */
+const POIDS_FERMES = 200_000;
+
+/** Les requêtes fermées qu'on retient, la dernière d'abord. Celle-là reste toujours, quelle que soit sa taille. */
+function retenir(fermes: readonly Onglet[]): Onglet[] {
+  let poids = 0;
+  return [...fermes]
+    .sort((a, b) => b.ferme! - a.ferme!)
+    .filter((o, k) => {
+      poids += o.sql.length;
+      return k === 0 || (k < FERMES_MAX && poids <= POIDS_FERMES);
+    });
+}
 
 function lireTexte(sql: string, dialecte: Dialecte, avant: Instruction[], tolerant = false): Lu {
   try {
@@ -100,6 +120,8 @@ function histoireDe(id: string): Histoire {
   return h;
 }
 
+export const oublierLHistoire = (id: string): boolean => histoires.delete(id);
+
 function noter(id: string, sql: string, origine: Origine): void {
   const h = histoireDe(id);
   const suite = h.origine === origine && Date.now() - h.quand < PAUSE && h.passe.length > 0;
@@ -116,6 +138,7 @@ let minuterie: ReturnType<typeof setTimeout> | undefined;
 
 interface Garde {
   onglets: Onglet[];
+  fermes: Onglet[];
   actif: string;
   vu: number;
   change: boolean;
@@ -130,10 +153,10 @@ export function toutOublier(): void {
 }
 let ferme = false;
 
-function garder({ cle, onglets, actif, vu, change, lecture }: Documents): void {
+function garder({ cle, onglets, fermes, actif, vu, change, lecture }: Documents): void {
   clearTimeout(minuterie);
   if (ferme || lecture) return;
-  minuterie = setTimeout(() => ecrireLocal(`requetes:${cle}`, JSON.stringify({ onglets, actif, vu, change } satisfies Garde)), 250);
+  minuterie = setTimeout(() => ecrireLocal(`requetes:${cle}`, JSON.stringify({ onglets, fermes, actif, vu, change } satisfies Garde)), 250);
 }
 
 function gardes(cle: string): Garde | null {
@@ -141,7 +164,8 @@ function gardes(cle: string): Garde | null {
     const lu = JSON.parse(lireLocal(`requetes:${cle}`) ?? 'null') as Partial<Garde> | null;
     if (!Array.isArray(lu?.onglets) || lu.onglets.length === 0) return null;
     const onglets = lu.onglets.map((o) => ({ ...nouvelOnglet(), ...o }));
-    return { onglets, actif: onglets.some((o) => o.id === lu.actif) ? lu.actif! : onglets[0]!.id, vu: lu.vu ?? 0, change: lu.change ?? false };
+    const fermes = Array.isArray(lu.fermes) ? lu.fermes : [];
+    return { onglets, fermes, actif: onglets.some((o) => o.id === lu.actif) ? lu.actif! : onglets[0]!.id, vu: lu.vu ?? 0, change: lu.change ?? false };
   } catch {
     return null;
   }
@@ -182,6 +206,7 @@ export const useDocuments = create<Documents>((set, get) => {
     cle: '',
     dialecte: 'sqlite',
     onglets: [vide],
+    fermes: [],
     actif: vide.id,
     vu: 0,
     change: false,
@@ -196,7 +221,7 @@ export const useDocuments = create<Documents>((set, get) => {
       const lus = lecture ? null : gardes(cle);
       const depart: Depart[] = defaut.length ? defaut : [{ nom: '', sql: '' }];
       const onglets = lus?.onglets ?? depart.map((d) => nouvelOnglet(d.nom, d.sql, d.places));
-      set({ cle, dialecte, onglets, actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false, lecture });
+      set({ cle, dialecte, onglets, fermes: lus?.fermes ?? [], actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false, lecture });
       montrer(get().actif);
     },
 
@@ -268,14 +293,33 @@ export const useDocuments = create<Documents>((set, get) => {
     },
 
     fermer: (id) => {
-      const { onglets, actif } = get();
+      const { onglets, fermes, actif } = get();
       const rang = onglets.findIndex((o) => o.id === id);
-      const reste = onglets.filter((o) => o.id !== id);
-      histoires.delete(id);
+      if (rang < 0) return;
+      const o = onglets[rang]!;
+      const reste = onglets.filter((x) => x !== o);
       if (reste.length === 0) reste.push(nouvelOnglet());
-      set({ onglets: reste, change: true });
+      const quand = Date.now();
+      // Un onglet vide ne mérite pas d'être retrouvé
+      set({ onglets: reste, fermes: o.sql.trim() ? retenir([{ ...o, quand, ferme: quand }, ...fermes]) : fermes, change: true });
       if (id === actif) montrer(reste[Math.min(rang, reste.length - 1)]!.id);
       else garder(get());
+    },
+
+    rouvrir: (id) => {
+      const { onglets, fermes } = get();
+      const fermee = fermes.find((o) => o.id === id);
+      if (!fermee) return;
+      const { ferme: _, ...o } = fermee;
+      // L'onglet vide qui remplaçait la dernière requête fermée n'a plus de raison d'être
+      const autres = onglets.length === 1 && !onglets[0]!.nom && !onglets[0]!.sql.trim() ? [] : onglets;
+      set({ onglets: [...autres, { ...o, quand: Date.now() }], fermes: fermes.filter((x) => x !== fermee), change: true });
+      montrer(id);
+    },
+
+    viderLesFermes: () => {
+      set({ fermes: [], change: true });
+      garder(get());
     },
 
     renommer: (id, nom) => {
@@ -293,8 +337,9 @@ export const useDocuments = create<Documents>((set, get) => {
     recevoir: (recus, vu, change) => {
       const { actif } = get();
       const avant = enCours().sql;
-      const onglets = recus.length ? recus : [nouvelOnglet()];
-      set({ onglets, vu, change });
+      const ouverts = recus.filter((o) => !o.ferme);
+      const onglets = ouverts.length ? ouverts : [nouvelOnglet()];
+      set({ onglets, fermes: retenir(recus.filter((o) => o.ferme)), vu, change });
       const apres = onglets.find((o) => o.id === actif);
       // Rien ne bouge à l'écran si la requête affichée est la même
       if (apres?.sql === avant) garder(get());
@@ -302,7 +347,7 @@ export const useDocuments = create<Documents>((set, get) => {
     },
 
     accuser: (envoyes, vu) => {
-      set({ vu, change: get().onglets !== envoyes });
+      set({ vu, change: get().onglets !== envoyes.onglets || get().fermes !== envoyes.fermes });
       garder(get());
     },
   };
