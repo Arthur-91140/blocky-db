@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Annonce } from './composants/Annonce.tsx';
 import { Confirmation } from './composants/Confirmation.tsx';
 import { Disposition } from './composants/Disposition.tsx';
 import { Entete } from './composants/Entete.tsx';
@@ -23,7 +24,7 @@ import { FenetresPostgres } from './postgres/Fenetres.tsx';
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
   const langue = usePreferences((p) => p.langue);
-  const { annonce, fenetre } = useCompte();
+  const fenetre = useCompte((c) => c.fenetre);
   const { attendu, ouvert } = usePartage();
   const lecture = useDocuments((d) => d.lecture);
 
@@ -87,7 +88,7 @@ export function App() {
       <FenetresIa />
       {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
       {fenetre?.genre === 'partage' && <FenetrePartage />}
-      {annonce && <p className="annonce" role="status">{annonce}</p>}
+      <Annonce />
     </div>
   );
 }
