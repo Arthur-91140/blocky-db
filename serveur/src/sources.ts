@@ -8,9 +8,13 @@ import type { Dialecte, TableSchema } from '@blocky-db/sql';
 import { Refus } from './commun/refus.ts';
 import type { Fichiers } from './bases/fichiers.ts';
 import type { BilanExecution, CibleSqlite, Limites, MoteurSqlite, Plafonds } from './bases/sqlite.ts';
-import type { Utilisateur } from './comptes/magasin.ts';
+import type { Importees } from './bases/importees.ts';
+import type { Magasin, Utilisateur } from './comptes/magasin.ts';
 import type { Langue } from './exemple/generer.ts';
-import { PROFIL_INVITE } from './reglages.ts';
+import { PROFILS, PROFIL_INVITE } from './reglages.ts';
+
+/** Place que toutes les copies d'essai, réunies, peuvent prendre sur le disque. */
+const PLACE_ESSAIS = 2 * 1024 ** 3;
 
 export interface Visiteur {
   /** Identifiant de la copie d'essai de la base d'exemple. */
@@ -38,10 +42,14 @@ export interface Source {
 export class Sources {
   private readonly fichiers: Fichiers;
   private readonly sqlite: MoteurSqlite;
+  private readonly magasin: Magasin;
+  private readonly importees: Importees;
 
-  constructor(fichiers: Fichiers, sqlite: MoteurSqlite) {
+  constructor(fichiers: Fichiers, sqlite: MoteurSqlite, magasin: Magasin, importees: Importees) {
     this.fichiers = fichiers;
     this.sqlite = sqlite;
+    this.magasin = magasin;
+    this.importees = importees;
   }
 
   private surFichier(nom: string, cible: CibleSqlite, limites: Limites): Source {
@@ -61,10 +69,14 @@ export class Sources {
     const copie = this.fichiers.essai(`${v.essai}-${v.langue}`);
     const cible: CibleSqlite = {
       lecture: async () => ((await this.fichiers.existe(copie)) ? copie : commune),
-      ecriture: async () => {
-        if (!(await this.fichiers.existe(copie))) await this.fichiers.copier(commune, copie);
-        return copie;
-      },
+      ecriture: () =>
+        this.fichiers.exclusif(copie, async () => {
+          if (await this.fichiers.existe(copie)) return copie;
+          await this.fichiers.verifierLaPlace();
+          await this.fichiers.limiterLesEssais(PLACE_ESSAIS);
+          await this.fichiers.copier(commune, copie);
+          return copie;
+        }),
     };
     return {
       ...this.surFichier(v.langue === 'fr' ? 'jeux_video.sqlite' : 'video_games.sqlite', cible, PROFIL_INVITE),
@@ -72,8 +84,26 @@ export class Sources {
     };
   }
 
+  private importee(id: string, u: Utilisateur): Source {
+    const b = this.magasin.base(id, u.id);
+    if (!b) throw new Refus(404, 'source_inconnue');
+    const fichier = async () => this.fichiers.base(b.id);
+    const s = this.surFichier(b.nom, { lecture: fichier, ecriture: fichier }, PROFILS[u.profil]);
+    return {
+      ...s,
+      executer: async (sql, plafonds) => {
+        const bilan = await s.executer(sql, plafonds);
+        if (bilan.ecrit) await this.importees.peser(b);
+        return bilan;
+      },
+    };
+  }
+
   async trouver(cle: string, visiteur: Visiteur): Promise<Source> {
     if (cle === 'exemple') return this.exemple(visiteur);
+    const [genre, id] = cle.split(':') as [string, string];
+    if (!visiteur.utilisateur) throw new Refus(401, 'connexion_requise');
+    if (genre === 'base') return this.importee(id, visiteur.utilisateur);
     throw new Refus(404, 'source_inconnue');
   }
 }

@@ -37,6 +37,8 @@ export const useSources = create<Sources>((set, get) => ({
       if (get().cle === cle) set({ ...r, etat: 'pret', erreur: null });
     } catch (e) {
       if (get().cle !== cle) return;
+      // Session finie ou base supprimée depuis un autre onglet : on revient à l'exemple
+      if (cle !== 'exemple' && e instanceof ErreurApi && (e.statut === 401 || e.statut === 404)) return get().choisir('exemple');
       set({ etat: 'erreur', erreur: e instanceof ErreurApi ? e : new ErreurApi(0, { code: 'interne', detail: {} }) });
     }
   },

@@ -25,6 +25,8 @@ const FONCTIONS_INTERDITES = new Set(['load_extension', 'fts3_tokenizer', 'readf
 export interface OptionsOuverture {
   ecriture: boolean;
   tailleMax?: number;
+  /** Base en cours de création, effacée au moindre échec : inutile de la protéger des coupures. */
+  neuve?: boolean;
 }
 
 export interface BaseGardee {
@@ -34,11 +36,12 @@ export interface BaseGardee {
   fermer: () => void;
 }
 
-export function ouvrir(fichier: string, { ecriture, tailleMax }: OptionsOuverture): BaseGardee {
+export function ouvrir(fichier: string, { ecriture, tailleMax, neuve = false }: OptionsOuverture): BaseGardee {
   const db = new DatabaseSync(fichier, { readOnly: !ecriture, allowExtension: false, defensive: true, timeout: 2000 });
   db.limits.length = VALEUR_MAX;
   // Les tris restent en mémoire, donc sous surveillance, au lieu de remplir le disque
   db.exec('PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF; PRAGMA cell_size_check = ON;');
+  if (neuve) db.exec('PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY;');
   if (ecriture && tailleMax) {
     const page = Number(Object.values(db.prepare('PRAGMA page_size').get()!)[0]);
     db.exec(`PRAGMA max_page_count = ${Math.max(1, Math.floor(tailleMax / page))}`);

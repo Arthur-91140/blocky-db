@@ -1,11 +1,14 @@
-/** Ce que sait faire un processus d'exécution. Tout ici est synchrone et peut être interrompu de l'extérieur. */
+/** Ce que sait faire un processus d'exécution. Rien ici ne rend la main : c'est Ateliers qui l'interrompt au besoin. */
 
 import type { CleEtrangere, ColonneSchema, TableSchema } from '@blocky-db/sql';
 import type { DatabaseSync } from 'node:sqlite';
 import { ErreurMoteur, enCellule } from '../commun/resultat.ts';
 import type { Cellule, Resultat } from '../commun/resultat.ts';
+import { devinerEncodage, morceaux } from '../import/csv.ts';
+import { decouperScript } from '../import/decoupage.ts';
+import { decrire, verser } from '../import/tableaux.ts';
 import { ouvrir, traduireErreur } from './gardien.ts';
-import type { Commande, CommandeExecuter, Reponses } from './protocole.ts';
+import type { Commande, CommandeExecuter, CommandeScript, CommandeVerser, Reponses } from './protocole.ts';
 
 const enNom = (nom: string) => `"${nom.replaceAll('"', '""')}"`;
 
@@ -142,7 +145,32 @@ function reparer(fichier: string): Reponses['reparer'] {
   }
 }
 
-export function repondre(c: Commande): Reponses[keyof Reponses] {
+function script(c: CommandeScript): Reponses['script'] {
+  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: true, tailleMax: c.tailleMax, neuve: true });
+  try {
+    for (const m of decouperScript(morceaux(c.script, devinerEncodage(c.script)))) db.exec(m);
+    // Un export de SQLite ouvre et ferme déjà sa transaction
+    if (db.isTransaction) db.exec('COMMIT');
+    return { tables: lireSchema(db).length };
+  } catch (e) {
+    throw traduireErreur(e, refus());
+  } finally {
+    fermer();
+  }
+}
+
+async function verserDans(c: CommandeVerser): Promise<Reponses['verser']> {
+  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: true, tailleMax: c.tailleMax });
+  try {
+    return { lignes: await verser(db, c.tableau, c.tables) };
+  } catch (e) {
+    throw traduireErreur(e, refus());
+  } finally {
+    fermer();
+  }
+}
+
+export async function repondre(c: Commande): Promise<Reponses[keyof Reponses]> {
   switch (c.action) {
     case 'executer':
       return executer(c);
@@ -154,5 +182,11 @@ export function repondre(c: Commande): Reponses[keyof Reponses] {
       return valider(c.fichier, c.instructions);
     case 'reparer':
       return reparer(c.fichier);
+    case 'script':
+      return script(c);
+    case 'decrire':
+      return { feuilles: await decrire(c.tableau, c.langue) };
+    case 'verser':
+      return verserDans(c);
   }
 }

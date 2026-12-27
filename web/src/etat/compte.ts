@@ -1,11 +1,10 @@
 /** Compte connecté, et fenêtres qui s'y rapportent. */
 
+import type { BaseImportee, NomProfil } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { demander } from '../api.ts';
 import { usePreferences } from './preferences.ts';
 import type { Langue } from './preferences.ts';
-
-export type NomProfil = 'leger' | 'courant' | 'large';
 
 export interface Compte {
   email: string;
@@ -25,7 +24,8 @@ export type Fenetre =
   | { genre: 'connexion' | 'inscription'; raison?: string }
   | { genre: 'parametres' }
   | { genre: 'mot_de_passe'; jeton: string }
-  | { genre: 'import' }
+  | { genre: 'import'; fichier?: File }
+  | { genre: 'renommer_base' | 'supprimer_base'; base: BaseImportee }
   | { genre: 'postgres'; id?: string }
   | { genre: 'donnees' };
 

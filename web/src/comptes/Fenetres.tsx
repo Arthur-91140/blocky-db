@@ -1,11 +1,12 @@
 /** Connexion, inscription, paramètres : les fenêtres du compte. */
 
+import type { NomProfil } from '@blocky-db/serveur/api';
 import { useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ErreurApi, demander } from '../api.ts';
 import { Dialogue } from '../composants/Dialogue.tsx';
 import { useCompte } from '../etat/compte.ts';
-import type { Compte, NomProfil } from '../etat/compte.ts';
+import type { Compte } from '../etat/compte.ts';
 import { enErreurApi } from '../etat/execution.ts';
 import { nombre, textes, usePreferences, useTextes } from '../etat/preferences.ts';
 

@@ -2,22 +2,24 @@ import { useEffect } from 'react';
 import { Confirmation } from './composants/Confirmation.tsx';
 import { Disposition } from './composants/Disposition.tsx';
 import { Entete } from './composants/Entete.tsx';
+import { FenetresBases } from './composants/MenuBases.tsx';
 import { Onglets } from './composants/Onglets.tsx';
 import { Tables } from './composants/Tables.tsx';
 import { FenetresCompte } from './comptes/Fenetres.tsx';
 import { traiterLArrivee } from './comptes/arrivee.ts';
-import { useCompte } from './etat/compte.ts';
+import { avecCompte, useCompte } from './etat/compte.ts';
 import { useDocuments } from './etat/documents.ts';
 import { REQUETES_EXEMPLE } from './etat/exemples.ts';
 import { useExecutions } from './etat/execution.ts';
-import { usePreferences } from './etat/preferences.ts';
+import { textes, usePreferences } from './etat/preferences.ts';
 import { useSources } from './etat/sources.ts';
 import { surveillerLaSaisie } from './etat/validation.ts';
+import { FenetreImport } from './import/Fenetre.tsx';
 
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
   const langue = usePreferences((p) => p.langue);
-  const annonce = useCompte((c) => c.annonce);
+  const { annonce, fenetre } = useCompte();
 
   useEffect(() => {
     void useCompte.getState().charger().then(traiterLArrivee);
@@ -47,6 +49,25 @@ export function App() {
     return () => document.removeEventListener('keydown', lancer);
   }, []);
 
+  // Un fichier lâché n'importe où sur la page s'importe
+  useEffect(() => {
+    const survoler = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    const lacher = (e: DragEvent) => {
+      const fichier = e.dataTransfer?.files[0];
+      if (!fichier) return;
+      e.preventDefault();
+      if (!document.querySelector('dialog[open]')) avecCompte(textes().compte.importer, () => useCompte.getState().ouvrir({ genre: 'import', fichier }));
+    };
+    addEventListener('dragover', survoler);
+    addEventListener('drop', lacher);
+    return () => {
+      removeEventListener('dragover', survoler);
+      removeEventListener('drop', lacher);
+    };
+  }, []);
+
   return (
     <div className="application">
       <Entete />
@@ -57,6 +78,8 @@ export function App() {
       </main>
       <Confirmation />
       <FenetresCompte />
+      <FenetresBases />
+      {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
       {annonce && <p className="annonce" role="status">{annonce}</p>}
     </div>
   );
