@@ -12,7 +12,7 @@ import { usePreferences, useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { sqlDeLEtape, useApercus } from './apercus.ts';
 import { Contexte, modifier, sourcesDe } from './contexte.ts';
-import { LARGEUR_ETAPE, LARGEUR_TABLE, descend, disposer } from './disposition.ts';
+import { LARGEUR_ETAPE, LARGEUR_TABLE, descend, disposer, planEntier } from './disposition.ts';
 import type { Taille } from './disposition.ts';
 import { TYPES_DE_NOEUDS } from './Noeuds.tsx';
 import type { NoeudEtape } from './Noeuds.tsx';
@@ -202,9 +202,9 @@ function Plan() {
       ranger: () => {
         useDocuments.getState().placer(Object.fromEntries(Object.entries(onglet.places).filter(([cle]) => !cle.startsWith(`${niveau}/`))));
         placer(false);
-        requestAnimationFrame(() => void flux.fitView({ padding: 0.08, maxZoom: zoom, duration: 200 }));
+        requestAnimationFrame(() => void flux.fitView({ ...planEntier(zoom), duration: 200 }));
       },
-      toutVoir: () => void flux.fitView({ padding: 0.08, maxZoom: zoom, duration: 200 }),
+      toutVoir: () => void flux.fitView({ ...planEntier(zoom), duration: 200 }),
       choisir: choisirEtape,
     });
   }, [brancher, placer, flux, onglet.places, niveau, choisirEtape, zoom]);
@@ -216,7 +216,7 @@ function Plan() {
     if (cadre.current === cadrage || nodes.length === 0 || !nodes.every((n) => n.measured)) return;
     cadre.current = cadrage;
     placer(true);
-    requestAnimationFrame(() => void flux.fitView({ padding: 0.06, maxZoom: zoom }));
+    requestAnimationFrame(() => void flux.fitView(planEntier(zoom)));
   }, [cadrage, nodes, placer, flux, zoom]);
 
   const utiles = edges.flatMap((e) => [`${e.source}:${e.sourceHandle}`, `${e.target}:${e.targetHandle}`]).join('|');
@@ -228,9 +228,17 @@ function Plan() {
   const vide = !contexte;
   useEffect(() => {
     if (!surface.current) return;
-    const observateur = new ResizeObserver(() => setZoom(usePreferences.getState().zoom));
+    let attente: ReturnType<typeof setTimeout>;
+    // Dockview s'y reprend à deux fois : la première taille n'est pas toujours la bonne
+    const observateur = new ResizeObserver(() => {
+      clearTimeout(attente);
+      attente = setTimeout(() => setZoom(usePreferences.getState().zoom), 80);
+    });
     observateur.observe(surface.current);
-    return () => observateur.disconnect();
+    return () => {
+      clearTimeout(attente);
+      observateur.disconnect();
+    };
   }, [vide]);
 
   const instruction = instructions[0];

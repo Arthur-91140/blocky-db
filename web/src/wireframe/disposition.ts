@@ -140,6 +140,12 @@ export function disposer({ etapes }: Plan, taille: Mesure, cadre: Taille): { pla
   return { places: enColonnes(etapes, taille, nombre, cadre.hauteur / LISIBLE - 2 * MARGE), enColonnes: true };
 }
 
+/**
+ * Cadrage qui montre un plan entier, sans l'agrandir au-delà du zoom de l'affichage.
+ * La marge est celle que `disposer` réserve à la plus petite échelle. React Flow la lit en pixels.
+ */
+export const planEntier = (zoom: number) => ({ padding: MARGE * LISIBLE * zoom, maxZoom: zoom });
+
 /** Le fil descend-il d'une étape à celle du dessous, plutôt que d'aller à droite ? */
 export function descend(de: Place, vers: Place): boolean {
   return Math.abs(de.x - vers.x) < 70 && vers.y > de.y + 30;

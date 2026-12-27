@@ -8,6 +8,7 @@ import { Cle, Plus } from '../composants/Icones.tsx';
 import { ajouterALaRequete, typeCourt } from '../composants/Tables.tsx';
 import { nombre, surZoom, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
+import { planEntier } from '../wireframe/disposition.ts';
 import { LARGEUR, colonnesMontrees, disposerSchema, nomComplet, tableVisee } from './disposition.ts';
 
 type NoeudTable = Node<{ table: TableSchema }>;
@@ -47,7 +48,7 @@ const Table = memo(function Table({ data: { table } }: NodeProps<NoeudTable>) {
 });
 
 const TYPES = { table: Table };
-const cadrage = () => ({ padding: 0.08, maxZoom: usePreferences.getState().zoom });
+const cadrage = () => planEntier(usePreferences.getState().zoom);
 
 export function VueSchema() {
   const t = useTextes().schema;
