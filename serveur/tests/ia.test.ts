@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appelerDehors, appelerIci, lireAdresse } from '../src/ia/adresse.ts';
-import type { DemandeIa, Echange } from '../src/ia/assistant.ts';
+import type { DemandeDashboard, DemandeIa, Echange } from '../src/ia/assistant.ts';
 import { rappeler } from '../src/ia/assistant.ts';
 import { decrireStructure, lireLaReponse } from '../src/ia/consigne.ts';
+import { GUIDE, lireGraphiqueDe, lireJson } from '../src/ia/graphiques.ts';
 import type { Appeler } from '../src/ia/types.ts';
 import { MOT_DE_PASSE, Navigateur, demarrer, inscrire } from './outils.ts';
 import type { Serveur } from './outils.ts';
@@ -365,6 +366,131 @@ describe('vérification', () => {
   });
 });
 
+const enJson = (langue: string, x: unknown, texte = 'Voici.') => `${texte}\n\n\`\`\`${langue}\n${JSON.stringify(x)}\n\`\`\``;
+const parMois = { type: 'barres', champs: { x: [{ colonne: 'debut', pas: 'mois' }], y: [{ colonne: '*', calcul: 'compte' }] } } as const;
+
+describe('graphiques', () => {
+  const parties = 'SELECT debut, duree_min FROM parties';
+
+  it('en propose un pour la requête ouverte, après l’avoir essayé sur ses colonnes', async () => {
+    const n = await avecCle();
+    reponses = [claude(enJson('graphique', parMois))];
+    const { echange } = (await poser(n, { sql: `${parties} ;\n`, demande: 'Par mois, en barres' })).json();
+    expect(echange).toMatchObject({ texte: 'Voici.', proposition: null, graphique: { propose: parMois, erreur: null } });
+    expect(envoye()).toContain('chandeliers : x*, y*[]');
+    expect((await n.lire(DISCUSSION)).json().echanges[0].graphique).toEqual({ propose: parMois, erreur: null });
+  });
+
+  it('fait corriger un graphique qui cite une colonne absente, ou incomplet', async () => {
+    const n = await avecCle();
+    const faux = { type: 'barres', champs: { x: [{ colonne: 'pays' }], y: [{ colonne: 'duree_min', calcul: 'somme' }] } };
+    reponses = [claude(`${sql(parties)}\n${enJson('graphique', faux, '')}`), claude(`${sql(parties)}\n${enJson('graphique', { type: 'nuage', champs: { x: 'duree_min' } }, '')}`), claude(`${sql(parties, 'Bon.')}\n${enJson('graphique', parMois, '')}`)];
+    expect((await poser(n)).json().echange).toMatchObject({ texte: 'Bon.', proposition: { sql: parties, etat: 'verifiee' }, graphique: { propose: parMois, erreur: null } });
+    const reproches = appels.at(-1)!.corps.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content);
+    expect(reproches[1]).toContain('Le graphique ne convient pas : le graphique cite une colonne que la requête ne renvoie pas (no such column: pays).');
+    expect(reproches[2]).toContain('il manque');
+  });
+
+  it('n’envoie les valeurs du graphique que si on permet les résultats', async () => {
+    const n = await avecCle();
+    const resultat = { colonnes: ['mois', 'parties'], lignes: [['janvier', 123456]], tronque: false };
+    reponses = [claude('Bien.'), claude('Bien.')];
+    await poser(n, { sql: parties, graphique: parMois, resultat });
+    expect(envoye()).toContain('<graphique_affiche>');
+    expect(envoye()).not.toContain('123456');
+    await poser(n, { sql: parties, graphique: parMois, resultat, niveau: 'resultats' });
+    expect(envoye()).toMatch(/<valeurs_du_graphique>\\nmois \| parties\\n\\"janvier\\" \| 123456/);
+  });
+
+  it('explique chaque type sans prendre trop de place', () => {
+    for (const mot of ['barres', 'sankey', 'latitude*', 'heure_jour', 'monnaie', 'prevision']) expect(GUIDE).toContain(mot);
+    expect(GUIDE.length).toBeLessThan(4500);
+  });
+});
+
+describe('dashboards', () => {
+  const COMPOSER = '/api/ia/dashboards/exemple:fr/d1';
+  const composer = (n: Navigateur, autres: Partial<DemandeDashboard> = {}) =>
+    n.envoyer(COMPOSER, { demande: 'Suivre les parties', fournisseur: 'anthropic', modele: 'claude-opus-5-6', niveau: 'structure', tuiles: [], ...autres });
+  const tuile = (titre: string, requete: string, autres: object = {}) => ({ titre, sql: requete, graphique: parMois, l: 6, h: 8, ...autres });
+
+  it('compose des tuiles et des variables, vérifiées sans rien exécuter', async () => {
+    const n = await avecCle();
+    const pays = { nom: ':pays', libelle: 'Pays', genre: 'liste', plusieurs: true, choix: 'SELECT DISTINCT pays FROM joueurs' };
+    const filtree = 'SELECT debut FROM parties p JOIN joueurs j ON j.id = p.joueur_id WHERE (:pays IS NULL OR j.pays IN (:pays))';
+    reponses = [claude(enJson('dashboard', { nom: 'Suivi', tuiles: [tuile('Par mois', filtree), { titre: 'Joueurs', sql: 'SELECT pseudo FROM joueurs LIMIT 5' }, { texte: '# Suivi' }, { titre: 'Vide' }], variables: [pays, { nom: 'pas un nom' }] }))];
+    const { echange } = (await composer(n, { nom: 'Sans nom' })).json();
+    expect(echange.dashboard).toEqual({
+      nom: 'Suivi',
+      tuiles: [
+        { remplace: null, genre: 'graphique', titre: 'Par mois', sql: filtree, graphique: parMois, taille: { l: 6, h: 8 }, etat: 'verifiee', erreur: null },
+        { remplace: null, genre: 'tableau', titre: 'Joueurs', sql: 'SELECT pseudo FROM joueurs LIMIT 5', etat: 'verifiee', erreur: null },
+        { remplace: null, genre: 'texte', titre: '', texte: '# Suivi', etat: 'verifiee', erreur: null },
+      ],
+      variables: [{ nom: 'pays', libelle: 'Pays', genre: 'liste', plusieurs: true, defaut: [], choix: 'SELECT DISTINCT pays FROM joueurs' }],
+    });
+    expect(appels[0]!.corps.messages[0].content).toBe('<dashboard nom="Sans nom">\nLe dashboard est vide.\n</dashboard>\n\nSuivre les parties');
+    // Elle rejoint la discussion du dashboard, et sert de mémoire à la suivante
+    reponses = [claude('Bien.')];
+    await composer(n, { demande: 'Et les pays ?' });
+    expect(appels[1]!.corps.messages[1].content).toContain('```dashboard\n{"nom":"Suivi","tuiles":[{"titre":"Par mois"');
+    expect((await n.lire('/api/ia/discussions/exemple:fr/d1')).json().echanges).toHaveLength(2);
+  });
+
+  it('dit au modèle, d’un coup, tout ce qui ne va pas', async () => {
+    const n = await avecCle();
+    const mauvaises = [tuile('Efface', 'DELETE FROM parties'), tuile('Deux', 'SELECT 1; SELECT 2'), tuile('Absente', 'SELECT debut FROM partis'), tuile('Colonne', 'SELECT titre FROM jeux'), tuile('Bonne', 'SELECT debut FROM parties')];
+    reponses = [claude(enJson('dashboard', { tuiles: mauvaises })), claude(enJson('dashboard', { tuiles: [tuile('Bonne', 'SELECT debut FROM parties')] }, 'Mieux.'))];
+    expect((await composer(n)).json().echange).toMatchObject({ texte: 'Mieux.', dashboard: { tuiles: [{ titre: 'Bonne', etat: 'verifiee' }] } });
+    const reproche = appels[1]!.corps.messages.at(-1).content as string;
+    for (const mot of ['« Efface » : une tuile ne prend', '« Deux » : une tuile ne prend', '« Absente » : no such table: partis', '« Colonne » : le graphique cite une colonne']) expect(reproche).toContain(mot);
+    expect(reproche).not.toContain('Bonne');
+  });
+
+  it('montre comme refusée une tuile que le modèle ne sait pas corriger', async () => {
+    const n = await avecCle();
+    reponses = [1, 2, 3].map(() => claude(enJson('dashboard', [tuile('Absente', 'SELECT debut FROM partis')])));
+    expect((await composer(n)).json().echange.dashboard.tuiles).toMatchObject([{ titre: 'Absente', etat: 'refusee', erreur: 'no such table: partis' }]);
+  });
+
+  it('remplace une tuile existante, jamais une inconnue', async () => {
+    const n = await avecCle();
+    const tuiles = [{ id: 't1', genre: 'graphique', titre: 'Cassée', sql: 'SELECT debu FROM parties', graphique: parMois }] as DemandeDashboard['tuiles'];
+    reponses = [claude(enJson('dashboard', { tuiles: [tuile('Réparée', 'SELECT debut FROM parties', { id: 't1' }), tuile('Autre', 'SELECT debut FROM parties', { id: 'inconnue' })] }))];
+    expect((await composer(n, { tuiles, visee: { id: 't1' } })).json().echange.dashboard.tuiles.map((t: { remplace: string | null }) => t.remplace)).toEqual(['t1', null]);
+    expect(envoye()).toContain('La demande porte sur la tuile « Cassée », id t1.');
+    expect(envoye()).toContain('<erreur>\\nno such column: debu\\n</erreur>');
+  });
+
+  it('garde pour lui ce qu’on ne permet pas d’envoyer', async () => {
+    const n = await avecCle();
+    const tuiles = [
+      { id: 't1', genre: 'graphique', titre: 'Ventes', sql: 'SELECT debut FROM parties', graphique: parMois }, { id: 't2', genre: 'texte', titre: '', texte: 'Le client Durand a tout acheté' }, { id: 't3', genre: 'tableau', titre: 'Ailleurs' },
+    ] as DemandeDashboard['tuiles'];
+    const visee = { id: 't1', erreur: 'valeur « Jean » refusée' };
+    const valeurs = [{ id: 't1', resultat: { colonnes: ['mois', 'n'], lignes: [['janvier', 987654]], tronque: false } }];
+    reponses = [claude('Bien.'), claude('Bien.')];
+    await composer(n, { tuiles, visee, valeurs });
+    for (const donnee of ['Durand', '987654', 'Jean']) expect(envoye()).not.toContain(donnee);
+    expect(envoye()).toContain('lit une autre base');
+    await composer(n, { tuiles, visee, valeurs, niveau: 'resultats' });
+    for (const donnee of ['Durand', '987654', 'Jean', '<valeurs_affichees tuile=\\"Ventes\\">']) expect(envoye()).toContain(donnee);
+  });
+
+  it('oublie sa discussion avec le dashboard', async () => {
+    const n = await avecCle();
+    reponses = [claude('Bien.')];
+    await composer(n);
+    await n.demander('DELETE', '/api/dashboards/d1');
+    expect((await n.lire('/api/ia/discussions/exemple:fr/d1')).json().echanges).toEqual([]);
+  });
+
+  it('demande un compte et une base qui soit la sienne', async () => {
+    expect(erreur(await composer(new Navigateur(s.app)))).toEqual([401, 'connexion_requise']);
+    expect(erreur(await composer(await avecCle(), { tuiles: [{ id: 'a', genre: 'intrus' as 'texte', titre: '' }] }))).toEqual([400, 'demande_invalide']);
+  });
+});
+
 describe('discussion', () => {
   it('se retrouve, se poursuit et s’efface', async () => {
     const n = await avecCle();
@@ -409,6 +535,18 @@ describe('lecture d’une réponse', () => {
 
   it('laisse un bloc d’une autre langue de côté', () => {
     expect(lireLaReponse('```python\nprint(1)\n```\nVoilà.')).toEqual({ texte: 'Voilà.', sql: null, questions: [] });
+  });
+
+  it('reconnaît un graphique ou un dashboard, même mal étiqueté', () => {
+    expect(lireLaReponse('```json\n{"type":"barres"}\n```').graphique).toEqual({ type: 'barres' });
+    expect(lireLaReponse('```\n{"tuiles":[]}\n```')).toMatchObject({ sql: null, dashboard: { tuiles: [] } });
+    expect(lireLaReponse('```json\n[1, 2]\n```\nRien.')).toEqual({ texte: 'Rien.', sql: null, questions: [] });
+  });
+
+  it('lit du JSON approximatif', () => {
+    expect(lireJson('{\n  // les parties\n  "sql": "SELECT a,\n\t\'}, ]\' -- \\"x\\"\nFROM t",\n  "l": [1, 2, ],\n}')).toEqual({ sql: 'SELECT a,\n\t\'}, ]\' -- "x"\nFROM t', l: [1, 2] });
+    expect(lireJson('{"a": ')).toBeUndefined();
+    expect(lireGraphiqueDe({ type: 'barres', x: { colonne: 'a' }, y: [{ colonne: 'b' }] })).toEqual({ type: 'barres', champs: { x: [{ colonne: 'a' }], y: [{ colonne: 'b' }] } });
   });
 
   it('ne touche pas aux accents graves d’une requête', () => {

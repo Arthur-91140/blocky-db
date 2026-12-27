@@ -55,6 +55,16 @@
 }
 
 .graphique-invite,
+.graphique-attente {
+  animation: paraitre 0.2s 0.5s both;
+}
+
+@keyframes paraitre {
+  from {
+    opacity: 0;
+  }
+}
+
 .graphique-souci {
   display: grid;
   gap: 6px;
@@ -63,6 +73,10 @@
   padding: 0 14px;
   text-align: center;
   zoom: var(--zoom);
+}
+
+.graphique-souci > :is(.lien, .bouton) {
+  justify-self: center;
 }
 
 .graphique-souci pre {

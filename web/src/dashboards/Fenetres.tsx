@@ -39,7 +39,7 @@ export function ChoisirUneRequete({ genre, fermer }: { genre: 'graphique' | 'tab
   const bases = requetesParBase().map((b) => ({ ...b, onglets: b.onglets.filter((o) => `${o.nom} ${o.sql}`.toLowerCase().includes(filtre.trim().toLowerCase())) })).filter((b) => b.onglets.length);
   const prendre = (source: string, dialecte: 'sqlite' | 'postgres', nom: string, texte: string) => envoyer(async () => {
     const sql = instructionRelancable(texte, dialecte, 0);
-    const prete = requeteDe({ id: '', genre, titre: '', place: { x: 0, y: 0, l: 1, h: 1 }, source, dialecte, sql: sql ?? '' }, valeurs);
+    const prete = requeteDe({ dialecte, sql: sql ?? '' }, valeurs);
     if (!sql || !prete) return setFaute(t.pasRelancable);
     const { colonnes, lu } = await reconnaitre(source, prete, crypto.randomUUID());
     const [graphique] = proposer(lu, colonnes);

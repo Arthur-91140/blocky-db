@@ -16,12 +16,13 @@ import type { Contexte } from '../graphiques/contexte.ts';
 import { Agrandir, Points } from '../graphiques/icones.tsx';
 import { enregistrerLesValeurs, imageDuGraphique } from '../graphiques/image.ts';
 import { enResultat } from '../graphiques/Lignes.tsx';
-import { VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
+import { Attente, VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
 import type { Terrain } from '../graphiques/terrain.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
 import { expliquer } from '../langue/erreurs.ts';
 import { Tableau } from '../resultats/Resultats.tsx';
 import { modifierLaRequete } from './editeur.ts';
+import { commenterLaTuile, corrigerLaTuile } from './assistant.ts';
 import { Prose } from './Prose.tsx';
 import { filtresPour, useTerrain } from './terrain.ts';
 import type { PhotoDeTuile } from './terrain.ts';
@@ -35,7 +36,7 @@ export interface Dessinee {
 }
 export const dessinees = new Map<string, Dessinee>();
 
-function Lignes({ terrain, filtres, lues }: { terrain: Terrain; filtres: Filtre[]; lues: RefObject<ResultatLu | null> }) {
+function Lignes({ tuile, terrain, filtres, lues }: { tuile: Tuile; terrain: Terrain; filtres: Filtre[]; lues: RefObject<ResultatLu | null> }) {
   const t = useTextes();
   const [r, setR] = useState<ResultatLu | null>(terrain.executer ? null : (terrain.lu ?? null));
   const [erreur, setErreur] = useState<ErreurApi | null>(null);
@@ -54,8 +55,8 @@ function Lignes({ terrain, filtres, lues }: { terrain: Terrain; filtres: Filtre[
   }, [cle]);
   lues.current = r;
   const resultat = useMemo(() => (r ? enResultat(r) : null), [r]);
-  if (erreur) return <Probleme erreur={erreur} terrain={terrain} />;
-  if (!resultat) return null;
+  if (erreur) return <Probleme erreur={erreur} terrain={terrain} tuile={tuile} />;
+  if (!resultat) return <Attente />;
   if (resultat.lignes.length === 0) return <p className="graphique-invite doux">{t.resultat.aucuneLigne}</p>;
   return (
     <>
@@ -65,7 +66,8 @@ function Lignes({ terrain, filtres, lues }: { terrain: Terrain; filtres: Filtre[
   );
 }
 
-function Probleme({ erreur, terrain }: { erreur: ErreurApi | null; terrain?: Terrain }) {
+function Probleme({ erreur, terrain, tuile }: { erreur: ErreurApi | null; terrain?: Terrain; tuile: Tuile }) {
+  const lecture = useDashboards((d) => d.lecture);
   const t = useTextes();
   if (!erreur) return <p className="graphique-invite doux">{t.dashboards.pasRelancable}</p>;
   if (erreur.code === 'connexion_requise') return <p className="graphique-invite doux">{t.dashboards.compteRequis}</p>;
@@ -85,6 +87,7 @@ function Probleme({ erreur, terrain }: { erreur: ErreurApi | null; terrain?: Ter
       <p className="faute-titre">{e.titre}</p>
       {e.aide && <p>{e.aide}</p>}
       <button type="button" className="lien" onClick={relire}>{t.commun.reessayer}</button>
+      {erreur.code === 'moteur_sql' && !lecture && <button type="button" className="bouton cadre" onClick={() => corrigerLaTuile(tuile, e.titre, erreur.message)}>{t.ia.corrigerBouton}</button>}
     </div>
   );
 }
@@ -146,6 +149,7 @@ export function VueTuile({ tuile, photo, grande = false, agrandir, aLire = false
     ...(!lecture && !aLire
       ? [
         ...(tuile.genre === 'texte' && !agrandir ? [] : [{ genre: 'filet' } as Entree]),
+        ...(tuile.genre !== 'texte' ? [{ texte: textes.ia.commenterTuile, faire: () => commenterLaTuile(tuile) }] : []),
         { texte: t.regler, faire: () => useDashboards.setState({ reglee: tuile.id, edition: true }) },
         ...(tuile.genre !== 'texte' ? [{ texte: t.modifierRequete, faire: () => void modifierLaRequete(ouvert!.id, tuile) }] : []),
         { texte: t.dupliquer, faire: () => dupliquerLaTuile(tuile.id) }, { texte: t.retirer, faire: () => retirerLaTuile(tuile.id) },
@@ -168,9 +172,10 @@ export function VueTuile({ tuile, photo, grande = false, agrandir, aLire = false
       )}
       <div className="tuile-corps">
         {tuile.genre === 'texte' && <Prose texte={tuile.texte ?? ''} />}
-        {tuile.genre !== 'texte' && etat.etat === 'erreur' && <Probleme erreur={etat.erreur} />}
+        {tuile.genre !== 'texte' && etat.etat === 'attente' && <Attente />}
+        {tuile.genre !== 'texte' && etat.etat === 'erreur' && <Probleme erreur={etat.erreur} tuile={tuile} />}
         {tuile.genre !== 'texte' && etat.etat === 'sans' && <p className="graphique-invite doux">{textes.partage[etat.pourquoi]}</p>}
-        {tuile.genre === 'tableau' && terrain && <Lignes terrain={terrain} filtres={filtres} lues={lignes} />}
+        {tuile.genre === 'tableau' && terrain && <Lignes tuile={tuile} terrain={terrain} filtres={filtres} lues={lignes} />}
         {tuile.genre === 'graphique' && terrain && (
           <VueGraphique
             terrain={terrain} graphique={tuile.graphique!} ensemble={`dashboard:${ouvert?.id ?? ''}`} filtres={filtres} dessine={contexte} vivant={terrain.executer !== null} titre={tuile.titre}

@@ -13,7 +13,7 @@ import type { Terrain } from '../graphiques/terrain.ts';
 const ECHANTILLON = 500;
 
 /** Requête d'une tuile, prête à partir. null si elle ne peut pas se relire sans risque. */
-export function requeteDe(t: Tuile, valeurs: Readonly<Record<string, readonly Valeur[]>>): string | null {
+export function requeteDe(t: Pick<Tuile, 'sql' | 'dialecte'>, valeurs: Readonly<Record<string, readonly Valeur[]>>): string | null {
   if (!t.sql || !t.dialecte) return null;
   const sql = remplacerVariables(t.sql, t.dialecte, valeurs);
   return instructionRelancable(sql, t.dialecte, 0);

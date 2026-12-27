@@ -1,28 +1,47 @@
 /** Une demande à l'IA, de la question à la requête vérifiée, et la discussion où elle s'inscrit. */
 
 import { randomUUID } from 'node:crypto';
+import { lireGraphique } from '@blocky-db/graphiques';
+import type { Graphique } from '@blocky-db/graphiques';
 import { Refus } from '../commun/refus.ts';
 import type { Magasin, Utilisateur } from '../comptes/magasin.ts';
 import type { Langue } from '../exemple/generer.ts';
 import type { Source } from '../sources.ts';
 import type { ClesIa } from './cles.ts';
-import { NIVEAUX, ecrireLaConsigne, ecrireLaDemande, decrireStructure, lireLaReponse } from './consigne.ts';
-import type { ExtraitResultat, Niveau } from './consigne.ts';
+import { NIVEAUX, ecrireLaConsigne, ecrireLaConsigneDuDashboard, ecrireLaDemande, ecrireLaDemandeDuDashboard, decrireStructure, lireLaReponse } from './consigne.ts';
+import type { ExtraitResultat, Niveau, ReponseLue } from './consigne.ts';
 import { demander } from './fournisseurs.ts';
+import { lireGraphiqueDe, reprocher } from './graphiques.ts';
+import { decrireLesTuiles, lireTuiles, rappelerLesTuiles, verifierLesTuiles } from './tuiles.ts';
+import type { TuileConnue, TuilesProposees } from './tuiles.ts';
 import type { NomFournisseur, Tour } from './types.ts';
 import { releverDesValeurs, verifier } from './verification.ts';
 import type { EtatRequete, Verdict } from './verification.ts';
 
-export interface DemandeIa {
+interface DemandeCommune {
   demande: string;
-  /** Requête ouverte au moment de la demande. */
-  sql: string;
   fournisseur: NomFournisseur;
   modele: string;
   niveau: Niveau;
+}
+
+export interface DemandeIa extends DemandeCommune {
+  /** Requête ouverte au moment de la demande. */
+  sql: string;
   /** Erreur affichée après l'exécution. */
   erreur?: string;
+  /** Graphique affiché : `resultat` en donne alors les valeurs, au lieu des lignes du tableau. */
+  graphique?: Graphique;
   resultat?: ExtraitResultat;
+}
+
+export interface DemandeDashboard extends DemandeCommune {
+  nom?: string;
+  tuiles: TuileConnue[];
+  /** Tuile dont parle la demande, avec son erreur s'il y en a une. */
+  visee?: { id: string; erreur?: string };
+  /** Ce que montrent les tuiles à commenter. */
+  valeurs?: { id: string; resultat: ExtraitResultat }[];
 }
 
 /** Une demande et sa réponse, telles qu'on les garde et qu'on les montre. */
@@ -34,6 +53,10 @@ export interface Echange {
   questions: string[];
   /** Requête proposée, null si la réponse n'en contient pas. */
   proposition: { sql: string; avant: string; etat: EtatRequete; erreur: string | null } | null;
+  /** Graphique proposé pour cette requête, ou pour celle qui était ouverte. */
+  graphique?: { propose: Graphique; erreur: string | null };
+  /** Tuiles et variables proposées pour un dashboard. */
+  dashboard?: TuilesProposees;
   modele: string;
   niveau: Niveau;
   lus: number;
@@ -54,6 +77,8 @@ const DISCUSSIONS_MAX = 300;
 
 const rang = (n: Niveau) => NIVEAUX.indexOf(n);
 const enBloc = (sql: string) => `\`\`\`sql\n${sql}\n\`\`\``;
+/** Une requête qu'on enveloppe dans une autre ne finit pas par un point-virgule. */
+const sansPointFinal = (sql: string) => sql.replace(/[\s;]+$/, '');
 const tropLente = () => new Refus(503, 'ia_trop_lente');
 const interrompue = () => new Refus(499, 'interrompue');
 
@@ -67,7 +92,13 @@ export const rappeler = (echanges: Echange[], niveau: Niveau): Tour[] =>
     .slice(-RAPPEL)
     .flatMap((e): Tour[] => [
       { role: 'user', texte: e.demande },
-      { role: 'assistant', texte: [e.texte, e.proposition && enBloc(e.proposition.sql), e.questions.join('\n')].filter(Boolean).join('\n\n') || '…' },
+      {
+        role: 'assistant',
+        texte: [
+          e.texte, e.proposition && enBloc(e.proposition.sql), e.graphique && `\`\`\`graphique\n${JSON.stringify(e.graphique.propose)}\n\`\`\``,
+          e.dashboard && rappelerLesTuiles(e.dashboard), e.questions.join('\n'),
+        ].filter(Boolean).join('\n\n') || '…',
+      },
     ]);
 
 export class Assistant {
@@ -98,34 +129,29 @@ export class Assistant {
   }
 
   /** Ce qui ne va pas dans la requête ouverte. Une erreur d'exécution peut citer des données : elle suit le même réglage qu'elles. */
-  private async erreurEnCours(source: Source, { sql, erreur, niveau }: DemandeIa): Promise<string | null> {
+  private async erreurEnCours(source: Source, { sql, erreur, niveau }: Pick<DemandeIa, 'sql' | 'erreur' | 'niveau'>): Promise<string | null> {
     const verdict = sql.trim() ? await verifier(source, sql) : null;
     if (verdict?.erreur) return verdict.erreur;
     if (!erreur) return null;
     return niveau === 'structure' ? 'La requête est valable mais échoue à l’exécution. Le message n’est pas transmis, car il pourrait citer des données.' : erreur;
   }
 
-  async demander(
-    { utilisateur: u, session, langue }: { utilisateur: Utilisateur; session: string; langue: Langue },
-    source: Source, cleSource: string, requete: string, d: DemandeIa, abandon: AbortSignal,
-  ): Promise<Echange> {
-    const acces = this.cles.acces(u, session, d.fournisseur);
+  /**
+   * Interroge le modèle, puis lui fait corriger ce que la base refuse. `lire` rend ce qu'on
+   * tire d'une réponse et ce qu'on lui reproche, ou null si elle ne répond plus à la question.
+   */
+  private async converser<T>(
+    { acces, modele, consigne, tours, abandon }: { acces: ReturnType<ClesIa['acces']>; modele: string; consigne: string; tours: Tour[]; abandon: AbortSignal },
+    lire: (brute: string, correction: boolean) => Promise<{ valeur: T; refus: string | null } | null>,
+  ): Promise<{ valeur: T; lus: number; ecrits: number }> {
     const debut = Date.now();
     const limite = AbortSignal.timeout(DELAI);
     const arret = AbortSignal.any([limite, abandon]);
-
-    const tables = await source.schema();
-    const valeurs = d.niveau === 'structure' ? null : await releverDesValeurs(source, tables);
-    const consigne = ecrireLaConsigne(source.dialecte, langue, decrireStructure(tables), valeurs);
-    const erreur = await this.erreurEnCours(source, d);
-    const resultat = d.niveau === 'resultats' ? (d.resultat ?? null) : null;
-    const tours: Tour[] = [...rappeler(this.lire(u, cleSource, requete), d.niveau), { role: 'user', texte: ecrireLaDemande({ demande: d.demande, sql: d.sql, erreur, resultat }) }];
-
     let lus = 0;
     let ecrits = 0;
     const interroger = async () => {
       try {
-        const r = await demander(acces, { modele: d.modele, consigne, tours, arret }, this.cles.appelPour(acces));
+        const r = await demander(acces, { modele, consigne, tours, arret }, this.cles.appelPour(acces));
         lus += r.lus;
         ecrits += r.ecrits;
         return r.texte;
@@ -135,15 +161,11 @@ export class Assistant {
         throw e;
       }
     };
-
     let brute = await interroger();
-    let lue = lireLaReponse(brute);
-    let verdict: Verdict | null = lue.sql === null ? null : await verifier(source, lue.sql);
-    for (let k = 0; k < CORRECTIONS && verdict?.etat === 'refusee' && Date.now() - debut < ASSEZ_TOT; k++) {
-      tours.push(
-        { role: 'assistant', texte: brute },
-        { role: 'user', texte: `La base refuse cette requête : ${verdict.erreur}\n\nDonne la réponse corrigée, complète, sans parler de cette erreur.` },
-      );
+    let lue = await lire(brute, false);
+    if (!lue) throw new Refus(422, 'ia_sans_reponse');
+    for (let k = 0; k < CORRECTIONS && lue.refus && Date.now() - debut < ASSEZ_TOT; k++) {
+      tours.push({ role: 'assistant', texte: brute }, { role: 'user', texte: `${lue.refus}\n\nDonne la réponse corrigée, complète, sans parler de cette erreur.` });
       try {
         brute = await interroger();
       } catch (e) {
@@ -151,20 +173,94 @@ export class Assistant {
         if (abandon.aborted || !(e instanceof Refus)) throw e;
         break;
       }
-      const suite = lireLaReponse(brute);
-      if (suite.sql === null) break;
+      const suite = await lire(brute, true);
+      if (!suite) break;
       lue = suite;
-      verdict = await verifier(source, suite.sql);
     }
     if (abandon.aborted) throw interrompue();
-    if (!lue.texte && lue.sql === null && lue.questions.length === 0) throw new Refus(422, 'ia_sans_reponse');
+    return { valeur: lue.valeur, lus, ecrits };
+  }
 
+  /** Structure de la base et, si on le permet, quelques valeurs. */
+  private async decrire(source: Source, niveau: Niveau): Promise<[structure: string, valeurs: string | null]> {
+    const tables = await source.schema();
+    return [decrireStructure(tables), niveau === 'structure' ? null : await releverDesValeurs(source, tables)];
+  }
+
+  async demander(
+    { utilisateur: u, session, langue }: { utilisateur: Utilisateur; session: string; langue: Langue },
+    source: Source, cleSource: string, requete: string, d: DemandeIa, abandon: AbortSignal,
+  ): Promise<Echange> {
+    const acces = this.cles.acces(u, session, d.fournisseur);
+    const consigne = ecrireLaConsigne(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
+    const erreur = await this.erreurEnCours(source, d);
+    const resultat = d.niveau === 'resultats' ? (d.resultat ?? null) : null;
+    const tours: Tour[] = [
+      ...rappeler(this.lire(u, cleSource, requete), d.niveau),
+      { role: 'user', texte: ecrireLaDemande({ demande: d.demande, sql: d.sql, erreur, graphique: lireGraphique(d.graphique), resultat }) },
+    ];
+
+    let attendue = false;
+    const { valeur, lus, ecrits } = await this.converser({ acces, modele: d.modele, consigne, tours, abandon }, async (brute, correction) => {
+      const lue = lireLaReponse(brute);
+      const propose = lireGraphiqueDe(lue.graphique);
+      if (correction ? attendue && lue.sql === null : !lue.texte && lue.sql === null && !propose && lue.questions.length === 0) return null;
+      const verdict: Verdict | null = lue.sql === null ? null : await verifier(source, lue.sql);
+      attendue ||= lue.sql !== null;
+      const refusee = verdict?.etat === 'refusee' ? `La base refuse cette requête : ${verdict.erreur}` : null;
+      // Le graphique d'une requête fausse, ou d'une table qui n'existe pas encore, ne se vérifie pas
+      const sql = lue.sql ?? d.sql;
+      const reproche = propose && sql.trim() && (!verdict || verdict.etat === 'verifiee') ? await reprocher(source, sansPointFinal(sql), propose) : null;
+      return { valeur: { ...lue, verdict, propose, reproche }, refus: refusee ?? (reproche && `Le graphique ne convient pas : ${reproche}.`) };
+    });
     const echange: Echange = {
-      id: randomUUID(), quand: Date.now(), demande: d.demande, texte: lue.texte, questions: lue.questions,
-      proposition: lue.sql !== null && verdict ? { sql: lue.sql, avant: d.sql, ...verdict } : null,
+      id: randomUUID(), quand: Date.now(), demande: d.demande, texte: valeur.texte, questions: valeur.questions,
+      proposition: valeur.sql !== null && valeur.verdict ? { sql: valeur.sql, avant: d.sql, ...valeur.verdict } : null,
+      ...(valeur.propose ? { graphique: { propose: valeur.propose, erreur: valeur.reproche } } : {}),
       modele: d.modele, niveau: d.niveau, lus, ecrits,
     };
     this.garder(u, cleSource, requete, echange);
+    return echange;
+  }
+
+  /** Compose un dashboard, le complète, ou répond sur une de ses tuiles. */
+  async composer(
+    { utilisateur: u, session, langue }: { utilisateur: Utilisateur; session: string; langue: Langue },
+    source: Source, cleSource: string, dashboard: string, d: DemandeDashboard, abandon: AbortSignal,
+  ): Promise<Echange> {
+    const acces = this.cles.acces(u, session, d.fournisseur);
+    const consigne = ecrireLaConsigneDuDashboard(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
+    const tuile = d.visee && d.tuiles.find((t) => t.id === d.visee!.id);
+    const visee = tuile
+      ? {
+        id: tuile.id, titre: tuile.titre,
+        erreur: tuile.sql ? await this.erreurEnCours(source, { sql: tuile.sql, niveau: d.niveau, ...(d.visee!.erreur ? { erreur: d.visee!.erreur } : {}) }) : null,
+      }
+      : null;
+    const tours: Tour[] = [
+      ...rappeler(this.lire(u, cleSource, dashboard), d.niveau),
+      {
+        role: 'user',
+        texte: ecrireLaDemandeDuDashboard({
+          demande: d.demande, nom: d.nom ?? '', tuiles: decrireLesTuiles(d.tuiles, d.niveau === 'resultats'), visee,
+          valeurs: d.niveau === 'resultats' ? (d.valeurs ?? []).map(({ id, resultat }) => ({ titre: d.tuiles.find((t) => t.id === id)?.titre ?? id, resultat })) : [],
+        }),
+      },
+    ];
+
+    const { valeur, lus, ecrits } = await this.converser<ReponseLue & { proposees: TuilesProposees | null }>({ acces, modele: d.modele, consigne, tours, abandon }, async (brute, correction) => {
+      const lue = lireLaReponse(brute);
+      const lues = lireTuiles(lue.dashboard, d.tuiles);
+      if (correction ? !lues : !lue.texte && !lues && lue.questions.length === 0) return null;
+      if (!lues) return { valeur: { ...lue, proposees: null }, refus: null };
+      const { proposees, refus } = await verifierLesTuiles(source, lues);
+      return { valeur: { ...lue, proposees }, refus };
+    });
+    const echange: Echange = {
+      id: randomUUID(), quand: Date.now(), demande: d.demande, texte: valeur.texte, questions: valeur.questions, proposition: null,
+      ...(valeur.proposees ? { dashboard: valeur.proposees } : {}), modele: d.modele, niveau: d.niveau, lus, ecrits,
+    };
+    this.garder(u, cleSource, dashboard, echange);
     return echange;
   }
 }

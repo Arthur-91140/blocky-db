@@ -1,17 +1,32 @@
 /** L'IA : clés, modèle choisi, ce qu'on accepte d'envoyer, et une discussion par requête. */
 
-import type { Cellule, ClePubliee, DemandeIa, Echange, ExtraitResultat, Modele, Niveau, NomFournisseur, ValeurSimple } from '@blocky-db/serveur/api';
+import type { Cellule, ResultatLu } from '@blocky-db/graphiques';
+import type { ClePubliee, Echange, ExtraitResultat, Modele, Niveau, NomFournisseur, ValeurSimple } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { ErreurApi, demander } from '../api.ts';
+import type { Contexte } from '../graphiques/contexte.ts';
+import { tableauDesValeurs } from '../graphiques/image.ts';
 import { demanderLeMotDePasse } from './bases.ts';
 import { avecCompte, useCompte } from './compte.ts';
 import { useDisposition } from './disposition.ts';
 import { useDocuments } from './documents.ts';
 import { enErreurApi, useExecutions } from './execution.ts';
 import type { Execution } from './execution.ts';
+import { dessine, useGraphiques } from './graphiques.ts';
 import { ecrireLocal, lireLocal, textes } from './preferences.ts';
 
 export const NIVEAUX: readonly Niveau[] = ['structure', 'valeurs', 'resultats'];
+
+/** Ce dont on discute : la requête ouverte, ou un dashboard. */
+export interface Sujet {
+  source: string;
+  /** Repère de la requête, ou du dashboard. */
+  requete: string;
+  /** Adresse où partent les demandes. */
+  envoi: string;
+  /** Ce qui accompagne la demande, selon ce qu'on permet d'envoyer. */
+  corps: (niveau: Niveau, demande: string) => Record<string, unknown>;
+}
 
 export interface Choix {
   fournisseur: NomFournisseur;
@@ -37,20 +52,17 @@ interface EtatIa {
   choisir: (c: Choix) => void;
   permettre: (source: string, n: Niveau) => void;
   ecrire: (saisie: string) => void;
-  chargerLaDiscussion: () => Promise<void>;
-  envoyer: (demande: string) => Promise<void>;
-  arreter: () => void;
-  effacer: () => Promise<void>;
+  /** Sans sujet, il s'agit de la requête ouverte. */
+  chargerLaDiscussion: (sujet?: Sujet) => Promise<void>;
+  envoyer: (demande: string, sujet?: Sujet) => Promise<void>;
+  arreter: (sujet?: Sujet) => void;
+  effacer: (sujet?: Sujet) => Promise<void>;
 }
 
 /** Modèle proposé d'office quand on ajoute une clé. Les autres fournisseurs laissent le choix. */
 const PREFERES = ['claude-opus-5-6'];
 
 const cleDe = (source: string, requete: string) => `${source}/${requete}`;
-const ici = () => {
-  const { cle, actif } = useDocuments.getState();
-  return { source: cle, requete: actif, cle: cleDe(cle, actif) };
-};
 const url = (source: string, requete: string) => `/api/ia/discussions/${source}/${requete}`;
 
 /** Retire une entrée d'un dictionnaire, sans modifier l'original. */
@@ -76,6 +88,8 @@ function niveauGarde(source: string): Niveau {
 // ------------------------------------------------------------------ résultat affiché
 
 const LIGNES_MAX = 50;
+/** Les valeurs d'un graphique sont déjà regroupées : on peut en envoyer plus que des lignes. */
+const VALEURS_MAX = 200;
 const COLONNES_MAX = 200;
 const TEXTE_MAX = 200;
 
@@ -87,14 +101,50 @@ function simplifier(c: Cellule): ValeurSimple {
   return 'texte' in c ? couper(c.texte) : `(${c.octets} octets)`;
 }
 
+/** Début d'un tableau. */
+export const extraireDesLignes = ({ colonnes, lignes, tronque }: ResultatLu): ExtraitResultat => ({
+  colonnes: colonnes.slice(0, COLONNES_MAX).map((c) => couper(c.nom)),
+  lignes: lignes.slice(0, LIGNES_MAX).map((l) => l.slice(0, COLONNES_MAX).map(simplifier)),
+  tronque: tronque || lignes.length > LIGNES_MAX,
+});
+
 /** Début du tableau que l'on a sous les yeux, s'il y en a un. */
 export function extraire(e: Execution | undefined): ExtraitResultat | null {
   const r = e?.etat === 'fait' ? e.bilan.resultats[e.rang] : undefined;
-  if (!r?.colonnes.length) return null;
+  return r?.colonnes.length ? extraireDesLignes(r) : null;
+}
+
+/** Valeurs qu'un graphique dessine, regroupements compris. */
+export function extraireDuGraphique(c: Contexte, max = VALEURS_MAX): ExtraitResultat {
+  const { entetes, lignes } = tableauDesValeurs(c);
   return {
-    colonnes: r.colonnes.slice(0, COLONNES_MAX).map((c) => couper(c.nom)),
-    lignes: r.lignes.slice(0, LIGNES_MAX).map((l) => l.slice(0, COLONNES_MAX).map(simplifier)),
-    tronque: r.tronque || r.lignes.length > LIGNES_MAX,
+    colonnes: entetes.slice(0, COLONNES_MAX).map(couper),
+    lignes: lignes.slice(0, max).map((l) => l.slice(0, COLONNES_MAX).map(simplifier)),
+    tronque: c.d.precision === 'partielle' || lignes.length > max,
+  };
+}
+
+/** Graphique que l'on a sous les yeux, à la place du tableau ou à côté. */
+function graphiqueAffiche(requete: string): Contexte | null {
+  const { montres } = useGraphiques.getState();
+  const regle = useDocuments.getState().onglets.find((o) => o.id === requete)?.graphique !== undefined;
+  const visible = useDisposition.getState().visibles.includes('graphique') || (montres[requete] ?? regle);
+  return visible && useExecutions.getState().parOnglet[requete]?.etat === 'fait' ? dessine.current : null;
+}
+
+/** La requête ouverte, avec son erreur, son graphique et son résultat. */
+export function sujetOuvert(): Sujet {
+  const { cle: source, actif: requete, onglets } = useDocuments.getState();
+  return {
+    source, requete, envoi: url(source, requete),
+    corps: (niveau) => {
+      const { sql } = onglets.find((o) => o.id === requete)!;
+      const execution = useExecutions.getState().parOnglet[requete];
+      const c = graphiqueAffiche(requete);
+      const resultat = niveau !== 'resultats' ? null : c ? extraireDuGraphique(c) : extraire(execution);
+      const erreur = execution?.etat === 'erreur' && execution.sql === sql && execution.erreur.code === 'moteur_sql' ? execution.erreur.message.slice(0, 2000) : null;
+      return { sql, ...(erreur ? { erreur } : {}), ...(c ? { graphique: c.g } : {}), ...(resultat ? { resultat } : {}) };
+    },
   };
 }
 
@@ -164,33 +214,29 @@ export const useIa = create<EtatIa>((set, get) => {
 
     ecrire: (saisie) => set({ saisie }),
 
-    chargerLaDiscussion: async () => {
-      const { source, requete, cle } = ici();
+    chargerLaDiscussion: async ({ source, requete } = sujetOuvert()) => {
+      const cle = cleDe(source, requete);
       if (!source || !useCompte.getState().compte || get().discussions[cle]) return;
       const { echanges } = await demander<{ echanges: Echange[] }>('GET', url(source, requete)).catch(() => ({ echanges: [] }));
       // Une réponse a pu arriver pendant la lecture : elle est alors déjà dans la liste
       if (!get().discussions[cle]) set({ discussions: { ...get().discussions, [cle]: echanges } });
     },
 
-    envoyer: async (demande) => {
-      const { source, requete, cle } = ici();
+    envoyer: async (demande, sujet = sujetOuvert()) => {
+      const cle = cleDe(sujet.source, sujet.requete);
       const { choix, attentes } = get();
       const texte = demande.trim();
       if (!texte || !choix || attentes[cle]) return;
-      const { sql } = useDocuments.getState().onglets.find((o) => o.id === requete)!;
-      const execution = useExecutions.getState().parOnglet[requete];
-      const niveau = niveauDe(source);
-      const resultat = niveau === 'resultats' ? extraire(execution) : null;
-      const erreur = execution?.etat === 'erreur' && execution.sql === sql && execution.erreur.code === 'moteur_sql' ? execution.erreur.message.slice(0, 2000) : null;
-      const corps: DemandeIa = { demande: texte, sql, ...choix, niveau, ...(erreur ? { erreur } : {}), ...(resultat ? { resultat } : {}) };
+      const niveau = niveauDe(sujet.source);
+      const corps = { demande: texte, ...choix, niveau, ...sujet.corps(niveau, texte) };
       const arret = new AbortController();
       set({ attentes: { ...attentes, [cle]: { demande: texte, arret } }, fautes: sans(get().fautes, cle), saisie: '' });
       try {
-        const { echange } = await demander<{ echange: Echange }>('POST', url(source, requete), corps, arret.signal);
+        const { echange } = await demander<{ echange: Echange }>('POST', sujet.envoi, corps, arret.signal);
         const deja = get().discussions[cle];
         if (deja) set({ discussions: { ...get().discussions, [cle]: [...deja, echange] } });
         // La discussion n'était pas encore lue : elle contient maintenant aussi cette réponse
-        else await get().chargerLaDiscussion();
+        else await get().chargerLaDiscussion(sujet);
       } catch (e) {
         if (arret.signal.aborted) {
           // On rend le texte, sauf si une autre demande est déjà en train de s'écrire
@@ -207,11 +253,12 @@ export const useIa = create<EtatIa>((set, get) => {
       }
     },
 
-    arreter: () => get().attentes[ici().cle]?.arret.abort(),
+    arreter: ({ source, requete } = sujetOuvert()) => get().attentes[cleDe(source, requete)]?.arret.abort(),
 
-    effacer: async () => {
-      const { source, requete, cle } = ici();
-      get().arreter();
+    effacer: async (sujet = sujetOuvert()) => {
+      const { source, requete } = sujet;
+      const cle = cleDe(source, requete);
+      get().arreter(sujet);
       await demander('DELETE', url(source, requete));
       set({ discussions: { ...get().discussions, [cle]: [] }, fautes: sans(get().fautes, cle) });
     },
@@ -221,26 +268,26 @@ export const useIa = create<EtatIa>((set, get) => {
 /** Ce qu'on accepte d'envoyer sur cette base. */
 export const niveauDe = (source: string): Niveau => useIa.getState().niveaux[source] ?? niveauGarde(source);
 
-export const useDiscussion = () => {
+export const useDiscussion = (sujet?: Pick<Sujet, 'source' | 'requete'>) => {
   const { cle: source, actif } = useDocuments();
-  const cle = cleDe(source, actif);
+  const cle = sujet ? cleDe(sujet.source, sujet.requete) : cleDe(source, actif);
   const { discussions, attentes, fautes } = useIa();
   return { cle, echanges: discussions[cle] ?? null, attente: attentes[cle] ?? null, faute: fautes[cle] ?? null };
 };
 
 /** Interrompt la réponse attendue pour une requête, s'il y en a une. */
-export const arreterLaDemande = (requete: string): void => useIa.getState().attentes[cleDe(ici().source, requete)]?.arret.abort();
+export const arreterLaDemande = (requete: string): void => useIa.getState().attentes[cleDe(useDocuments.getState().cle, requete)]?.arret.abort();
 
 /** Efface la discussion d'une requête qu'on ne pourra plus retrouver. */
 export function oublierLaDiscussion(requete: string): void {
-  const { source } = ici();
+  const source = useDocuments.getState().cle;
   const cle = cleDe(source, requete);
   arreterLaDemande(requete);
   useIa.setState({ discussions: sans(useIa.getState().discussions, cle) });
   if (useCompte.getState().compte) void demander('DELETE', url(source, requete)).catch(() => undefined);
 }
 
-const viserLaSaisie = () => setTimeout(() => document.querySelector<HTMLElement>('.ia-champ')?.focus(), 60);
+export const viserLaSaisie = () => setTimeout(() => document.querySelector<HTMLElement>('.ia-champ')?.focus(), 60);
 
 /** Montre le panneau, prêt à écrire. */
 export function ouvrirLIa(): void {

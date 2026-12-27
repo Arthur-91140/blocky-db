@@ -2,6 +2,7 @@
 
 import type { Graphique } from '@blocky-db/graphiques';
 import { create } from 'zustand';
+import type { Contexte } from '../graphiques/contexte.ts';
 import { useDisposition } from './disposition.ts';
 import { useDocuments, useOnglet } from './documents.ts';
 
@@ -25,6 +26,9 @@ interface EtatGraphiques {
   revenir: (id: string) => void;
   retablir: (id: string) => void;
 }
+
+/** Ce qui est dessiné en ce moment : pour l'exporter, le partager ou le commenter. Un seul graphique de requête est visible à la fois. */
+export const dessine: { current: Contexte | null } = { current: null };
 
 const PASSE_MAX = 60;
 const gardee = (id: string) => useDocuments.getState().onglets.find((o) => o.id === id)?.graphique ?? null;

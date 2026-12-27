@@ -13,14 +13,13 @@ import { useDisposition } from '../etat/disposition.ts';
 import { nomDeFichier, useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution } from '../etat/execution.ts';
 import type { Execution } from '../etat/execution.ts';
-import { useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
+import { dessine, useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
 import { usePartage } from '../etat/partage.ts';
 import { nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
 import { PoserSurUnDashboard } from '../resultats/Actions.tsx';
 import { Tableau } from '../resultats/Resultats.tsx';
-import type { Contexte } from './contexte.ts';
 import { nomDeSortie } from './formats.ts';
 import { Bascule } from './Formulaire.tsx';
 import { Detacher, Reglages } from './icones.tsx';
@@ -91,12 +90,7 @@ export function useGraphiqueCourant(propositions: readonly Graphique[]): Graphiq
   return useMemo(() => lireGraphique(graphique) ?? propositions[0] ?? null, [graphique, propositions]);
 }
 
-/** Ce qui est dessiné en ce moment, pour les exports. Un seul graphique de requête est visible à la fois. */
-const dessine = createRef<Contexte | null>() as { current: Contexte | null };
 const place = createRef<HTMLDivElement>();
-
-/** Le graphique à l'écran, pour en partager les valeurs. */
-export const contexteDessine = (): Contexte | null => dessine.current;
 
 // ------------------------------------------------------------------ panneau
 

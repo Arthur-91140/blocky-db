@@ -99,6 +99,9 @@ export function Souci({ erreur, colonnes, depart }: { erreur: ErreurApi; colonne
   );
 }
 
+/** N'apparaît que si la lecture dure : une réponse rapide ne doit pas clignoter. */
+export const Attente = () => <p className="graphique-invite graphique-attente doux" role="status">{useTextes().commun.chargement}</p>;
+
 export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, surPoint, dessine, surTeintes, vivant = true, titre }: Props) {
   const textes = useTextes();
   const t = textes.graphiques;
@@ -193,6 +196,7 @@ export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, s
   let corps: ReactNode = null;
   if (manque) corps = <p className="graphique-invite doux">{t.manque(t.roles[g.type]?.[manque.role] ?? t.rolesCommuns[manque.role]!)}</p>;
   else if (erreur) corps = <Souci erreur={erreur} colonnes={colonnes} depart={terrain.depart} />;
+  else if (!donnees && enCours) corps = <Attente />;
   else if (vide) corps = <p className="graphique-invite doux">{t.aucune}</p>;
   else if (c && enTexte) corps = <Chiffre c={c} />;
   else if (c && rues) corps = <Suspense fallback={null}><CarteRues c={c} surPoint={(f, ou) => choisir(f, ou)} /></Suspense>;

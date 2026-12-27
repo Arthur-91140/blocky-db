@@ -46,6 +46,7 @@ export const dashboardsFr = {
   vide: 'Ce dashboard est vide.',
   ajouterGraphique: 'Ajouter un graphique',
   ajouterTableau: 'Ajouter un tableau',
+  composerIa: 'Composer avec l’IA',
   choisirRequete: 'Choisissez la requête à montrer. La tuile en gardera sa propre copie.',
   aucuneRequete: 'Aucune requête dans ce navigateur. Écrivez-en une dans l’éditeur, puis posez-la ici.',
   ecrireRequete: 'Écrire une requête dans l’éditeur',

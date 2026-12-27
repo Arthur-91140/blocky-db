@@ -440,6 +440,11 @@ export class Magasin {
       .run(utilisateur, max);
   }
 
+  /** Un dashboard peut avoir une discussion par base. */
+  oublierLesDiscussions(utilisateur: string, requete: string): void {
+    this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND requete = ?').run(utilisateur, requete);
+  }
+
   oublierDiscussion(utilisateur: string, source: string, requete: string): void {
     this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ? AND requete = ?').run(utilisateur, source, requete);
   }
