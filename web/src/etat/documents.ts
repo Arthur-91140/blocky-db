@@ -10,7 +10,7 @@ import { ErreurSql, ecrire, lire } from '@blocky-db/sql';
 import type { Dialecte, Instruction } from '@blocky-db/sql';
 import type { OngletGarde } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
-import { ecrireLocal, lireLocal, oublierLocal } from './preferences.ts';
+import { clesLocales, ecrireLocal, lireLocal, oublierLocal, textes } from './preferences.ts';
 
 export type Origine = 'sql' | 'blocs' | 'wireframe' | 'histoire' | 'ouverture';
 
@@ -146,10 +146,14 @@ interface Garde {
 
 /** Vide le navigateur de toutes les requêtes, et n'y écrit plus rien jusqu'au prochain chargement. */
 export function toutOublier(): void {
+  oublierLesRequetes();
+  oublierLocal('ia:');
+}
+
+function oublierLesRequetes(): void {
   clearTimeout(minuterie);
   ferme = true;
   oublierLocal('requetes:');
-  oublierLocal('ia:');
 }
 let ferme = false;
 
@@ -352,6 +356,29 @@ export const useDocuments = create<Documents>((set, get) => {
     },
   };
 });
+
+/** Un point-virgule posé après un commentaire en ferait partie. */
+const terminer = (sql: string) => (sql.endsWith(';') ? sql : `${sql}${/--[^\n]*$/.test(sql) ? '\n' : ''};`);
+
+/** Toutes les requêtes de ce navigateur, ouvertes ou fermées, en un seul texte SQL. */
+export function toutesLesRequetes(): string {
+  const d = useDocuments.getState();
+  const cles = clesLocales('requetes:').map((c) => c.slice('requetes:'.length));
+  return [...new Set([d.cle, ...cles])]
+    .flatMap((cle) => {
+      const g = cle === d.cle ? d : gardes(cle);
+      return g ? [...g.onglets, ...g.fermes] : [];
+    })
+    .filter((o) => o.sql.trim())
+    .map((o) => `-- ${o.nom.replace(/\s+/g, ' ') || textes().onglets.sansTitre}\n${terminer(o.sql.trim())}\n`)
+    .join('\n');
+}
+
+/** Oublie les requêtes et la disposition, si elles empêchent la page de s'afficher. */
+export function repartirDeZero(): void {
+  oublierLesRequetes();
+  oublierLocal('disposition');
+}
 
 /** Nom de la requête en cours, sous une forme sûre pour un fichier. */
 export function nomDeFichier(): string {
