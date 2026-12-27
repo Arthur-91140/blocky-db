@@ -47,6 +47,29 @@
   outline-offset: -3px;
 }
 
+/* Titres repliés quand la barre est trop étroite : une liste comme celle des menus */
+.dockview-theme-etabli .dv-tabs-overflow-container {
+  min-width: 130px;
+  overflow: hidden auto;
+  padding: 4px;
+  border-color: var(--ligne);
+  border-radius: var(--rayon);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+
+.dockview-theme-etabli .dv-tabs-overflow-container .dv-tab {
+  padding: 4px 9px;
+  border-radius: 2px;
+}
+
+.dockview-theme-etabli .dv-tabs-overflow-container .dv-tab:hover {
+  background: var(--survol);
+}
+
+.dv-tabs-overflow-container .panneau-titre {
+  cursor: pointer;
+}
+
 /* Un panneau caché l'est tout entier : React Flow force sinon ses nœuds à rester visibles */
 .dv-render-overlay[style*='visibility: hidden'] .react-flow__node {
   visibility: hidden !important;
