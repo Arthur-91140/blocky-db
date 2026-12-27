@@ -1,4 +1,4 @@
-/** Devine le type de chaque colonne d'un tableau, et convertit les valeurs. */
+/** Devine le type de chaque colonne d'un tableau, et convertit les valeurs. Sert aussi à l'interface, pour l'aperçu. */
 
 /** Les deux genres de date diffèrent par l'ordre du jour et du mois quand il n'est pas évident. */
 export const TYPES = ['INTEGER', 'REAL', 'TEXT', 'DATE_JM', 'DATE_MJ'] as const;
@@ -102,4 +102,9 @@ export function sansDoublon(noms: readonly string[]): string[] {
     vus.add(n);
     return n;
   });
+}
+
+/** Noms de colonnes tirés des titres. Une colonne sans titre reçoit un numéro. */
+export function nommerColonnes(titres: readonly string[], langue: 'fr' | 'en'): string[] {
+  return sansDoublon(titres.map((t, k) => nomSimple(t, `${langue === 'fr' ? 'colonne' : 'column'}_${k + 1}`)));
 }

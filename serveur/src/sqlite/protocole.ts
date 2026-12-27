@@ -42,8 +42,8 @@ export interface CommandeScript {
 export interface CommandeDecrire {
   action: 'decrire';
   tableau: FichierTableau;
-  /** Lecture préférée de « 01/02/2025 ». */
-  moisDAbord: boolean;
+  /** Règle la lecture de « 01/02/2025 » et les noms de repli. */
+  langue: 'fr' | 'en';
 }
 
 /** Verse un tableau déposé dans une base, nouvelle ou existante. */

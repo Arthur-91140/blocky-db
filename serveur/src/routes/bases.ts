@@ -31,7 +31,7 @@ export async function routesBases(app: FastifyInstance, importees: Importees, ma
     const u = exigerCompte(r);
     const partie = await r.file({ limits: { fileSize: PROFILS[u.profil].octets } });
     if (!partie) throw new Refus(400, 'fichier_absent');
-    const depot = await importees.deposer(u, partie.filename, partie.file, r.visiteur.langue === 'en');
+    const depot = await importees.deposer(u, partie.filename, partie.file, r.visiteur.langue);
     return reponse.code(depot.genre === 'base' ? 201 : 200).send(depot);
   });
 

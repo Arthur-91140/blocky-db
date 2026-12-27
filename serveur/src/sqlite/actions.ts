@@ -185,7 +185,7 @@ export async function repondre(c: Commande): Promise<Reponses[keyof Reponses]> {
     case 'script':
       return script(c);
     case 'decrire':
-      return { feuilles: await decrire(c.tableau, c.moisDAbord) };
+      return { feuilles: await decrire(c.tableau, c.langue) };
     case 'verser':
       return verserDans(c);
   }

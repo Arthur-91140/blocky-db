@@ -3,6 +3,10 @@
 export type { Cellule, ColonneResultat, DetailMoteur, Resultat } from './commun/resultat.ts';
 export type { BilanExecution } from './bases/sqlite.ts';
 export type { Format } from './commun/export.ts';
+export type { Depot } from './bases/importees.ts';
+export type { BaseImportee } from './comptes/magasin.ts';
+export type { Feuille, TableACreer } from './import/tableaux.ts';
+export type { NomProfil } from './reglages.ts';
 
 export interface Refus {
   code: string;

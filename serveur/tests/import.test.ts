@@ -126,9 +126,9 @@ describe('tableaux', () => {
     expect(r.statusCode).toBe(200);
     const { depot, feuilles } = r.json();
     expect(feuilles).toEqual([{
-      rang: 0, origine: 'Ventes 2025', nom: 'ventes_2025', titres: true, lignes: 2,
+      rang: 0, origine: 'Ventes 2025', nom: 'ventes_2025', titres: true, virguleDecimale: true, lignes: 2,
       colonnes: [{ titre: 'Réf', nom: 'ref', type: 'TEXT' }, { titre: 'Date', nom: 'date', type: 'DATE_JM' }, { titre: 'Prix', nom: 'prix', type: 'REAL' }],
-      apercu: [['A1', '2025-04-03', 19.9], ['B2', '2025-04-28', 5]],
+      apercu: [['A1', '03/04/2025', '19,90'], ['B2', '28/04/2025', '5']],
     }]);
     const [t] = accepter(feuilles);
     t!.colonnes[0]!.garder = false;

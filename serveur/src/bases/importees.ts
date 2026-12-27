@@ -51,7 +51,7 @@ export class Importees {
   }
 
   /** Reçoit un fichier. Une base ou un script devient une base ; un tableau est d'abord décrit. */
-  async deposer(u: Utilisateur, nomFichier: string, flux: Readable & { truncated?: boolean }, moisDAbord: boolean): Promise<Depot> {
+  async deposer(u: Utilisateur, nomFichier: string, flux: Readable & { truncated?: boolean }, langue: 'fr' | 'en'): Promise<Depot> {
     const id = randomUUID();
     const depot = this.fichiers.depot(id);
     const { octets } = PROFILS[u.profil];
@@ -67,7 +67,7 @@ export class Importees {
 
       if (genre === 'csv' || genre === 'xlsx') {
         const tableau: FichierTableau = { depot, format: genre, nom: nomFichier };
-        const { feuilles } = await this.ateliers.lancer({ action: 'decrire', tableau, moisDAbord }, PATIENCE);
+        const { feuilles } = await this.ateliers.lancer({ action: 'decrire', tableau, langue }, PATIENCE);
         this.attentes.set(u.id, { id, tableau, quand: Date.now() });
         garder = true;
         return { genre: 'tableau', depot: id, feuilles };

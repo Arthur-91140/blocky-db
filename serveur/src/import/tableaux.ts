@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import readXlsxFile from 'read-excel-file/node';
 import { ErreurMoteur } from '../commun/resultat.ts';
 import { devinerEncodage, devinerSeparateur, lireCsv, morceaux } from './csv.ts';
-import { Devin, convertir, nomSimple, sansDoublon } from './types.ts';
+import { Devin, convertir, nomSimple, nommerColonnes, sansDoublon } from './types.ts';
 import type { Brute, TypeColonne } from './types.ts';
 
 export type FormatTableau = 'csv' | 'xlsx';
@@ -27,8 +27,9 @@ export interface Feuille {
   nom: string;
   /** Vrai si la première ligne semble donner les titres des colonnes. */
   titres: boolean;
+  virguleDecimale: boolean;
   colonnes: { titre: string; nom: string; type: TypeColonne }[];
-  /** Premières lignes de données, converties. */
+  /** Premières lignes de données, avant conversion. */
   apercu: (string | number | null)[][];
   lignes: number;
 }
@@ -89,14 +90,18 @@ function sontDesTitres(ligne: Brute[]): boolean {
   });
 }
 
-function decrireContenu(c: Contenu, moisDAbord: boolean): Omit<Feuille, 'rang'> | null {
+/** Les dates d'Excel deviennent du texte ISO, que tous les types de date acceptent. */
+const enApercu = (v: Brute | undefined): string | number | null =>
+  v instanceof Date || typeof v === 'boolean' ? convertir(v, 'INTEGER', false) : typeof v === 'string' ? v.slice(0, 200) : (v ?? null);
+
+function decrireContenu(c: Contenu, langue: 'fr' | 'en'): Omit<Feuille, 'rang'> | null {
   let titres: string[] = [];
   const devins: Devin[] = [];
   const premieres: Brute[][] = [];
   let lignes = 0;
   for (const l of c.lignes()) {
     if (l.length > COLONNES_MAX) throw new ErreurMoteur('taille', `more than ${COLONNES_MAX} columns`, { complement: 'colonnes' });
-    while (devins.length < l.length) devins.push(new Devin({ virguleDecimale: c.virguleDecimale, moisDAbord }));
+    while (devins.length < l.length) devins.push(new Devin({ virguleDecimale: c.virguleDecimale, moisDAbord: langue === 'en' }));
     if (titres.length === 0 && lignes === 0 && sontDesTitres(l)) {
       titres = l.map((v) => String(v ?? '').trim());
       continue;
@@ -106,16 +111,16 @@ function decrireContenu(c: Contenu, moisDAbord: boolean): Omit<Feuille, 'rang'> 
     for (let k = 0; k < l.length; k++) devins[k]!.voir(l[k]);
   }
   if (devins.length === 0) return null;
-  const noms = sansDoublon(devins.map((_, k) => nomSimple(titres[k] ?? '', `colonne_${k + 1}`)));
+  const noms = nommerColonnes(devins.map((_, k) => titres[k] ?? ''), langue);
   const colonnes = devins.map((d, k) => ({ titre: titres[k] ?? '', nom: noms[k]!, type: d.type }));
   return {
-    origine: c.origine, nom: '', titres: titres.length > 0, colonnes, lignes,
-    apercu: premieres.map((l) => colonnes.map((col, k) => convertir(l[k], col.type, c.virguleDecimale))),
+    origine: c.origine, nom: '', titres: titres.length > 0, virguleDecimale: c.virguleDecimale, colonnes, lignes,
+    apercu: premieres.map((l) => colonnes.map((_, k) => enApercu(l[k]))),
   };
 }
 
-export async function decrire(f: FichierTableau, moisDAbord: boolean): Promise<Feuille[]> {
-  const feuilles = (await ouvrirFichier(f)).map((c, rang) => ({ rang, ...decrireContenu(c, moisDAbord)! })).filter((d) => d.colonnes);
+export async function decrire(f: FichierTableau, langue: 'fr' | 'en'): Promise<Feuille[]> {
+  const feuilles = (await ouvrirFichier(f)).map((c, rang) => ({ rang, ...decrireContenu(c, langue)! })).filter((d) => d.colonnes);
   if (feuilles.length === 0) throw new ErreurMoteur('fichier', 'empty file', { complement: 'vide' });
   const noms = sansDoublon(feuilles.map((d, k) => nomSimple(d.origine, `table_${k + 1}`)));
   return feuilles.map((d, k) => ({ ...d, nom: noms[k]! }));

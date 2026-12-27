@@ -5,7 +5,8 @@
   "license": "SEE LICENSE IN ../LICENSE.md",
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts"
+    "./api": "./src/api.ts",
+    "./colonnes": "./src/import/types.ts"
   },
   "scripts": {
     "dev": "node --watch src/principal.ts"
