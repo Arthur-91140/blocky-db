@@ -1,0 +1,148 @@
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { ErreurMoteur } from '../src/commun/resultat.ts';
+import { Ateliers } from '../src/sqlite/ateliers.ts';
+import type { CommandeExecuter } from '../src/sqlite/protocole.ts';
+
+const dossier = mkdtempSync(path.join(tmpdir(), 'blocky-'));
+const fichier = path.join(dossier, 'essai.sqlite');
+const dehors = path.join(tmpdir(), `blocky-dehors-${process.pid}.sqlite`);
+let ateliers: Ateliers;
+
+beforeAll(() => {
+  ateliers = new Ateliers({ nombre: 1, dossiers: [dossier] });
+});
+afterAll(() => {
+  ateliers.arreter();
+  rmSync(dossier, { recursive: true, force: true });
+  rmSync(dehors, { force: true });
+});
+beforeEach(() => {
+  rmSync(fichier, { force: true });
+  const db = new DatabaseSync(fichier);
+  db.exec(`CREATE TABLE studios (id INTEGER PRIMARY KEY, nom TEXT NOT NULL);
+    CREATE TABLE jeux (id INTEGER PRIMARY KEY, titre TEXT, studio_id INTEGER REFERENCES studios);
+    CREATE VIEW titres AS SELECT titre FROM jeux;
+    INSERT INTO studios VALUES (1, 'A'), (2, 'B'); INSERT INTO jeux VALUES (1, 'x', 1), (2, 'y', 2), (3, 'z', 2);`);
+  db.close();
+});
+
+const executer = (instructions: string[], options: Partial<CommandeExecuter> = {}, delai = 5000) =>
+  ateliers.lancer(
+    { action: 'executer', fichier, ecriture: false, atomique: false, instructions, lignesMax: 100, poidsMax: 1e6, tailleMax: 1e7, ...options },
+    delai,
+  );
+const echec = async (p: Promise<unknown>): Promise<ErreurMoteur> => {
+  try {
+    await p;
+  } catch (e) {
+    return e as ErreurMoteur;
+  }
+  throw new Error('aucune erreur');
+};
+const compter = async (table: string) => (await executer([`SELECT COUNT(*) FROM ${table}`])).resultats[0]!.lignes[0]![0];
+
+describe('exécution', () => {
+  it('renvoie colonnes, lignes et origine des colonnes', async () => {
+    const { resultats } = await executer(['SELECT j.titre AS nom, s.nom FROM jeux j JOIN studios s ON s.id = j.studio_id ORDER BY j.id']);
+    expect(resultats[0]).toMatchObject({
+      colonnes: [{ nom: 'nom', table: 'jeux', type: 'TEXT' }, { nom: 'nom', table: 'studios', type: 'TEXT' }],
+      lignes: [['x', 'A'], ['y', 'B'], ['z', 'B']], tronque: false, modifiees: null,
+    });
+  });
+
+  it('décrit les valeurs qui ne passent pas en JSON', async () => {
+    const { resultats } = await executer(["SELECT 9007199254740993, x'0fff', 1.5, NULL, replace(hex(zeroblob(1500)), '0', 'a')"]);
+    expect(resultats[0]!.lignes[0]).toEqual([
+      { entier: '9007199254740993' }, { octets: 2, debut: '0fff' }, 1.5, null, { texte: 'a'.repeat(2000), longueur: 3000 },
+    ]);
+  });
+
+  it('s’arrête au plafond de lignes', async () => {
+    const { resultats } = await executer(['WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT x FROM n']);
+    expect(resultats[0]).toMatchObject({ tronque: true });
+    expect(resultats[0]!.lignes).toHaveLength(100);
+  });
+
+  it('compte les lignes modifiées, RETURNING compris', async () => {
+    const { resultats } = await executer(["UPDATE jeux SET titre = 'w' WHERE id > 1", 'DELETE FROM jeux WHERE id = 1 RETURNING titre'], { ecriture: true });
+    expect(resultats.map((r) => r.modifiees)).toEqual([2, 1]);
+    expect(resultats[1]!.lignes).toEqual([['x']]);
+  });
+
+  it('annule tout si une instruction échoue', async () => {
+    const e = await echec(executer(['DELETE FROM jeux', 'SELECT * FROM absente'], { ecriture: true, atomique: true }));
+    expect(e).toMatchObject({ code: 'sql', detail: { instruction: 1 } });
+    expect(e.message).toContain('no such table: absente');
+    expect(await compter('jeux')).toBe(3);
+  });
+
+  it('signale une transaction laissée ouverte et l’annule', async () => {
+    expect((await echec(executer(['BEGIN', 'DELETE FROM jeux'], { ecriture: true }))).code).toBe('transaction_ouverte');
+    expect(await compter('jeux')).toBe(3);
+  });
+});
+
+describe('structure', () => {
+  it('décrit tables, vues et clés étrangères', async () => {
+    const { tables } = await ateliers.lancer({ action: 'schema', fichier }, 5000);
+    expect(tables.map((t) => [t.nom, t.genre, t.lignes])).toEqual([['jeux', 'table', 3], ['studios', 'table', 2], ['titres', 'vue', null]]);
+    expect(tables[0]).toMatchObject({
+      colonnes: [{ nom: 'id', cle: true }, { nom: 'titre', cle: false }, { nom: 'studio_id' }],
+      cles: [{ colonnes: ['studio_id'], table: 'studios' }],
+    });
+  });
+});
+
+describe('limites', () => {
+  it.each([
+    [`ATTACH '${dehors}' AS x`],
+    [`VACUUM INTO '${dehors}'`],
+    ['PRAGMA max_page_count = 1000000'],
+    ['PRAGMA journal_mode = OFF'],
+    ['PRAGMA writable_schema = ON'],
+    ["SELECT load_extension('x')"],
+  ])('refuse %s', async (sql) => {
+    expect((await echec(executer([sql], { ecriture: true }))).code).toBe('interdit');
+    expect(existsSync(dehors)).toBe(false);
+  });
+
+  it('refuse d’écrire en lecture seule', async () => {
+    expect((await echec(executer(['DELETE FROM jeux']))).code).toBe('lecture_seule');
+  });
+
+  it('arrête une requête trop longue, puis continue de servir', async () => {
+    const debut = Date.now();
+    const e = await echec(executer(['WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n'], {}, 400));
+    expect(e.code).toBe('delai');
+    expect(Date.now() - debut).toBeLessThan(1500);
+    expect(await compter('jeux')).toBe(3);
+  });
+
+  it('plafonne la mémoire d’une valeur et celle d’un tri', async () => {
+    expect((await echec(executer(['SELECT hex(zeroblob(100000000))']))).code).toBe('memoire');
+    const tri = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 9000000) SELECT x, randomblob(200) AS b FROM n ORDER BY b';
+    expect((await echec(executer([tri], {}, 20_000))).code).toBe('memoire');
+    expect(await compter('jeux')).toBe(3);
+  });
+
+  it('plafonne la taille de la base', async () => {
+    const remplir = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 3000) INSERT INTO studios (nom) SELECT hex(randomblob(500)) FROM n';
+    expect((await echec(executer([remplir], { ecriture: true, tailleMax: 500_000 }))).code).toBe('taille');
+    expect(statSync(fichier).size).toBeLessThanOrEqual(500_000);
+    expect(await compter('studios')).toBe(2);
+  });
+
+  it('refuse un fichier qui n’est pas une base', async () => {
+    const faux = path.join(dossier, 'faux.sqlite');
+    await import('node:fs/promises').then((fs) => fs.writeFile(faux, 'bonjour '.repeat(200)));
+    expect((await echec(ateliers.lancer({ action: 'verifier', fichier: faux }, 5000))).code).toBe('fichier');
+  });
+
+  it('ne laisse pas sortir du dossier des bases', async () => {
+    expect((await echec(ateliers.lancer({ action: 'schema', fichier: dehors }, 5000))).code).toBe('interne');
+  });
+});
