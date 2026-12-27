@@ -91,6 +91,14 @@ const MIGRATIONS = [
      PRIMARY KEY (utilisateur, source, requete)
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX discussions_age ON discussions (utilisateur, modifie_le);`,
+  `CREATE TABLE dashboards (
+     utilisateur TEXT NOT NULL REFERENCES utilisateurs (id) ON DELETE CASCADE,
+     id TEXT NOT NULL,
+     nom TEXT NOT NULL,
+     contenu TEXT NOT NULL,
+     modifie_le INTEGER NOT NULL,
+     PRIMARY KEY (utilisateur, id)
+   ) STRICT, WITHOUT ROWID;`,
 ];
 
 /** Un compte n'existe qu'une fois l'adresse prouvée. */
@@ -358,6 +366,36 @@ export class Magasin {
   oublierClasseur(utilisateur: string, source: string): void {
     this.db.prepare('DELETE FROM classeurs WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
     this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
+  }
+
+  // ---------------------------------------------------------------- dashboards
+
+  dashboardsDe(utilisateur: string): { id: string; nom: string; vu: number }[] {
+    return (this.db.prepare('SELECT id, nom, modifie_le FROM dashboards WHERE utilisateur = ? ORDER BY nom COLLATE NOCASE').all(utilisateur) as {
+      id: string; nom: string; modifie_le: number;
+    }[]).map((l) => ({ id: l.id, nom: l.nom, vu: l.modifie_le }));
+  }
+
+  dashboard(utilisateur: string, id: string): { contenu: string; vu: number } | null {
+    const l = this.db.prepare('SELECT contenu, modifie_le FROM dashboards WHERE utilisateur = ? AND id = ?').get(utilisateur, id) as { contenu: string; modifie_le: number } | undefined;
+    return l ? { contenu: l.contenu, vu: l.modifie_le } : null;
+  }
+
+  /** Enregistre, sauf si une autre page a écrit depuis la version que l'appelant a vue. Rend la nouvelle date, ou null. */
+  garderDashboard(utilisateur: string, id: string, nom: string, contenu: string, vu: number): number | null {
+    return this.ensemble(() => {
+      if ((this.dashboard(utilisateur, id)?.vu ?? 0) !== vu) return null;
+      const maintenant = Math.max(Date.now(), vu + 1);
+      this.db
+        .prepare(`INSERT INTO dashboards (utilisateur, id, nom, contenu, modifie_le) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT DO UPDATE SET nom = excluded.nom, contenu = excluded.contenu, modifie_le = excluded.modifie_le`)
+        .run(utilisateur, id, nom, contenu, maintenant);
+      return maintenant;
+    });
+  }
+
+  oublierDashboard(utilisateur: string, id: string): boolean {
+    return this.db.prepare('DELETE FROM dashboards WHERE utilisateur = ? AND id = ?').run(utilisateur, id).changes > 0;
   }
 
   // ---------------------------------------------------------------- IA : clés et discussions
