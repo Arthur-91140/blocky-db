@@ -61,6 +61,15 @@ describe('erreurs', () => {
   });
 });
 
+describe('validation', () => {
+  it('dit si une requête est correcte sans l’exécuter', async () => {
+    const v = visiteur();
+    expect((await v.envoyer(`${EXEMPLE}/valider`, { sql: 'DELETE FROM amis; SELECT 1 WHERE 2 NOTNULL' })).json()).toEqual({ valide: true });
+    expect((await v.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT COUNT(*) FROM amis' })).json().resultats[0].lignes).toEqual([[412]]);
+    expect((await v.envoyer(`${EXEMPLE}/valider`, { sql: 'SELECT 1; SELECT FROM' })).json().erreur).toMatchObject({ code: 'moteur_sql', detail: { instruction: 1 } });
+  });
+});
+
 describe('export', () => {
   const exporter = (sql: string, format: string) => visiteur().envoyer(`${EXEMPLE}/exporter`, { sql, format });
 
