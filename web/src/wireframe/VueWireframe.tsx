@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { ajouterALaRequete } from '../composants/Tables.tsx';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
-import { useTextes } from '../etat/preferences.ts';
+import { usePreferences, useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { sqlDeLEtape, useApercus } from './apercus.ts';
 import { Contexte, modifier, sourcesDe } from './contexte.ts';
@@ -30,6 +30,8 @@ function Plan() {
   const onglet = useOnglet();
   const { tables, donnees } = useSources();
   const { niveau, ouvrir, brancher } = useWireframeOuvert();
+  /** Zoom de l'affichage, que le plan ne prend qu'une fois son panneau à la bonne taille. */
+  const [zoom, setZoom] = useState(() => usePreferences.getState().zoom);
   const [nodes, setNodes] = useState<NoeudEtape[]>([]);
   const [etapeChoisie, setEtapeChoisie] = useState('');
   /** Étapes rangées en colonnes : l'aperçu se pose alors à droite, et non dessous. */
@@ -69,7 +71,7 @@ function Plan() {
           ? { largeur: LARGEUR_TABLE, hauteur: 40 + 23 * Math.min(10, sources[e.selection]?.[e.jointure + 1]?.colonnes?.length ?? 1) }
           : { largeur: LARGEUR_ETAPE, hauteur: 84 };
       const { clientWidth, clientHeight } = surface.current ?? { clientWidth: 0, clientHeight: 0 };
-      const { places: auto, enColonnes } = disposer(plan, taille, { largeur: clientWidth || 900, hauteur: clientHeight || 420 });
+      const { places: auto, enColonnes } = disposer(plan, taille, { largeur: (clientWidth || 900) / zoom, hauteur: (clientHeight || 420) / zoom });
       setColonnes(enColonnes);
       const places = garder ? useDocuments.getState().onglets.find((o) => o.id === onglet.id)!.places : {};
       setNodes((avant) => [
@@ -83,7 +85,7 @@ function Plan() {
         ...avant.filter(estApercu),
       ]);
     },
-    [plan, sources, onglet.id, cleDe, etapeChoisie],
+    [plan, sources, onglet.id, cleDe, etapeChoisie, zoom],
   );
   useEffect(() => placer(true), [placer]);
 
@@ -200,28 +202,36 @@ function Plan() {
       ranger: () => {
         useDocuments.getState().placer(Object.fromEntries(Object.entries(onglet.places).filter(([cle]) => !cle.startsWith(`${niveau}/`))));
         placer(false);
-        requestAnimationFrame(() => void flux.fitView({ padding: 0.08, maxZoom: 1, duration: 200 }));
+        requestAnimationFrame(() => void flux.fitView({ padding: 0.08, maxZoom: zoom, duration: 200 }));
       },
-      toutVoir: () => void flux.fitView({ padding: 0.08, maxZoom: 1, duration: 200 }),
+      toutVoir: () => void flux.fitView({ padding: 0.08, maxZoom: zoom, duration: 200 }),
       choisir: choisirEtape,
     });
-  }, [brancher, placer, flux, onglet.places, niveau, choisirEtape]);
+  }, [brancher, placer, flux, onglet.places, niveau, choisirEtape, zoom]);
 
-  // Recadre à l'ouverture d'une requête ou d'un niveau, quand les tailles sont connues
-  const cadrage = `${onglet.id}|${niveau}`;
+  // Recadre à l'ouverture d'une requête ou d'un niveau, et à un autre zoom, quand les tailles sont connues
+  const cadrage = `${onglet.id}|${niveau}|${zoom}`;
   const cadre = useRef('');
   useEffect(() => {
     if (cadre.current === cadrage || nodes.length === 0 || !nodes.every((n) => n.measured)) return;
     cadre.current = cadrage;
     placer(true);
-    requestAnimationFrame(() => void flux.fitView({ padding: 0.06, maxZoom: 1 }));
-  }, [cadrage, nodes, placer, flux]);
+    requestAnimationFrame(() => void flux.fitView({ padding: 0.06, maxZoom: zoom }));
+  }, [cadrage, nodes, placer, flux, zoom]);
 
   const utiles = edges.flatMap((e) => [`${e.source}:${e.sourceHandle}`, `${e.target}:${e.targetHandle}`]).join('|');
   const contexte = useMemo(
     () => (niveau && requete ? { niveau, requete, sources, attaches: new Set(utiles.split('|')), ouvrir, choisir: choisirEtape } : null),
     [niveau, requete, sources, utiles, ouvrir, choisirEtape],
   );
+
+  const vide = !contexte;
+  useEffect(() => {
+    if (!surface.current) return;
+    const observateur = new ResizeObserver(() => setZoom(usePreferences.getState().zoom));
+    observateur.observe(surface.current);
+    return () => observateur.disconnect();
+  }, [vide]);
 
   const instruction = instructions[0];
   if (!contexte) {
@@ -249,8 +259,8 @@ function Plan() {
           onDragOver={(e) => e.preventDefault()}
           onDrop={surDepot}
           deleteKeyCode={null}
-          minZoom={0.3}
-          maxZoom={1.6}
+          minZoom={0.3 * zoom}
+          maxZoom={1.6 * zoom}
           panOnScroll
           zoomOnDoubleClick={false}
           proOptions={{ hideAttribution: true }}
