@@ -227,10 +227,12 @@ export function champsUtiles(g: Graphique): Graphique {
 
 const NOM = 200;
 
-export const lireChamp = objet<Champ>(
+const lireChampEntier = objet<Champ>(
   { colonne: texte(NOM), calcul: parmi(CALCULS), pas: parmi(PAS), tranche: nombre(1e-9), nom: texte(NOM), trace: parmi(['barres', 'ligne', 'aire']), droite: booleen },
   ['colonne'],
 );
+/** Une colonne seule se passe d'accolades : les IA écrivent volontiers `"x": "pays"`. */
+export const lireChamp: Lecteur<Champ> = (x) => lireChampEntier(typeof x === 'string' ? { colonne: x } : x);
 
 const lireAxe = objet<Axe>({ titre: texte(NOM), min: nombre(), max: nombre(), log: booleen, cache: booleen, sansGrille: booleen, inverse: booleen });
 

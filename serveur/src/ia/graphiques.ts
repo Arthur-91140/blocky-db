@@ -4,6 +4,7 @@ import { CALCULS, EMPLACEMENTS, METHODES, PAS, STYLES_NOMBRE, TYPES, ecrireLectu
 import type { Graphique } from '@blocky-db/graphiques';
 import { remplacerVariables } from '@blocky-db/sql';
 import { ErreurMoteur } from '../commun/resultat.ts';
+import type { Langue } from '../exemple/generer.ts';
 import type { Source } from '../sources.ts';
 
 /** Emplacements de chaque type, réunis quand ils sont les mêmes. */
@@ -70,15 +71,29 @@ export function lireGraphiqueDe(x: unknown): Graphique | null {
   return lireGraphique({ type, format, tri, limite, reperes, champs: champs ?? reste });
 }
 
+/** Ce qu'on reproche à une proposition. L'utilisateur le lit aussi, quand le modèle ne sait pas la corriger. */
+export const REPROCHES = {
+  fr: {
+    manque: (role: string, type: string) => `Il manque « ${role} » au graphique « ${type} ».`,
+    colonne: (message: string) => `Le graphique cite une colonne que la requête ne renvoie pas (${message}).`,
+    lecture: 'Une tuile ne prend qu’un seul SELECT, qui ne modifie rien.',
+  },
+  en: {
+    manque: (role: string, type: string) => `The “${type}” chart is missing “${role}”.`,
+    colonne: (message: string) => `The chart uses a column the query does not return (${message}).`,
+    lecture: 'A tile takes a single SELECT that changes nothing.',
+  },
+} satisfies Record<Langue, unknown>;
+
 /** Ce qui empêche ce graphique de se dessiner sur cette requête. null s'il convient, ou si la base ne répond pas. */
-export async function reprocher(source: Source, sql: string, g: Graphique): Promise<string | null> {
+export async function reprocher(source: Source, sql: string, g: Graphique, langue: Langue): Promise<string | null> {
   const manque = manqueDe(g);
-  if (manque) return `il manque « ${manque.role} » au graphique « ${g.type} »`;
+  if (manque) return REPROCHES[langue].manque(manque.role, g.type);
   try {
     await source.valider(ecrireLecture({ sql: remplacerVariables(sql, source.dialecte, {}), dialecte: source.dialecte, colonnes: [] }, g).sql);
     return null;
   } catch (e) {
-    if (e instanceof ErreurMoteur && e.code === 'sql') return `le graphique cite une colonne que la requête ne renvoie pas (${e.message.replaceAll('source.', '')})`;
+    if (e instanceof ErreurMoteur && e.code === 'sql') return REPROCHES[langue].colonne(e.message.replaceAll('source.', ''));
     if (e instanceof ErreurMoteur) return null;
     throw e;
   }

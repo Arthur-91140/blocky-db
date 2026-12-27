@@ -16,7 +16,7 @@ import type { Contexte } from '../graphiques/contexte.ts';
 import { Agrandir, Points } from '../graphiques/icones.tsx';
 import { enregistrerLesValeurs, imageDuGraphique } from '../graphiques/image.ts';
 import { enResultat } from '../graphiques/Lignes.tsx';
-import { Attente, VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
+import { Attente, Souci, VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
 import type { Terrain } from '../graphiques/terrain.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
 import { expliquer } from '../langue/erreurs.ts';
@@ -80,15 +80,13 @@ function Probleme({ erreur, terrain, tuile }: { erreur: ErreurApi | null; terrai
       </div>
     );
   }
-  const dialecte = terrain?.depart.dialecte ?? 'sqlite';
-  const e = expliquer(erreur, { sql: terrain?.depart.sql ?? '', dialecte, schema: { dialecte, tables: [] } });
+  const depart = terrain?.depart ?? { sql: tuile.sql ?? '', dialecte: tuile.dialecte ?? 'sqlite', colonnes: [] };
+  const corriger = () => corrigerLaTuile(tuile, expliquer(erreur, { sql: depart.sql, dialecte: depart.dialecte, schema: { dialecte: depart.dialecte, tables: [] } }).titre, erreur.message);
   return (
-    <div className="graphique-souci" role="alert">
-      <p className="faute-titre">{e.titre}</p>
-      {e.aide && <p>{e.aide}</p>}
+    <Souci erreur={erreur} colonnes={depart.colonnes} depart={depart}>
       <button type="button" className="lien" onClick={relire}>{t.commun.reessayer}</button>
-      {erreur.code === 'moteur_sql' && !lecture && <button type="button" className="bouton cadre" onClick={() => corrigerLaTuile(tuile, e.titre, erreur.message)}>{t.ia.corrigerBouton}</button>}
-    </div>
+      {erreur.code === 'moteur_sql' && !lecture && <button type="button" className="bouton cadre" onClick={corriger}>{t.ia.corrigerBouton}</button>}
+    </Souci>
   );
 }
 
@@ -179,6 +177,7 @@ export function VueTuile({ tuile, photo, grande = false, agrandir, aLire = false
         {tuile.genre === 'graphique' && terrain && (
           <VueGraphique
             terrain={terrain} graphique={tuile.graphique!} ensemble={`dashboard:${ouvert?.id ?? ''}`} filtres={filtres} dessine={contexte} vivant={terrain.executer !== null} titre={tuile.titre}
+            surErreur={(e) => <Probleme erreur={e} terrain={terrain} tuile={tuile} />}
             {...(mien ? { retenus: mien } : {})}
             {...(grande || edition || !terrain.executer ? {} : { surPoint: (f: Filtre[] | null) => choisir(tuile.id, f && mien && memesFiltres(f, mien) ? null : f) })}
           />

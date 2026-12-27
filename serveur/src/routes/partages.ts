@@ -41,8 +41,9 @@ export const DUREE_SANS_COMPTE = 90 * 86_400_000;
 /** Taille d'un lien avec sa photo, et de tous ceux d'un compte. */
 const LIEN_MAX = 6_000_000;
 const COMPTE_MAX = 60_000_000;
-/** Taille d'un lien sans photo. */
+/** Taille d'un lien sans photo. Sans compte, rien ne limite le nombre de liens : ils restent légers. */
 const DESCRIPTION_MAX = 1_000_000;
+const DESCRIPTION_SANS_COMPTE = 200_000;
 
 const texte = (maxLength: number) => ({ type: 'string', maxLength }) as const;
 const noms = { type: 'array', maxItems: 64, items: texte(200) } as const;
@@ -75,7 +76,7 @@ export function routesPartages(app: FastifyInstance, magasin: Magasin): void {
     const utilisateur = p.photo ? exigerCompte(r) : r.visiteur.utilisateur;
     const contenu = JSON.stringify(p);
     const poids = Buffer.byteLength(contenu);
-    const max = p.photo ? LIEN_MAX : DESCRIPTION_MAX;
+    const max = p.photo ? LIEN_MAX : utilisateur ? DESCRIPTION_MAX : DESCRIPTION_SANS_COMPTE;
     if (poids > max) throw new Refus(413, 'trop_volumineux', { max });
     if (utilisateur && magasin.poidsDesPartages(utilisateur.id) + poids > COMPTE_MAX) throw new Refus(409, 'trop_de_partages', { max: COMPTE_MAX });
     const cle = randomBytes(9).toString('base64url');

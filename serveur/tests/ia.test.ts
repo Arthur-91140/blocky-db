@@ -387,8 +387,8 @@ describe('graphiques', () => {
     reponses = [claude(`${sql(parties)}\n${enJson('graphique', faux, '')}`), claude(`${sql(parties)}\n${enJson('graphique', { type: 'nuage', champs: { x: 'duree_min' } }, '')}`), claude(`${sql(parties, 'Bon.')}\n${enJson('graphique', parMois, '')}`)];
     expect((await poser(n)).json().echange).toMatchObject({ texte: 'Bon.', proposition: { sql: parties, etat: 'verifiee' }, graphique: { propose: parMois, erreur: null } });
     const reproches = appels.at(-1)!.corps.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content);
-    expect(reproches[1]).toContain('Le graphique ne convient pas : le graphique cite une colonne que la requête ne renvoie pas (no such column: pays).');
-    expect(reproches[2]).toContain('il manque');
+    expect(reproches[1]).toContain('Le graphique ne convient pas : Le graphique cite une colonne que la requête ne renvoie pas (no such column: pays).');
+    expect(reproches[2]).toContain('Il manque « y » au graphique « nuage ».');
   });
 
   it('n’envoie les valeurs du graphique que si on permet les résultats', async () => {
@@ -443,7 +443,7 @@ describe('dashboards', () => {
     reponses = [claude(enJson('dashboard', { tuiles: mauvaises })), claude(enJson('dashboard', { tuiles: [tuile('Bonne', 'SELECT debut FROM parties')] }, 'Mieux.'))];
     expect((await composer(n)).json().echange).toMatchObject({ texte: 'Mieux.', dashboard: { tuiles: [{ titre: 'Bonne', etat: 'verifiee' }] } });
     const reproche = appels[1]!.corps.messages.at(-1).content as string;
-    for (const mot of ['« Efface » : une tuile ne prend', '« Deux » : une tuile ne prend', '« Absente » : no such table: partis', '« Colonne » : le graphique cite une colonne']) expect(reproche).toContain(mot);
+    for (const mot of ['« Efface » : Une tuile ne prend', '« Deux » : Une tuile ne prend', '« Absente » : no such table: partis', '« Colonne » : Le graphique cite une colonne']) expect(reproche).toContain(mot);
     expect(reproche).not.toContain('Bonne');
   });
 

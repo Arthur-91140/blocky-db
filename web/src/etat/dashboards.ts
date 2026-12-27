@@ -6,9 +6,9 @@ import type { DashboardGarde } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { ErreurApi, demander } from '../api.ts';
 import { EXEMPLE, dashboardExemple } from '../dashboards/exemples.ts';
-import { useCompte } from './compte.ts';
+import { avantDeSortir, useCompte } from './compte.ts';
 import { ecrireLocal, lireLocal, textes, usePreferences } from './preferences.ts';
-import { aller } from './route.ts';
+import { aller, useRoute } from './route.ts';
 
 export interface Resume {
   id: string;
@@ -75,6 +75,33 @@ function garderIci(tous: Record<string, Dashboard>): void {
   ecrireLocal(CLE, Object.keys(tous).length ? JSON.stringify(tous) : null);
 }
 
+/** Changements que le compte n'a pas encore reçus : une coupure ne doit pas les perdre. */
+const CLE_ATTENTE = 'dashboards:attente';
+interface Attente {
+  dashboard: Dashboard;
+  vu: number;
+}
+
+function enAttente(): Record<string, Attente> {
+  try {
+    const lus = Object.values(JSON.parse(lireLocal(CLE_ATTENTE) ?? '{}') as Record<string, { dashboard: unknown; vu: unknown }>)
+      .flatMap(({ dashboard, vu }) => {
+        const d = lireDashboard(dashboard);
+        return d ? [[d.id, { dashboard: d, vu: Number(vu) || 0 }] as const] : [];
+      });
+    return Object.fromEntries(lus);
+  } catch {
+    return {};
+  }
+}
+
+function mettreEnAttente(id: string, a: Attente | null): void {
+  const { [id]: avant, ...autres } = enAttente();
+  if (!a && !avant) return;
+  const tous = a ? { ...autres, [id]: a } : autres;
+  ecrireLocal(CLE_ATTENTE, Object.keys(tous).length ? JSON.stringify(tous) : null);
+}
+
 // ------------------------------------------------------------------ liste
 
 const ranger = (l: Resume[]) => l.sort((a, b) => a.nom.localeCompare(b.nom, undefined, { sensitivity: 'base', numeric: true }));
@@ -97,6 +124,8 @@ async function chercher(id: string): Promise<DashboardGarde | null> {
     const d = gardesIci()[id];
     return d ? { dashboard: d, vu: 0 } : exemple();
   }
+  // Ce qui a été fait ici rejoint d'abord le compte : il pourrait s'agir de ce dashboard
+  await arrivee;
   try {
     const lu = await demander<DashboardGarde>('GET', `/api/dashboards/${id}`);
     const dashboard = lireDashboard(lu.dashboard);
@@ -133,6 +162,8 @@ export async function ouvrirLeDashboard(id: string): Promise<void> {
 // ------------------------------------------------------------------ enregistrement
 
 const PAUSE = 900;
+/** Attente avant de réessayer, quand le serveur n'a pas répondu. */
+const REPRISE = 15_000;
 let minuterie: ReturnType<typeof setTimeout> | undefined;
 /** Un enregistrement à la fois : le suivant part de la version que le précédent a rendue. */
 let file: Promise<void> = Promise.resolve();
@@ -141,23 +172,38 @@ async function enregistrer(d: Dashboard, neuf: boolean): Promise<void> {
   if (!connecte()) return garderIci({ ...gardesIci(), [d.id]: d });
   const vu = neuf ? 0 : lire().ouvert?.id === d.id ? lire().vu : ((await chercher(d.id).catch(() => null))?.vu ?? 0);
   try {
-    const r = await demander<{ vu: number }>('PUT', `/api/dashboards/${d.id}`, { dashboard: d, vu });
-    if (lire().ouvert?.id === d.id) poser({ vu: r.vu });
+    const r = await envoyer(d, vu);
+    mettreEnAttente(d.id, null);
+    if (r.copie) {
+      // Modifié ailleurs entre-temps : aucune des deux versions ne se perd
+      nommer(r.copie.id, r.copie.nom);
+      if (lire().ouvert?.id === d.id) {
+        poser({ ouvert: r.copie });
+        if (useRoute.getState().route.page === 'dashboards') aller({ page: 'dashboards', id: r.copie.id });
+      }
+      useCompte.getState().annoncer(textes().dashboards.changeAilleurs);
+    }
+    if (lire().ouvert?.id === (r.copie ?? d).id) poser({ vu: r.vu });
   } catch (e) {
     if (!(e instanceof ErreurApi)) throw e;
     const t = textes().dashboards;
-    const { annoncer } = useCompte.getState();
-    if (e.code === 'dashboard_change') {
-      // Modifié ailleurs entre-temps : aucune des deux versions ne se perd
-      const copie: Dashboard = { ...d, id: nouvelId(), nom: t.copieDe(d.nom) };
-      const r = await demander<{ vu: number }>('PUT', `/api/dashboards/${copie.id}`, { dashboard: copie, vu: 0 });
-      nommer(copie.id, copie.nom);
-      if (lire().ouvert?.id === d.id) {
-        poser({ ouvert: copie, vu: r.vu });
-        aller({ page: 'dashboards', id: copie.id });
-      }
-      annoncer(t.changeAilleurs);
-    } else annoncer(e.code === 'trop_volumineux' ? t.tropLourd : e.code === 'trop_de_dashboards' ? t.tropDeDashboards : t.pasEnregistre);
+    const refus = e.code === 'trop_volumineux' ? t.tropLourd : e.code === 'trop_de_dashboards' ? t.tropDeDashboards : null;
+    mettreEnAttente(d.id, { dashboard: d, vu });
+    useCompte.getState().annoncer(refus ?? t.pasEnregistre);
+    // Une panne passe d'elle-même ; un refus attend qu'on allège le dashboard
+    if (!refus) minuterie ??= setTimeout(() => void enregistrerMaintenant(), REPRISE);
+  }
+}
+
+/** Envoie un dashboard au compte. S'il y a changé entre-temps, il y entre comme une copie. */
+async function envoyer(d: Dashboard, vu: number): Promise<{ vu: number; copie?: Dashboard }> {
+  const partir = (x: Dashboard, v: number) => demander<{ vu: number }>('PUT', `/api/dashboards/${x.id}`, { dashboard: x, vu: v });
+  try {
+    return await partir(d, vu);
+  } catch (e) {
+    if (!(e instanceof ErreurApi && e.code === 'dashboard_change')) throw e;
+    const copie: Dashboard = { ...d, id: nouvelId(), nom: textes().dashboards.copieDe(d.nom) };
+    return { ...(await partir(copie, 0)), copie };
   }
 }
 
@@ -223,6 +269,7 @@ export async function supprimer(id: string): Promise<void> {
   clearTimeout(minuterie);
   minuterie = undefined;
   await file;
+  mettreEnAttente(id, null);
   if (connecte()) await demander('DELETE', `/api/dashboards/${id}`).catch((e) => {
     // Déjà effacé, ou jamais enregistré : le but est atteint
     if (!(e instanceof ErreurApi && e.code === 'dashboard_absent')) throw e;
@@ -325,34 +372,39 @@ export const relire = (): void => poser({ fraicheur: lire().fraicheur + 1, luLe:
 
 // ------------------------------------------------------------------ compte
 
-/** Ce qui a été fait sans compte rejoint le compte qu'on ouvre. */
+/** Fini quand tout ce que ce navigateur gardait a rejoint le compte. */
+let arrivee: Promise<void> = Promise.resolve();
+
+/** Ce qui a été fait sans compte, ou pendant une panne, rejoint le compte qu'on ouvre. */
 async function rejoindreLeCompte(): Promise<void> {
-  for (const d of Object.values(gardesIci())) {
-    if (d.quand === 0) continue;
-    const partir = (x: Dashboard) => demander('PUT', `/api/dashboards/${x.id}`, { dashboard: x, vu: 0 });
-    try {
-      await partir(d).catch((e) => {
-        if (e instanceof ErreurApi && e.code === 'dashboard_change') return partir({ ...d, id: nouvelId() });
-        throw e;
-      });
-    } catch {
-      // Il reste dans le navigateur : la prochaine connexion réessaiera
-      return;
+  try {
+    for (const d of Object.values(gardesIci())) {
+      if (d.quand > 0) await envoyer(d, 0);
+      const { [d.id]: _, ...autres } = gardesIci();
+      garderIci(autres);
     }
+    for (const [id, { dashboard, vu }] of Object.entries(enAttente())) {
+      await envoyer(dashboard, vu);
+      mettreEnAttente(id, null);
+    }
+  } catch {
+    // Le reste attend ici la prochaine ouverture du site
   }
-  garderIci({});
 }
 
 useCompte.subscribe((c, avant) => {
   if (c.compte?.email === avant.compte?.email) return;
   if (!c.compte) return void poser({ liste: null, ouvert: null, etat: 'chargement' });
-  void rejoindreLeCompte().then(chargerLaListe).then(async () => {
-    const id = lire().ouvert?.id;
-    if (!id || lire().lecture) return;
-    poser({ ouvert: null });
-    await ouvrirLeDashboard(id);
-  });
+  arrivee = rejoindreLeCompte();
+  void arrivee.then(chargerLaListe);
+  // Ouvert avant de se connecter, il vient maintenant du compte
+  const id = lire().ouvert?.id;
+  if (!id || lire().lecture) return;
+  poser({ ouvert: null });
+  void ouvrirLeDashboard(id);
 });
+
+avantDeSortir.push(enregistrerMaintenant);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') void enregistrerMaintenant();

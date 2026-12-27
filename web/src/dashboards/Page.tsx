@@ -20,7 +20,7 @@ import { usePartage } from '../etat/partage.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
 import { aller, useRoute } from '../etat/route.ts';
 import { estExemple } from '../etat/sources.ts';
-import { Case, Ligne, Texte } from '../graphiques/Formulaire.tsx';
+import { Bascule, Case, Choix, Ligne, Texte } from '../graphiques/Formulaire.tsx';
 import { Actualiser } from '../graphiques/icones.tsx';
 import { Volet } from '../graphiques/Volet.tsx';
 import { useTaille } from '../graphiques/VueGraphique.tsx';
@@ -191,14 +191,18 @@ function presenter(oui: boolean): void {
 
 function ReglagesDeTuile({ tuile }: { tuile: Tuile }) {
   const t = useTextes();
+  const langue = usePreferences((p) => p.langue);
   const d = t.dashboards;
   const nommer = useNomDeBase();
   const { valeurs, fraicheur, ouvert } = useDashboards();
+  const { bases, connexions } = useBases();
+  // Une requête ne change pas de moteur : on ne propose que les bases qui parlent le même SQL
+  const memesBases = [...new Set([tuile.source!, ...(tuile.dialecte === 'postgres' ? connexions.map((c) => `pg:${c.id}`) : [`exemple:${langue}`, ...bases.map((b) => `base:${b.id}`)])])];
   const [lu, setLu] = useState<ResultatLu | null>(null);
   const sql = requeteDe(tuile, valeurs);
   // Les propositions ont besoin de quelques lignes : les colonnes gardées n'en disent pas assez
   useEffect(() => {
-    if (tuile.genre !== 'graphique' || !sql || !tuile.source) return;
+    if (!sql || !tuile.source) return;
     let vivant = true;
     void reconnaitre(tuile.source, sql, String(fraicheur)).then((r) => vivant && setLu(r.lu), () => undefined);
     return () => void (vivant = false);
@@ -218,7 +222,16 @@ function ReglagesDeTuile({ tuile }: { tuile: Tuile }) {
           <Ligne nom={d.contenu} large><textarea key={tuile.id} className="champ" rows={9} maxLength={10_000} defaultValue={tuile.texte ?? ''} onBlur={(e) => e.target.value !== tuile.texte && changerLaTuile(tuile.id, { texte: e.target.value })} /></Ligne>
         ) : (
           <>
-            <Ligne nom={d.base}><span className="reglages-base">{nommer(tuile.source ?? '')}</span></Ligne>
+            <Ligne nom={d.montrer}>
+              <Bascule
+                nom={d.montrer} valeur={tuile.genre} choix={[['graphique', t.graphiques.graphique], ['tableau', t.graphiques.tableau]]}
+                changer={(genre) => {
+                  const graphique = tuile.graphique ?? propositions[0];
+                  if (genre === 'tableau' || graphique) changerLaTuile(tuile.id, { genre, ...(genre === 'graphique' ? { graphique: graphique! } : {}) });
+                }}
+              />
+            </Ligne>
+            <Choix nom={d.base} valeur={tuile.source!} choix={memesBases.map((s) => [s, nommer(s)] as const)} changer={(source) => changerLaTuile(tuile.id, { source, colonnes: [] })} />
             <Case nom={d.fixe} valeur={tuile.fixe ?? false} changer={(fixe) => changerLaTuile(tuile.id, { fixe })} aide={d.fixeAide} />
             <button type="button" className="bouton cadre" onClick={() => void modifierLaRequete(ouvert!.id, tuile)}>{d.modifierRequete}</button>
           </>
@@ -299,10 +312,18 @@ type Fenetre = { genre: 'requete'; pour: 'graphique' | 'tableau' } | { genre: 'v
 
 /** `recu` : le dashboard vient d'un lien, avec ou sans la photo de ses données. */
 function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | undefined; recu?: boolean }) {
-  const t = useTextes().dashboards;
+  const textes = useTextes();
+  const t = textes.dashboards;
+  const compte = useCompte((c) => c.compte);
   const { ouvert, etat, reglee, edition, presente, ia } = useDashboards();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const fermer = () => setFenetre(null);
+
+  const nom = ouvert?.nom;
+  useEffect(() => {
+    if (nom) document.title = `${nom} · blocky-db`;
+    return () => void (document.title = 'blocky-db');
+  }, [nom]);
 
   // Une page cachée n'a pas à interroger la base toutes les minutes
   const rythme = ouvert?.rythme ?? 0;
@@ -338,7 +359,8 @@ function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | unde
   if (etat === 'absent' || etat === 'erreur') {
     return (
       <main className="dashboards-vide">
-        <p>{etat === 'absent' ? t.absent : t.illisible}</p>
+        <p>{etat === 'erreur' ? t.illisible : compte ? t.absent : t.absentSansCompte}</p>
+        {etat === 'absent' && !compte && <button type="button" className="bouton fort" onClick={() => useCompte.getState().ouvrir({ genre: 'connexion' })}>{textes.compte.connexion}</button>}
         <button type="button" className="bouton cadre" onClick={() => aller({ page: 'dashboards', id: null })}>{t.tousLesDashboards}</button>
       </main>
     );

@@ -57,6 +57,7 @@ export const dashboardsFr = {
   texteAide: '**gras**, *italique*, `code`, # titre, - liste, [lien](https://…)',
   reglagesTuile: 'Réglages de la tuile',
   contenu: 'Contenu',
+  montrer: 'Montrer',
   base: 'Base',
   baseInconnue: 'Base inconnue',
   fixe: 'Ne pas la filtrer',
@@ -111,11 +112,12 @@ export const dashboardsFr = {
 
   // Soucis
   absent: 'Ce dashboard n’existe pas, ou plus.',
+  absentSansCompte: 'Ce dashboard n’est pas dans ce navigateur. S’il est dans votre compte, connectez-vous.',
   illisible: 'Ce dashboard n’a pas pu être lu. Réessayez dans un instant.',
   supprimer: (nom: string) => `Supprimer ${nom}`,
   supprimerTitre: (nom: string) => `Supprimer « ${nom} » ?`,
   supprimerAide: 'Ses tuiles et ses réglages seront effacés pour toujours. Vos bases et vos requêtes restent.',
-  pasEnregistre: 'Le dashboard n’a pas pu être enregistré. Vos changements restent à l’écran : réessayez dans un instant.',
+  pasEnregistre: 'Le compte ne répond pas. Vos changements attendent dans ce navigateur et partiront dès que possible.',
   changeAilleurs: 'Ce dashboard a été modifié ailleurs. Votre version est gardée dans une copie.',
   tropLourd: 'Ce dashboard est trop lourd pour être enregistré. Retirez des tuiles ou raccourcissez leurs requêtes.',
   tropDeDashboards: 'Vous avez atteint le nombre de dashboards permis : 100.',
