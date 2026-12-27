@@ -162,7 +162,7 @@ export class Connexions {
     if (!ecriture && gereSesTransactions) throw new ErreurMoteur('interdit', 'read-only connection', { complement: 'BEGIN, COMMIT', lecture: true });
     const { resultats } = await this.lien.demander({
       action: 'executer', acces, delai, instructions: instructions.map((i) => i.texte), ecriture, atomique: !gereSesTransactions,
-      lignesMax: plafonds.lignes, poidsMax: plafonds.poids, complet: plafonds.complet ?? false,
+      lignesMax: plafonds.lignes, poidsMax: plafonds.poids, complet: plafonds.complet ?? false, enJson: plafonds.enJson ?? false,
     }, arret);
     return { resultats, ecrit: ecrit && ecriture, annulables: 0 };
   }

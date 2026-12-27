@@ -29,6 +29,8 @@ export interface Resultat {
   modifiees: number | null;
   /** En millisecondes. */
   duree: number;
+  /** Tout ce qui précède, déjà écrit en JSON et comprimé. `lignes` est alors vide. Ne sort jamais du serveur. */
+  json?: Uint8Array;
 }
 
 export type CodeMoteur =

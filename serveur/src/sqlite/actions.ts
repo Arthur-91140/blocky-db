@@ -2,6 +2,8 @@
 
 import type { CleEtrangere, ColonneSchema, TableSchema } from '@blocky-db/sql';
 import type { DatabaseSync } from 'node:sqlite';
+import { gzipSync } from 'node:zlib';
+import { TableauEcrit } from '../commun/ecriture.ts';
 import { ErreurMoteur, enCellule } from '../commun/resultat.ts';
 import type { Cellule, Resultat } from '../commun/resultat.ts';
 import { devinerEncodage, morceaux } from '../import/csv.ts';
@@ -10,14 +12,18 @@ import { decrire, verser } from '../import/tableaux.ts';
 import { ouvrir, traduireErreur } from './gardien.ts';
 import type { Commande, CommandeExecuter, CommandeScript, CommandeVerser, Reponses } from './protocole.ts';
 
+/** Compression des grands tableaux : au-delà, le temps passé ne se rattrape plus en transport. */
+const NIVEAU = 4;
+
 const enNom = (nom: string) => `"${nom.replaceAll('"', '""')}"`;
 
-function lancer(db: DatabaseSync, sql: string, { lignesMax, poidsMax, complet }: CommandeExecuter): Resultat {
+function lancer(db: DatabaseSync, sql: string, { lignesMax, poidsMax, complet, enJson }: CommandeExecuter): Resultat {
   const debut = performance.now();
   const s = db.prepare(sql);
   const colonnes = s.columns().map((c) => ({ nom: c.name, table: c.table, type: c.type ?? '' }));
   const avant = Number(Object.values(db.prepare('SELECT total_changes()').get()!)[0]);
   const lignes: Cellule[][] = [];
+  const ecrit = enJson && colonnes.length ? new TableauEcrit() : null;
   let tronque = false;
 
   if (colonnes.length === 0) s.run();
@@ -26,22 +32,23 @@ function lancer(db: DatabaseSync, sql: string, { lignesMax, poidsMax, complet }:
     s.setReadBigInts(true);
     let poids = 0;
     for (const brute of s.iterate() as Iterable<unknown>) {
-      if (lignes.length >= lignesMax || poids >= poidsMax) {
+      if ((ecrit?.nombre ?? lignes.length) >= lignesMax || poids >= poidsMax) {
         tronque = true;
         break;
       }
-      lignes.push(
-        (brute as unknown[]).map((v) => {
-          const c = enCellule(v, complet ? Infinity : undefined);
-          poids += c.poids;
-          return c.cellule;
-        }),
-      );
+      const ligne = (brute as unknown[]).map((v) => {
+        const c = enCellule(v, complet ? Infinity : undefined);
+        poids += c.poids;
+        return c.cellule;
+      });
+      if (ecrit) ecrit.ajouter(ligne);
+      else lignes.push(ligne);
     }
   }
   const modifiees = Number(Object.values(db.prepare('SELECT total_changes()').get()!)[0]) - avant;
   const lecture = /^\s*(?:select|with|values|explain|pragma)\b/i.test(sql) && modifiees === 0;
-  return { colonnes, lignes, tronque, modifiees: lecture ? null : modifiees, duree: performance.now() - debut };
+  const reste = { colonnes, tronque, modifiees: lecture ? null : modifiees, duree: performance.now() - debut };
+  return { ...reste, lignes, ...(ecrit ? { json: gzipSync(ecrit.finir(reste), { level: NIVEAU }) } : {}) };
 }
 
 function executer(c: CommandeExecuter): Reponses['executer'] {

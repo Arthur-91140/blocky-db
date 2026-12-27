@@ -15,6 +15,8 @@ export interface CommandeExecuter {
   poidsMax: number;
   /** Garde les textes longs en entier, pour un export. */
   complet: boolean;
+  /** Rend chaque tableau déjà écrit : voir `Resultat.json`. */
+  enJson: boolean;
   /** Taille que la base ne peut pas dépasser, en octets. */
   tailleMax: number;
 }
