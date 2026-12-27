@@ -116,6 +116,19 @@ function verifier(fichier: string): Reponses['verifier'] {
   }
 }
 
+function valider(fichier: string, instructions: string[]): Reponses['valider'] {
+  const { db, refus, fermer } = ouvrir(fichier, { ecriture: false });
+  let rang = 0;
+  try {
+    for (; rang < instructions.length; rang++) db.prepare(instructions[rang]!);
+    return { valide: true };
+  } catch (e) {
+    throw traduireErreur(e, refus(), { instruction: rang });
+  } finally {
+    fermer();
+  }
+}
+
 function reparer(fichier: string): Reponses['reparer'] {
   const { db, refus, fermer } = ouvrir(fichier, { ecriture: true });
   try {
@@ -137,6 +150,8 @@ export function repondre(c: Commande): Reponses[keyof Reponses] {
       return schema(c.fichier);
     case 'verifier':
       return verifier(c.fichier);
+    case 'valider':
+      return valider(c.fichier, c.instructions);
     case 'reparer':
       return reparer(c.fichier);
   }

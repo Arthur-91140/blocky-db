@@ -48,6 +48,11 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
     async (r) => (await trouver(r)).executer(r.body.sql, { ...APERCU, lignes: r.body.lignes ?? APERCU.lignes }),
   );
 
+  app.post<AvecSource & { Body: { sql: string } }>('/api/sources/:source/valider', { schema: { params: parametres, body: corpsSql } }, async (r) => {
+    await (await trouver(r)).valider(r.body.sql);
+    return { valide: true };
+  });
+
   app.post<AvecSource & { Body: { sql: string; format: Format } }>(
     '/api/sources/:source/exporter',
     {

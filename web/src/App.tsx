@@ -6,8 +6,10 @@ import { Onglets } from './composants/Onglets.tsx';
 import { Tables } from './composants/Tables.tsx';
 import { useDocuments } from './etat/documents.ts';
 import { REQUETES_EXEMPLE } from './etat/exemples.ts';
+import { useExecutions } from './etat/execution.ts';
 import { usePreferences } from './etat/preferences.ts';
 import { useSources } from './etat/sources.ts';
+import { surveillerLaSaisie } from './etat/validation.ts';
 
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
@@ -23,6 +25,19 @@ export function App() {
     const exemple = cle === 'exemple';
     useDocuments.getState().ouvrir(exemple ? `exemple:${langue}` : cle, dialecte, exemple ? REQUETES_EXEMPLE[langue] : []);
   }, [cle, dialecte, etat, langue]);
+
+  useEffect(surveillerLaSaisie, []);
+
+  // Ctrl + Entrée lance la requête, où que l'on soit
+  useEffect(() => {
+    const lancer = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      void useExecutions.getState().lancer();
+    };
+    document.addEventListener('keydown', lancer);
+    return () => document.removeEventListener('keydown', lancer);
+  }, []);
 
   return (
     <div className="application">
