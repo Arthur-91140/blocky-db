@@ -36,6 +36,7 @@ Le site : [blocky-db.pruvost-rivière.fr](https://blocky-db.xn--pruvost-rivire-6
 - Montrer les données à chaque étape de la requête, dans le wireframe.
 - Garder en bloc libre le SQL qu'il ne connaît pas, sans le modifier.
 - Demander confirmation avant d'effacer une table, et revenir en arrière sur SQLite.
+- Demander à une IA d'écrire, d'expliquer ou de corriger une requête, avec sa propre clé.
 - Partager une requête par un lien, ou l'exporter en image, en `.sql`, en CSV et en JSON.
 
 <picture>
