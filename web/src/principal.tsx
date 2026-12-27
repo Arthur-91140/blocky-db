@@ -13,9 +13,12 @@ import './styles/ia.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { FiletDeLaPage } from './composants/Filet.tsx';
 
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
-    <App />
+    <FiletDeLaPage>
+      <App />
+    </FiletDeLaPage>
   </StrictMode>,
 );

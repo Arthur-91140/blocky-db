@@ -912,3 +912,34 @@
   color: inherit;
   font-weight: 600;
 }
+
+/* Page en panne */
+
+.panne {
+  display: grid;
+  gap: 14px;
+  max-width: 560px;
+  margin: 18vh auto 0;
+  padding: 0 24px;
+  zoom: var(--zoom);
+}
+
+.panne h1 {
+  font-size: 20px;
+}
+
+.panne-gestes {
+  display: flex;
+  gap: 8px;
+}
+
+.panne summary {
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.panne pre {
+  margin: 6px 0 0;
+  font: 13px/1.5 var(--police-code);
+  white-space: pre-wrap;
+}

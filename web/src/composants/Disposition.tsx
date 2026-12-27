@@ -17,19 +17,26 @@ import { VueSchema } from '../schema/VueSchema.tsx';
 import { useDisposition } from '../etat/disposition.ts';
 import type { Panneau } from '../etat/disposition.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
+import { protegerActions, protegerPanneau } from './Filet.tsx';
 import { Croix } from './Icones.tsx';
 
 const COMPOSANTS: Record<Panneau, FunctionComponent> = {
-  blocs: VueBlocs,
-  wireframe: VueWireframe,
-  schema: VueSchema,
-  sql: EditeurSql,
-  resultat: Resultats,
-  ia: VueIa,
+  blocs: protegerPanneau(VueBlocs),
+  wireframe: protegerPanneau(VueWireframe),
+  schema: protegerPanneau(VueSchema),
+  sql: protegerPanneau(EditeurSql),
+  resultat: protegerPanneau(Resultats),
+  ia: protegerPanneau(VueIa),
 };
 
-const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = { blocs: ActionsBlocs, wireframe: ActionsWireframe, sql: ActionsSql, resultat: ActionsResultat, ia: ActionsIa };
-const RESUMES: Partial<Record<Panneau, FunctionComponent>> = { resultat: ResumeResultat };
+const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = {
+  blocs: protegerActions(ActionsBlocs),
+  wireframe: protegerActions(ActionsWireframe),
+  sql: protegerActions(ActionsSql),
+  resultat: protegerActions(ActionsResultat),
+  ia: protegerActions(ActionsIa),
+};
+const RESUMES: Partial<Record<Panneau, FunctionComponent>> = { resultat: protegerActions(ResumeResultat) };
 
 function Titre({ api }: IDockviewPanelHeaderProps) {
   const t = useTextes().panneaux;
