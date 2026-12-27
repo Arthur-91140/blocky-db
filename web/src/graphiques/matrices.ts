@@ -113,13 +113,15 @@ export function calendrier(c: Contexte): Trace {
   const [marge, entete] = [px(c, 34), px(c, 40)];
   const cote = Math.max(px(c, 5), Math.min((c.l - marge - px(c, 6)) / 53.5, (c.h - entete * annees.length) / (7 * Math.max(1, annees.length)), px(c, 22)));
   const hauteur = annees.length * (7 * cote + entete) + px(c, 4);
+  // Peu d'années dans un grand cadre : le calendrier se tient au milieu
+  const dessus = Math.max(0, (c.h - hauteur) / 2);
   const enPlus = mesuresDe(d, 'infobulle');
   const index = indexer(d, x);
   return {
     option: {
       ...cadre(c), legend: { show: false }, visualMap: e.visualMap as EChartsOption['visualMap'],
       calendar: annees.map((range, k) => ({
-        range, top: k * (7 * cote + entete) + entete - px(c, 4), left: marge, cellSize: [cote, cote], orient: 'horizontal', splitLine: { show: true, lineStyle: { color: c.couleurs.fil, width: 1 } },
+        range, top: dessus + k * (7 * cote + entete) + entete - px(c, 4), left: marge, cellSize: [cote, cote], orient: 'horizontal', splitLine: { show: true, lineStyle: { color: c.couleurs.fil, width: 1 } },
         itemStyle: { color: c.couleurs.plan, borderColor: c.couleurs.fond, borderWidth: Math.max(1, cote * 0.12) },
         yearLabel: { show: true, position: 'top', margin: px(c, 20), color: c.couleurs.texte, fontFamily: POLICE, fontSize: px(c, 13), fontWeight: 600, align: 'left', formatter: '{start}' },
         monthLabel: { color: c.couleurs.doux, fontFamily: POLICE, fontSize: px(c, 12), margin: px(c, 5), nameMap: Array.from({ length: 12 }, (_, m) => ecrireCycle(m + 1, 'mois_annee', c.langue, true)) },
