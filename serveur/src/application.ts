@@ -49,7 +49,8 @@ const POLITIQUE = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // Fond de rues des cartes, demandé seulement par ceux qui en affichent une
+  "connect-src 'self' https://tiles.openfreemap.org",
   "media-src 'self'",
   "base-uri 'none'",
   "form-action 'self'",
