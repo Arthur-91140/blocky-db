@@ -33,7 +33,7 @@ export async function calculFactice(motDePasse: string): Promise<false> {
 export const nouveauJeton = (): string => randomBytes(32).toString('base64url');
 export const empreinteJeton = (jeton: string): string => createHash('sha256').update(jeton).digest('base64url');
 
-/** Chiffre les mots de passe PostgreSQL enregistrés. La clé vient de l'environnement, jamais de la base. */
+/** Chiffre les mots de passe PostgreSQL et les clés d'IA enregistrés. La clé vient de l'environnement, jamais de la base. */
 export class Coffre {
   private readonly cle: Buffer;
 

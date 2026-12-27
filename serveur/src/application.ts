@@ -20,6 +20,9 @@ import { Comptes, DUREE_SESSION } from './comptes/service.ts';
 import { ErreurMoteur } from './commun/resultat.ts';
 import { VERSION_EXEMPLE, genererExemple } from './exemple/generer.ts';
 import type { Langue } from './exemple/generer.ts';
+import { Assistant } from './ia/assistant.ts';
+import { ClesIa } from './ia/cles.ts';
+import type { Appeler } from './ia/types.ts';
 import { Connexions } from './postgres/connexions.ts';
 import { LienPostgres } from './postgres/lien.ts';
 import type { Reglages } from './reglages.ts';
@@ -27,6 +30,7 @@ import { routesBases } from './routes/bases.ts';
 import { routesClasseurs } from './routes/classeurs.ts';
 import { routesComptes } from './routes/comptes.ts';
 import { routesConnexions } from './routes/connexions.ts';
+import { routesIa } from './routes/ia.ts';
 import { DUREE_SANS_COMPTE, routesPartages } from './routes/partages.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
@@ -77,6 +81,8 @@ const langueDe = (r: FastifyRequest): Langue => {
 export interface Dependances {
   /** Remplace l'envoi des e-mails, pour les tests. */
   envoyer?: Envoyer;
+  /** Remplace les appels aux fournisseurs d'IA, pour les tests. */
+  appelerIa?: Appeler;
 }
 
 export async function creerApplication(reglages: Reglages, dependances: Dependances = {}): Promise<FastifyInstance> {
@@ -98,7 +104,9 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   const magasin = new Magasin(path.join(reglages.donnees, 'application.sqlite'));
   const importees = new Importees(magasin, fichiers, ateliers, sqlite, reglages.placeMax);
   const lien = new LienPostgres(reglages.postgresLocal);
-  const connexions = new Connexions(magasin, new Coffre(reglages.secret), lien);
+  const coffre = new Coffre(reglages.secret);
+  const connexions = new Connexions(magasin, coffre, lien);
+  const clesIa = new ClesIa(magasin, coffre, dependances.appelerIa);
   const sources = new Sources(fichiers, sqlite, magasin, importees, connexions);
   const envoyer = dependances.envoyer ?? preparerEnvoi(reglages.courriels, (t) => app.log.info(t));
   const comptes = new Comptes(magasin, envoyer, reglages.adresse);
@@ -107,6 +115,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
     magasin.nettoyer(DUREE_SANS_COMPTE);
     void importees.nettoyer();
     connexions.nettoyer();
+    clesIa.nettoyer();
     void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e));
   }, JOUR / 24);
   menage.unref();
@@ -169,13 +178,19 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   });
 
   app.get('/api/sante', async () => ({ etat: 'ok' }));
+  const auDepart = (session: string) => {
+    connexions.oublierSession(session);
+    clesIa.oublierSession(session);
+  };
   const effacer = async (u: Utilisateur) => {
     await importees.toutSupprimer(u);
+    clesIa.oublierCompte(u);
     magasin.supprimerUtilisateur(u.id);
   };
-  routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer, auDepart: (session) => connexions.oublierSession(session) });
+  routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer, auDepart });
   await routesBases(app, importees, magasin);
   routesConnexions(app, connexions);
+  routesIa(app, clesIa, new Assistant(magasin, clesIa), sources);
   routesClasseurs(app, magasin);
   routesPartages(app, magasin);
   routesSources(app, sources, (r) => r.visiteur);
