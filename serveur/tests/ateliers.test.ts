@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -145,4 +146,17 @@ describe('limites', () => {
   it('ne laisse pas sortir du dossier des bases', async () => {
     expect((await echec(ateliers.lancer({ action: 'schema', fichier: dehors }, 5000))).code).toBe('interne');
   });
+});
+
+it('ne relance pas en boucle un processus qui ne démarre pas', async () => {
+  const a = new Ateliers({ nombre: 1, dossiers: [dossier] });
+  const poste = () => (a as unknown as { postes: { processus: ChildProcess }[] }).postes[0]!.processus;
+  const premier = poste();
+  premier.kill('SIGKILL');
+  await new Promise((r) => setTimeout(r, 400));
+  expect(poste()).toBe(premier);
+  // Le remplaçant arrive ensuite, et traite ce qui attendait
+  expect((await a.lancer({ action: 'schema', fichier }, 5000)).tables.length).toBe(3);
+  expect(poste()).not.toBe(premier);
+  a.arreter();
 });
