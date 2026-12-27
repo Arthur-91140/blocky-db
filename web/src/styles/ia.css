@@ -218,7 +218,6 @@
 /* Saisie. Ses menus s'ouvrent vers le haut, sur toute la largeur du panneau */
 
 .ia-saisie {
-  position: relative;
   flex: none;
   padding: 8px 10px;
   border-top: 1px solid var(--ligne-douce);
@@ -236,10 +235,17 @@
 }
 
 .ia-reglages {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   align-items: center;
   margin-top: 6px;
+}
+
+/* Dans un panneau étroit, le bouton passe à la ligne au lieu de sortir du cadre */
+.ia-reglages > .fort {
+  margin-left: auto;
 }
 
 .ia-modele {
@@ -254,9 +260,9 @@
 
 .ia-reglages .menu-liste {
   top: auto;
-  right: 10px;
-  bottom: 46px;
-  left: 10px;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
   max-width: none;
 }
 

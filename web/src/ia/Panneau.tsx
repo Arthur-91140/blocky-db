@@ -208,7 +208,6 @@ function Saisie() {
           <span className="ia-modele">{choix ? modele(choix) : t.choisirModele}</span>
         </Menu>
         <Menu etiquette={`${t.envoye} : ${t.niveaux[niveau]![0]}`} entrees={entreesNiveaux}>{t.niveaux[niveau]![0]}</Menu>
-        <span className="pousse" />
         <button type="submit" className="bouton fort" disabled={!saisie.trim() || !choix || attente !== null}>{t.envoyer}</button>
       </div>
     </form>
