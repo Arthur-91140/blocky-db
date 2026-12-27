@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { creerApplication } from '../src/application.ts';
+import type { Dependances } from '../src/application.ts';
 import type { Courriel } from '../src/comptes/courriels.ts';
 import type { Reglages } from '../src/reglages.ts';
 
@@ -15,7 +16,7 @@ export interface Serveur {
   fermer: () => Promise<void>;
 }
 
-export async function demarrer(reglages: Partial<Reglages> = {}): Promise<Serveur> {
+export async function demarrer(reglages: Partial<Reglages> = {}, dependances: Dependances = {}): Promise<Serveur> {
   const donnees = mkdtempSync(path.join(tmpdir(), 'blocky-api-'));
   const courriels: Courriel[] = [];
   const app = await creerApplication(
@@ -23,7 +24,7 @@ export async function demarrer(reglages: Partial<Reglages> = {}): Promise<Serveu
       port: 0, hote: '127.0.0.1', donnees, interface: null, adresse: 'http://localhost:5173', mandataires: 0, ateliers: 1,
       memoireAtelier: 256 * 1024 * 1024, journal: 'silencieux', placeMax: 1e9, secret: 'secret de test', postgresLocal: false, courriels: null, fournisseurs: {}, ...reglages,
     },
-    { envoyer: async (c) => void courriels.push(c) },
+    { envoyer: async (c) => void courriels.push(c), ...dependances },
   );
   return {
     app,

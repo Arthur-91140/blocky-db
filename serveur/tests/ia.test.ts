@@ -1,0 +1,378 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { appelerDehors, lireAdresse } from '../src/ia/adresse.ts';
+import type { DemandeIa, Echange } from '../src/ia/assistant.ts';
+import { rappeler } from '../src/ia/assistant.ts';
+import { decrireStructure, lireLaReponse } from '../src/ia/consigne.ts';
+import type { Appeler } from '../src/ia/types.ts';
+import { MOT_DE_PASSE, Navigateur, demarrer, inscrire } from './outils.ts';
+import type { Serveur } from './outils.ts';
+
+/**
+ * Aucun fournisseur n'est joint : on rejoue leurs réponses, dans la forme que
+ * décrit leur documentation. Un écart avec le vrai service ne se verrait pas ici.
+ */
+interface Appel {
+  url: string;
+  entetes: Headers;
+  corps: Record<string, any>;
+}
+let appels: Appel[] = [];
+let reponses: ((a: Appel) => Response | Promise<Response>)[] = [];
+const json = (corps: unknown, statut = 200) => new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json' } });
+
+const appelerIa: Appeler = async (adresse, options) => {
+  const appel = { url: String(adresse), entetes: new Headers(options?.headers), corps: options?.body ? JSON.parse(String(options.body)) : {} };
+  appels.push(appel);
+  const suite = reponses.shift();
+  if (!suite) throw new Error(`appel imprévu : ${appel.url}`);
+  options?.signal?.throwIfAborted();
+  return suite(appel);
+};
+
+const MODELES = {
+  anthropic: { data: [{ type: 'model', id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6', created_at: '2026-01-01T00:00:00Z' }], has_more: false, first_id: null, last_id: null },
+  openai: { object: 'list', data: [{ id: 'gpt-ancien', created: 1, object: 'model' }, { id: 'text-embedding-3', created: 9, object: 'model' }, { id: 'gpt-recent', created: 5, object: 'model' }, { id: 'gpt-audio-1', created: 8, object: 'model' }] },
+};
+const claude = (texte: string, autres: object = {}) => () =>
+  json({
+    id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', stop_sequence: null,
+    content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: texte }],
+    usage: { input_tokens: 100, cache_creation_input_tokens: 20, cache_read_input_tokens: 3, output_tokens: 40 }, ...autres,
+  });
+const openai = (content: unknown, autres: object = {}) => () =>
+  json({ id: 'c', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content, refusal: null }, finish_reason: 'stop', ...autres }], usage: { prompt_tokens: 50, completion_tokens: 7, total_tokens: 57 } });
+const sql = (requete: string, texte = 'Voici.') => `${texte}\n\n\`\`\`sql\n${requete}\n\`\`\``;
+
+let s: Serveur;
+beforeAll(async () => {
+  s = await demarrer({}, { appelerIa });
+});
+afterAll(() => s.fermer());
+beforeEach(() => {
+  appels = [];
+  reponses = [];
+});
+
+const erreur = (r: { statusCode: number; json: () => { erreur: { code: string } } }) => [r.statusCode, r.json().erreur.code];
+let rang = 0;
+const compte = () => inscrire(s, `ia${++rang}@exemple.fr`);
+const URL_CLE = '/api/ia/cles/';
+const DISCUSSION = '/api/ia/discussions/exemple:fr/onglet-1';
+
+async function avecCle(fournisseur = 'anthropic', autres: object = {}, liste: unknown = MODELES.anthropic): Promise<Navigateur> {
+  const n = await compte();
+  reponses = [() => json(liste)];
+  const r = await n.demander('PUT', URL_CLE + fournisseur, { cle: 'cle-secrete-1', enregistrer: true, ...autres });
+  expect(r.statusCode).toBe(200);
+  appels = [];
+  return n;
+}
+const poser = (n: Navigateur, autres: Partial<DemandeIa> = {}, url = DISCUSSION) =>
+  n.envoyer(url, { demande: 'Les titres des jeux', sql: '', fournisseur: 'anthropic', modele: 'claude-opus-5-6', niveau: 'structure', ...autres });
+/** Tout ce qui est parti vers le fournisseur lors du dernier appel. */
+const envoye = () => JSON.stringify(appels.at(-1)!.corps);
+
+describe('clés', () => {
+  it('demande un compte', async () => {
+    const n = new Navigateur(s.app);
+    expect(erreur(await n.lire('/api/ia/cles'))).toEqual([401, 'connexion_requise']);
+    expect(erreur(await poser(n))).toEqual([401, 'connexion_requise']);
+  });
+
+  it('essaie la clé, la garde chiffrée et ne la montre jamais', async () => {
+    const n = await compte();
+    reponses = [() => json(MODELES.anthropic)];
+    const r = await n.demander('PUT', `${URL_CLE}anthropic`, { cle: 'cle-tres-secrete', enregistrer: true });
+    expect(r.json()).toEqual({ cles: [{ fournisseur: 'anthropic', adresse: null, enregistree: true }], modeles: [{ id: 'claude-opus-5-6', nom: 'Claude Opus 5.6' }] });
+    expect(appels[0]!.url).toBe('https://api.anthropic.com/v1/models?limit=100');
+    expect(appels[0]!.entetes.get('authorization')).toBe('Bearer cle-tres-secrete');
+    const fichiers = readdirSync(s.donnees).filter((f) => f.startsWith('application')).map((f) => readFileSync(path.join(s.donnees, f), 'latin1')).join('');
+    expect(fichiers).toContain('anthropic');
+    expect(fichiers).not.toContain('cle-tres-secrete');
+  });
+
+  it('oublie à la déconnexion une clé qu’on n’a pas demandé d’enregistrer', async () => {
+    const n = await compte();
+    reponses = [() => json(MODELES.anthropic)];
+    await n.demander('PUT', `${URL_CLE}anthropic`, { cle: 'passagere', enregistrer: false });
+    expect((await n.lire('/api/ia/cles')).json().cles).toEqual([{ fournisseur: 'anthropic', adresse: null, enregistree: false }]);
+    await n.demander('DELETE', '/api/session');
+    await n.envoyer('/api/session', { email: `ia${rang}@exemple.fr`, motDePasse: MOT_DE_PASSE });
+    expect((await n.lire('/api/ia/cles')).json().cles).toEqual([]);
+    expect(erreur(await poser(n))).toEqual([409, 'ia_cle_requise']);
+  });
+
+  it('ne retient pas une clé refusée, et garde la précédente', async () => {
+    const n = await avecCle();
+    reponses = [() => json({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key: mauvaise-cle' } }, 401)];
+    const r = await n.demander('PUT', `${URL_CLE}anthropic`, { cle: 'mauvaise-cle', enregistrer: false });
+    expect(r.json().erreur).toEqual({ code: 'ia_cle_refusee', detail: { origine: 'invalid x-api-key: …' } });
+    expect((await n.lire('/api/ia/cles')).json().cles).toEqual([{ fournisseur: 'anthropic', adresse: null, enregistree: true }]);
+  });
+
+  it('se retire, et n’appartient qu’à son compte', async () => {
+    const [n, autre] = [await avecCle(), await compte()];
+    expect((await autre.lire('/api/ia/cles')).json().cles).toEqual([]);
+    await autre.demander('DELETE', `${URL_CLE}anthropic`);
+    expect((await n.lire('/api/ia/cles')).json().cles).toHaveLength(1);
+    expect((await n.demander('DELETE', `${URL_CLE}anthropic`)).json().cles).toEqual([]);
+  });
+
+  it('refuse une clé qui ne tiendrait pas dans un en-tête', async () => {
+    const n = await compte();
+    expect(erreur(await n.demander('PUT', `${URL_CLE}anthropic`, { cle: 'avec\nretour', enregistrer: false }))).toEqual([400, 'demande_invalide']);
+  });
+});
+
+describe('adresse libre', () => {
+  it.each([
+    ['https://openrouter.ai/api/v1/', 'https://openrouter.ai/api/v1'],
+    ['  https://exemple.fr:8443/v1/chat/completions ', 'https://exemple.fr:8443/v1'],
+  ])('met %s au propre', (lue, attendue) => expect(lireAdresse(lue)).toBe(attendue));
+
+  it.each(['http://exemple.fr/v1', 'https://moi:mot@exemple.fr', 'https://exemple.fr:22/v1', 'https://exemple.fr/?a=1', 'exemple.fr', 'file:///etc/passwd'])('refuse %s', (lue) =>
+    expect(() => lireAdresse(lue)).toThrow('ia_adresse'));
+
+  it('n’atteint jamais le réseau local, même par un nom qui y mène', async () => {
+    let touche = false;
+    const local = createServer(() => (touche = true));
+    await new Promise<void>((r) => local.listen(0, '127.0.0.1', r));
+    const { port } = local.address() as AddressInfo;
+    for (const hote of ['localhost', '127.0.0.1', '2130706433', '0x7f.1', '10.0.0.1', '169.254.169.254', '[::1]']) {
+      await expect(appelerDehors(`https://${hote}:${port}/v1/models`), hote).rejects.toMatchObject({ code: 'ia_adresse' });
+    }
+    expect(touche).toBe(false);
+    local.close();
+  });
+
+  it('accepte un service sans liste de modèles', async () => {
+    const n = await compte();
+    reponses = [() => new Response('<h1>Not found</h1>', { status: 404 })];
+    const r = await n.demander('PUT', `${URL_CLE}autre`, { cle: 'k', adresse: 'https://ia.exemple.fr/v1', enregistrer: true });
+    expect(r.json()).toEqual({ cles: [{ fournisseur: 'autre', adresse: 'https://ia.exemple.fr/v1', enregistree: true }], modeles: [] });
+    expect(erreur(await n.demander('PUT', `${URL_CLE}autre`, { cle: 'k', enregistrer: true }))).toEqual([422, 'ia_adresse']);
+  });
+});
+
+describe('fournisseurs', () => {
+  it('parle à Claude, et additionne les jetons relus en mémoire', async () => {
+    const n = await avecCle();
+    reponses = [claude(sql('SELECT titre FROM jeux;'))];
+    const { echange } = (await poser(n)).json();
+    expect(echange).toMatchObject({ texte: 'Voici.', lus: 123, ecrits: 40, proposition: { sql: 'SELECT titre FROM jeux;', avant: '', etat: 'verifiee', erreur: null } });
+    const { corps, url } = appels[0]!;
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
+    expect(corps).toMatchObject({ model: 'claude-opus-5-6', max_tokens: 16_000, system: [{ type: 'text', cache_control: { type: 'ephemeral' } }] });
+    expect(corps.messages).toEqual([{ role: 'user', content: 'Aucune requête en cours.\n\nLes titres des jeux' }]);
+    // Certains modèles refusent ces réglages : on laisse à chacun les siens
+    for (const reglage of ['temperature', 'thinking', 'output_config']) expect(corps).not.toHaveProperty(reglage);
+  });
+
+  it('parle à OpenAI sans rien y laisser, et ne propose que les modèles de texte', async () => {
+    const n = await avecCle('openai', {}, MODELES.openai);
+    reponses = [() => json(MODELES.openai), openai(sql('SELECT 1;'))];
+    expect((await n.lire('/api/ia/modeles/openai')).json().modeles).toEqual([{ id: 'gpt-recent', nom: 'gpt-recent' }, { id: 'gpt-ancien', nom: 'gpt-ancien' }]);
+    expect((await poser(n, { fournisseur: 'openai', modele: 'gpt-recent' })).json().echange).toMatchObject({ lus: 50, ecrits: 7, proposition: { sql: 'SELECT 1;' } });
+    expect(appels[1]!.url).toBe('https://api.openai.com/v1/chat/completions');
+    expect(appels[1]!.entetes.get('authorization')).toBe('Bearer cle-secrete-1');
+    expect(appels[1]!.corps).toMatchObject({ model: 'gpt-recent', store: false, max_completion_tokens: 16_000, messages: [{ role: 'developer' }, { role: 'user' }] });
+    expect(appels[1]!.corps).not.toHaveProperty('max_tokens');
+  });
+
+  it('parle à Google, dont les modèles portent parfois un préfixe', async () => {
+    const liste = { object: 'list', data: [{ id: 'models/gemini-x', object: 'model' }, { id: 'models/gemini-embedding-2', object: 'model' }, { id: 'gemini-y', object: 'model' }] };
+    const n = await avecCle('google', {}, liste);
+    reponses = [() => json(liste), openai('Oui.')];
+    expect((await n.lire('/api/ia/modeles/google')).json().modeles.map((m: { id: string }) => m.id)).toEqual(['gemini-x', 'gemini-y']);
+    expect((await poser(n, { fournisseur: 'google', modele: 'gemini-x' })).json().echange).toMatchObject({ texte: 'Oui.', proposition: null });
+    expect(appels[1]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(Object.keys(appels[1]!.corps).sort()).toEqual(['messages', 'model']);
+  });
+
+  it('parle à Mistral, dont la réponse peut séparer la réflexion du texte', async () => {
+    const liste = [{ id: 'mistral-large', capabilities: { completion_chat: true } }, { id: 'mistral-embed', capabilities: { completion_chat: false } }, { id: 'mistral-large', capabilities: { completion_chat: true } }];
+    const n = await avecCle('mistral', {}, liste);
+    reponses = [() => json({ object: 'list', data: liste }), openai([{ type: 'thinking', thinking: [{ type: 'text', text: 'je réfléchis' }] }, { type: 'text', text: 'Réponse.' }])];
+    expect((await n.lire('/api/ia/modeles/mistral')).json().modeles).toEqual([{ id: 'mistral-large', nom: 'mistral-large' }]);
+    expect((await poser(n, { fournisseur: 'mistral', modele: 'mistral-large' })).json().echange.texte).toBe('Réponse.');
+    expect(appels[1]!.corps).toMatchObject({ max_tokens: 16_000, messages: [{ role: 'system' }, { role: 'user' }] });
+  });
+
+  it.each([
+    ['anthropic', 401, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, 'ia_cle_refusee'],
+    ['anthropic', 400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }, 'ia_credit'],
+    ['anthropic', 404, { type: 'error', error: { type: 'not_found_error', message: 'model: absent' } }, 'ia_modele_absent'],
+    ['openai', 429, { error: { message: 'You exceeded your current quota', type: 'insufficient_quota', code: 'credit_balance_exhausted' } }, 'ia_credit'],
+    ['openai', 404, { error: { message: 'The model does not exist', code: 'model_not_found' } }, 'ia_modele_absent'],
+    ['openai', 400, { error: { message: 'too long', code: 'context_length_exceeded' } }, 'ia_refusee'],
+    ['google', 400, [{ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }], 'ia_cle_refusee'],
+    ['mistral', 401, { message: 'Unauthorized', request_id: 'x' }, 'ia_cle_refusee'],
+    ['mistral', 422, { detail: [{ loc: ['body'], msg: 'bad' }] }, 'ia_refusee'],
+  ])('explique le refus de %s (%i)', async (fournisseur, statut, corps, attendu) => {
+    const n = await avecCle(fournisseur, {}, fournisseur === 'anthropic' ? MODELES.anthropic : MODELES.openai);
+    reponses = [() => json(corps, statut)];
+    expect(erreur(await poser(n, { fournisseur: fournisseur as 'openai', modele: 'm' }))).toEqual([422, attendu]);
+    expect((await n.lire(DISCUSSION)).json().echanges).toEqual([]);
+  });
+
+  it('dit qu’un fournisseur est injoignable, et réessaie Claude une fois', async () => {
+    const n = await avecCle();
+    const panne = () => json({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }, 529);
+    reponses = [panne, panne];
+    expect(erreur(await poser(n))).toEqual([503, 'ia_indisponible']);
+    const m = await avecCle('openai', {}, MODELES.openai);
+    reponses = [() => Promise.reject(new TypeError('fetch failed'))];
+    expect(erreur(await poser(m, { fournisseur: 'openai' }))).toEqual([503, 'ia_indisponible']);
+  });
+
+  it('signale une réponse coupée, refusée ou illisible', async () => {
+    const n = await avecCle();
+    reponses = [claude('Début', { stop_reason: 'max_tokens' })];
+    expect(erreur(await poser(n))).toEqual([422, 'ia_trop_long']);
+    reponses = [claude('', { stop_reason: 'refusal' })];
+    expect(erreur(await poser(n))).toEqual([422, 'ia_sans_reponse']);
+    const m = await avecCle('openai', {}, MODELES.openai);
+    reponses = [() => new Response('<html>', { status: 200 })];
+    expect(erreur(await poser(m, { fournisseur: 'openai' }))).toEqual([422, 'ia_format']);
+    reponses = [openai('', { finish_reason: 'length' })];
+    expect(erreur(await poser(m, { fournisseur: 'openai' }))).toEqual([422, 'ia_trop_long']);
+  });
+});
+
+describe('ce qui part chez le fournisseur', () => {
+  const resultat = { colonnes: ['titre'], lignes: [['Secret du résultat']], tronque: true };
+
+  it('n’envoie que la structure par défaut, même si l’interface joint le reste', async () => {
+    const n = await avecCle();
+    reponses = [claude('Bien.')];
+    await poser(n, { sql: 'SELECT titre FROM jeux', resultat, erreur: 'valeur « Jean » refusée' });
+    expect(envoye()).toContain('studio_id INTEGER obligatoire');
+    expect(envoye()).toContain('(studio_id) → studios (id)');
+    expect(envoye()).toContain('SELECT titre FROM jeux');
+    for (const donnee of ['Secret du résultat', 'Hades', 'Jean', '<valeurs>']) expect(envoye()).not.toContain(donnee);
+  });
+
+  it('ajoute des valeurs, puis les résultats, quand on le permet', async () => {
+    const n = await avecCle();
+    reponses = [claude('Bien.'), claude('Bien.')];
+    await poser(n, { niveau: 'valeurs', resultat, sql: 'SELECT titre FROM jeux', erreur: 'valeur « Jean » refusée' });
+    expect(envoye()).toMatch(/genres\.nom : (?:\\"[^"]+\\"(?:, )?){5}\\n/);
+    expect(envoye()).toContain('Jean');
+    expect(envoye()).not.toContain('Secret du résultat');
+    await poser(n, { niveau: 'resultats', resultat });
+    expect(envoye()).toContain('Secret du résultat');
+    expect(envoye()).toContain('… et d’autres lignes');
+  });
+
+  it('dit au modèle ce que la base reproche à la requête ouverte', async () => {
+    const n = await avecCle();
+    reponses = [claude(sql('SELECT titre FROM jeux;'))];
+    await poser(n, { demande: 'Corrige', sql: 'SELECT titr FROM jeux' });
+    expect(envoye()).toContain('<erreur>\\nno such column: titr\\n</erreur>');
+  });
+
+  it('ne rappelle pas une réponse faite avec plus de données qu’on n’en permet maintenant', () => {
+    const e = (texte: string, niveau: Echange['niveau']): Echange => ({ id: texte, quand: 0, demande: `d-${texte}`, texte, questions: [], proposition: null, modele: 'm', niveau, lus: 0, ecrits: 0 });
+    const tous = [e('a', 'structure'), e('b', 'resultats'), e('c', 'valeurs')];
+    const textes = (n: Echange['niveau']) => rappeler(tous, n).filter((t) => t.role === 'assistant').map((t) => t.texte);
+    expect([textes('structure'), textes('valeurs'), textes('resultats')]).toEqual([['a'], ['a', 'c'], ['a', 'b', 'c']]);
+  });
+
+  it('abrège une structure trop longue sans oublier les noms', () => {
+    const tables = Array.from({ length: 900 }, (_, k) => ({ schema: null, nom: `table_${k}`, genre: 'table' as const, cles: [], lignes: 3, colonnes: Array.from({ length: 5 }, (_x, c) => ({ nom: `colonne_${c}`, type: 'TEXT', cle: c === 0, obligatoire: true })) }));
+    const texte = decrireStructure(tables);
+    expect(texte.length).toBeLessThan(80_000);
+    expect(texte).toContain('table_899');
+  });
+});
+
+describe('vérification', () => {
+  it('fait corriger une requête fausse avant de la montrer', async () => {
+    const n = await avecCle();
+    reponses = [claude(sql('SELECT nom FROM jeux;')), claude(sql('SELECT titre FROM jeux;', 'Corrigée.'))];
+    expect((await poser(n)).json().echange).toMatchObject({ texte: 'Corrigée.', lus: 246, ecrits: 80, proposition: { sql: 'SELECT titre FROM jeux;', etat: 'verifiee' } });
+    expect(appels[1]!.corps.messages.at(-1).content).toContain('no such column: nom');
+  });
+
+  it('s’arrête après deux corrections et montre l’erreur', async () => {
+    const n = await avecCle();
+    reponses = [1, 2, 3].map((k) => claude(sql(`SELECT absent${k} FROM jeux;`)));
+    expect((await poser(n)).json().echange.proposition).toMatchObject({ sql: 'SELECT absent3 FROM jeux;', etat: 'refusee', erreur: 'no such column: absent3' });
+    expect(appels).toHaveLength(3);
+  });
+
+  it('garde la première réponse si la correction échoue', async () => {
+    const n = await avecCle('openai', {}, MODELES.openai);
+    reponses = [openai(sql('SELECT absent FROM jeux;')), () => json({}, 500)];
+    expect((await poser(n, { fournisseur: 'openai' })).json().echange.proposition).toMatchObject({ etat: 'refusee' });
+  });
+
+  it('ne contrôle que le début d’un script qui crée ses tables, et n’exécute rien', async () => {
+    const n = await avecCle();
+    reponses = [claude(sql('CREATE TABLE prets (id INTEGER PRIMARY KEY);\nINSERT INTO prets VALUES (1);'))];
+    expect((await poser(n)).json().echange.proposition).toMatchObject({ etat: 'partielle', erreur: null });
+    const { tables } = (await n.lire('/api/sources/exemple:fr/schema')).json();
+    expect(tables.map((t: { nom: string }) => t.nom)).not.toContain('prets');
+  });
+
+  it('refuse ce que le site interdit', async () => {
+    const n = await avecCle();
+    reponses = [1, 2, 3].map(() => claude(sql("ATTACH 'x.db' AS x;")));
+    expect((await poser(n)).json().echange.proposition.etat).toBe('refusee');
+  });
+});
+
+describe('discussion', () => {
+  it('se retrouve, se poursuit et s’efface', async () => {
+    const n = await avecCle();
+    reponses = [claude(sql('SELECT titre FROM jeux;', 'Un.')), claude('Deux.')];
+    await poser(n);
+    await poser(n, { demande: 'Et maintenant ?' });
+    expect(appels[1]!.corps.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(appels[1]!.corps.messages[1].content).toBe('Un.\n\n```sql\nSELECT titre FROM jeux;\n```');
+    expect((await n.lire(DISCUSSION)).json().echanges.map((e: Echange) => e.texte)).toEqual(['Un.', 'Deux.']);
+    expect((await (await compte()).lire(DISCUSSION)).json().echanges).toEqual([]);
+    await n.demander('DELETE', DISCUSSION);
+    expect((await n.lire(DISCUSSION)).json().echanges).toEqual([]);
+  });
+
+  it('disparaît avec sa base', async () => {
+    const n = await avecCle();
+    const { id } = (await n.deposer('x.sql', 'CREATE TABLE t (a);')).json().base;
+    const url = `/api/ia/discussions/base:${id}/o`;
+    reponses = [claude('Bien.')];
+    expect((await poser(n, {}, url)).statusCode).toBe(200);
+    expect(erreur(await poser(await avecCle(), {}, url))).toEqual([404, 'source_inconnue']);
+    await n.demander('DELETE', `/api/bases/${id}`);
+    expect((await n.lire(url)).json().echanges).toEqual([]);
+  });
+
+  it('refuse une demande vide ou démesurée', async () => {
+    const n = await avecCle();
+    expect(erreur(await poser(n, { demande: '  ' }))).toEqual([400, 'demande_invalide']);
+    expect(erreur(await poser(n, { resultat: { colonnes: ['a'], lignes: Array.from({ length: 51 }, () => [1]), tronque: false } }))).toEqual([400, 'demande_invalide']);
+  });
+});
+
+describe('lecture d’une réponse', () => {
+  it('sépare le texte, la requête et les questions', () => {
+    expect(lireLaReponse('Trois **pistes** :\n\n```questions\n- Un ?\n2. Deux ?\n\n```\nFin.')).toEqual({ texte: 'Trois pistes :\n\nFin.', sql: null, questions: ['Un ?', 'Deux ?'] });
+    expect(lireLaReponse('Avant\n```SQLite\nSELECT 1\n```\n## Après `x`')).toEqual({ texte: 'Avant\n\nAprès x', sql: 'SELECT 1', questions: [] });
+  });
+
+  it('garde la dernière requête, même si son bloc n’est pas refermé', () => {
+    expect(lireLaReponse('```sql\nSELECT 1\n```\nNon :\n```\nSELECT 2').sql).toBe('SELECT 2');
+  });
+
+  it('laisse un bloc d’une autre langue de côté', () => {
+    expect(lireLaReponse('```python\nprint(1)\n```\nVoilà.')).toEqual({ texte: 'Voilà.', sql: null, questions: [] });
+  });
+
+  it('ne touche pas aux accents graves d’une requête', () => {
+    expect(lireLaReponse('```sql\nSELECT `a b`, 2**3 FROM t\n```').sql).toBe('SELECT `a b`, 2**3 FROM t');
+  });
+});
