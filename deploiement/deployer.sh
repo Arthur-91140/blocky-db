@@ -8,10 +8,10 @@ hote=${1:?"Usage : $0 <hôte ssh> [dossier]"}
 dossier=${2:-blocky-db}
 
 npm run construire
-ssh "$hote" "mkdir -p '$dossier'/{serveur,web,donnees}"
-rsync -az --delete serveur/dist "$hote:$dossier/serveur/"
-rsync -az --delete web/dist "$hote:$dossier/web/"
-rsync -az deploiement .dockerignore .env.example LICENSE.md "$hote:$dossier/"
+ssh "$hote" "mkdir -p '$dossier/donnees'"
+# Une archive suffit : le serveur n'a rien à installer pour la recevoir
+tar -cz serveur/dist web/dist deploiement .dockerignore .env.example LICENSE.md |
+  ssh "$hote" "cd '$dossier' && rm -rf serveur/dist web/dist && tar -xz"
 
 ssh "$hote" "cd '$dossier' && bash -s" <<'DISTANT'
 set -euo pipefail
