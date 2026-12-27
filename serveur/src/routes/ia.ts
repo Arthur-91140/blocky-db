@@ -1,7 +1,8 @@
 /** IA : clés des fournisseurs, modèles, demandes et discussions. */
 
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { Assistant, DemandeIa } from '../ia/assistant.ts';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { Refus } from '../commun/refus.ts';
+import type { Assistant, DemandeDashboard, DemandeIa } from '../ia/assistant.ts';
 import type { ClesIa } from '../ia/cles.ts';
 import { NIVEAUX } from '../ia/consigne.ts';
 import { FOURNISSEURS } from '../ia/types.ts';
@@ -18,19 +19,42 @@ const source = { type: 'string', pattern: '^(exemple:(fr|en)|(base|pg):[0-9a-f-]
 const requete = { type: 'string', pattern: '^[\\w-]{1,40}$' } as const;
 const parRequete = { type: 'object', properties: { source, requete }, required: ['source', 'requete'] } as const;
 
+const resultat = {
+  type: 'object', additionalProperties: false, required: ['colonnes', 'lignes', 'tronque'],
+  properties: {
+    colonnes: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 300 } }, tronque: { type: 'boolean' },
+    // Sans type : Fastify convertirait les nombres en textes. La consigne abrège ce qui est trop long
+    lignes: { type: 'array', maxItems: 200, items: { type: 'array', maxItems: 200, items: {} } },
+  },
+} as const;
+/** Lignes d'un tableau qui partent avec une demande. Les valeurs d'un graphique, déjà regroupées, ont plus de place. */
+const LIGNES_DU_TABLEAU = 50;
+const erreur = { type: 'string', maxLength: 2000 } as const;
+const commun = {
+  demande: { type: 'string', maxLength: 4000, pattern: '\\S' }, fournisseur, modele: { type: 'string', maxLength: 200, pattern: '\\S' }, niveau: { enum: NIVEAUX },
+} as const;
+
 const corpsDemande = {
   type: 'object', additionalProperties: false, required: ['demande', 'sql', 'fournisseur', 'modele', 'niveau'],
+  properties: { ...commun, sql: { type: 'string', maxLength: 200_000 }, erreur, graphique: { type: 'object' }, resultat },
+} as const;
+
+const corpsDashboard = {
+  type: 'object', additionalProperties: false, required: ['demande', 'fournisseur', 'modele', 'niveau', 'tuiles'],
   properties: {
-    demande: { type: 'string', maxLength: 4000, pattern: '\\S' }, sql: { type: 'string', maxLength: 200_000 }, fournisseur,
-    modele: { type: 'string', maxLength: 200, pattern: '\\S' }, niveau: { enum: NIVEAUX }, erreur: { type: 'string', maxLength: 2000 },
-    resultat: {
-      type: 'object', additionalProperties: false, required: ['colonnes', 'lignes', 'tronque'],
-      properties: {
-        colonnes: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 300 } }, tronque: { type: 'boolean' },
-        // Sans type : Fastify convertirait les nombres en textes. La consigne abrège ce qui est trop long
-        lignes: { type: 'array', maxItems: 50, items: { type: 'array', maxItems: 200, items: {} } },
+    ...commun, nom: { type: 'string', maxLength: 120 },
+    tuiles: {
+      type: 'array', maxItems: 60,
+      items: {
+        type: 'object', additionalProperties: false, required: ['id', 'genre', 'titre'],
+        properties: {
+          id: requete, genre: { enum: ['graphique', 'tableau', 'texte'] }, titre: { type: 'string', maxLength: 200 }, sql: { type: 'string', maxLength: 50_000 },
+          graphique: { type: 'object' }, texte: { type: 'string', maxLength: 10_000 },
+        },
       },
     },
+    visee: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: requete, erreur } },
+    valeurs: { type: 'array', maxItems: 12, items: { type: 'object', additionalProperties: false, required: ['id', 'resultat'], properties: { id: requete, resultat } } },
   },
 } as const;
 
@@ -89,12 +113,24 @@ export function routesIa(app: FastifyInstance, cles: ClesIa, assistant: Assistan
     return { fait: true };
   });
 
-  app.post<ParRequete & { Body: DemandeIa }>('/api/ia/discussions/:source/:requete', { config: MESURE, schema: { params: parRequete, body: corpsDemande } }, async (r, reponse) => {
-    const qui = compte(r);
-    // Quand l'utilisateur arrête ou quitte la page, le fournisseur s'arrête aussi
+  /** Quand l'utilisateur arrête ou quitte la page, le fournisseur s'arrête aussi. */
+  const abandonDe = (reponse: FastifyReply): AbortSignal => {
     const abandon = new AbortController();
     reponse.raw.on('close', () => reponse.raw.writableFinished || abandon.abort());
+    return abandon.signal;
+  };
+
+  app.post<ParRequete & { Body: DemandeIa }>('/api/ia/discussions/:source/:requete', { config: MESURE, schema: { params: parRequete, body: corpsDemande } }, async (r, reponse) => {
+    const [qui, abandon] = [compte(r), abandonDe(reponse)];
+    if (!r.body.graphique && (r.body.resultat?.lignes.length ?? 0) > LIGNES_DU_TABLEAU) throw new Refus(400, 'demande_invalide');
     const s = await sources.trouver(r.params.source, r.visiteur);
-    return { echange: await assistant.demander(qui, s, r.params.source, r.params.requete, r.body, abandon.signal) };
+    return { echange: await assistant.demander(qui, s, r.params.source, r.params.requete, r.body, abandon) };
+  });
+
+  // La discussion d'un dashboard se lit et s'efface comme celle d'une requête, sous le repère du dashboard
+  app.post<ParRequete & { Body: DemandeDashboard }>('/api/ia/dashboards/:source/:requete', { config: MESURE, schema: { params: parRequete, body: corpsDashboard } }, async (r, reponse) => {
+    const [qui, abandon] = [compte(r), abandonDe(reponse)];
+    const s = await sources.trouver(r.params.source, r.visiteur);
+    return { echange: await assistant.composer(qui, s, r.params.source, r.params.requete, r.body, abandon) };
   });
 }
