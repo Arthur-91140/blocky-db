@@ -1,6 +1,6 @@
 /** Contrôle une requête proposée sans l'exécuter, et relève des exemples de valeurs. */
 
-import { ecrireNom } from '@blocky-db/sql';
+import { ecrireNom, remplacerVariables } from '@blocky-db/sql';
 import type { TableSchema } from '@blocky-db/sql';
 import { preparer } from '../bases/script.ts';
 import { ErreurMoteur } from '../commun/resultat.ts';
@@ -22,7 +22,8 @@ export interface Verdict {
 }
 
 export async function verifier(source: Source, sql: string): Promise<Verdict> {
-  const { instructions } = preparer(sql, source.dialecte);
+  // Une variable n'a pas encore de valeur : on contrôle avec NULL à sa place
+  const { instructions } = preparer(remplacerVariables(sql, source.dialecte, {}), source.dialecte);
   const rang = instructions.findIndex((i) => i.nature === 'structure');
   const sures = rang < 0 ? instructions : instructions.slice(0, rang + 1);
   try {
