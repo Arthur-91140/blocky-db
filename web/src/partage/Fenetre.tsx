@@ -11,12 +11,11 @@ import { useCompte } from '../etat/compte.ts';
 import { useDisposition } from '../etat/disposition.ts';
 import { useOnglet } from '../etat/documents.ts';
 import { useExecution } from '../etat/execution.ts';
-import { useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
+import { dessine, useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
 import { adresseDuLien, creerLeLien } from '../etat/partage.ts';
 import { nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { estExemple, useSources } from '../etat/sources.ts';
 import { Case } from '../graphiques/Formulaire.tsx';
-import { contexteDessine } from '../graphiques/Panneau.tsx';
 
 /** Ce qu'une photo emporte : on ne partage rien sans l'avoir vu écrit. */
 export interface Part {
@@ -116,11 +115,11 @@ export function FenetrePartage() {
   const o = useOnglet();
   const execution = useExecution();
   const detache = useDisposition((d) => d.visibles.includes('graphique'));
-  const dessine = useGraphiqueMontre() || detache;
+  const enDessin = useGraphiqueMontre() || detache;
   const courant = useGraphiques((g) => g.courant);
 
   const resultat = execution?.etat === 'fait' ? execution.bilan.resultats[execution.rang] : undefined;
-  const c = dessine ? contexteDessine() : null;
+  const c = enDessin ? dessine.current : null;
   const contenu: Photo | null = !resultat?.colonnes.length || exemple ? null : c ? { donnees: { ...c.d, requetes: [] } } : { resultat: { colonnes: resultat.colonnes.map(({ nom, type }) => ({ nom, type })), lignes: resultat.lignes, tronque: resultat.tronque } };
   const nom = o.nom || textes.onglets.sansTitre;
   const parts: Part[] = !contenu ? [] : [{ nom: 'donnees' in contenu ? textes.graphiques.graphique : textes.graphiques.tableau, lignes: 'donnees' in contenu ? contenu.donnees.lignes.length : contenu.resultat.lignes.length, valeurs: 'donnees' in contenu }];
@@ -129,7 +128,7 @@ export function FenetrePartage() {
       titre={t.titre} parts={parts} fermer={() => ouvrir(null)}
       creer={async (photo) => {
         if (photo && contenu) peser([{ nom, photo: contenu }], t.tropLourde);
-        return creerLeLien(dessine || o.graphique ? courant : null, photo && contenu ? { quand: Date.now(), contenu } : null);
+        return creerLeLien(enDessin || o.graphique ? courant : null, photo && contenu ? { quand: Date.now(), contenu } : null);
       }}
     >
       {(photo) => (exemple ? t.visibleExemple : photo ? `${t.visible} ${t.photoJointe}` : `${t.visible} ${t.sansPhoto}`)}
