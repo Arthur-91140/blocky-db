@@ -4,6 +4,12 @@
   "private": true,
   "license": "SEE LICENSE IN ../LICENSE.md",
   "type": "module",
+  "exports": {
+    "./api": "./src/api.ts"
+  },
+  "scripts": {
+    "dev": "node --watch src/principal.ts"
+  },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
     "@fastify/multipart": "^10.1.10",

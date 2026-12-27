@@ -1,0 +1,250 @@
+/* Habillage de Dockview aux couleurs de l'interface */
+
+.dockview-theme-etabli {
+  --dv-group-view-background-color: var(--fond);
+  --dv-tabs-and-actions-container-background-color: var(--fond);
+  --dv-tabs-and-actions-container-height: var(--h-barre);
+  --dv-tabs-and-actions-container-font-size: 14px;
+  --dv-tab-font-size: 14px;
+  --dv-activegroup-visiblepanel-tab-background-color: transparent;
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--texte);
+  --dv-activegroup-hiddenpanel-tab-color: var(--texte-doux);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--texte);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--texte-doux);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: var(--ligne);
+  --dv-paneview-header-border-color: var(--ligne);
+  --dv-paneview-active-outline-color: transparent;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--texte);
+  --dv-active-sash-transition-duration: 0.08s;
+  --dv-active-sash-transition-delay: 0.15s;
+  --dv-drag-over-background-color: color-mix(in srgb, var(--bloc-select) 16%, transparent);
+  --dv-drag-over-border-color: var(--bloc-select);
+  --dv-edge-dock-indicator-color: var(--bloc-select);
+  --dv-icon-hover-background-color: var(--survol);
+  --dv-floating-box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+  --dv-floating-border: 1px solid var(--ligne);
+  --dv-border-radius: 0;
+  --dv-scrollbar-background-color: var(--ligne);
+}
+
+.dockview-theme-etabli .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.dockview-theme-etabli .dv-tab {
+  min-width: 0;
+  padding: 0 0 0 12px;
+}
+
+.dockview-theme-etabli .dv-tab:focus-visible::after {
+  outline: 2px solid var(--texte) !important;
+  outline-offset: -3px;
+}
+
+/* La barre de défilement des titres ne sert à rien ici : ils tiennent toujours */
+.dockview-theme-etabli .dv-tabs-and-actions-container .dv-scrollbar {
+  display: none;
+}
+
+.panneau-titre {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-right: 12px;
+  cursor: grab;
+}
+
+.dv-inactive-tab .panneau-titre > span {
+  text-decoration: underline;
+  text-decoration-color: var(--fil);
+  text-underline-offset: 3px;
+}
+
+.dv-active-tab .panneau-titre > span {
+  font-weight: 600;
+}
+
+.panneau-titre > button {
+  position: absolute;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--fond);
+  color: var(--texte-doux);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dv-tab:hover .panneau-titre > button,
+.panneau-titre > button:focus-visible {
+  opacity: 1;
+}
+
+.panneau-titre > button:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.panneau-actions,
+.panneau-resume {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 6px;
+}
+
+.barre-note {
+  padding: 0 8px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.panneaux-vides {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+/* Résultat */
+
+.resultats {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.resultats[data-ancien='true'] {
+  opacity: 0.5;
+}
+
+.resultat-vide {
+  padding: 14px;
+}
+
+.resultats-choix {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 5px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.resultats-choix button {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  height: 25px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: none;
+  line-height: 25px;
+  cursor: pointer;
+}
+
+.resultats-choix button:hover {
+  background: var(--survol);
+}
+
+.resultats-choix button[aria-selected='true'] {
+  background: var(--survol);
+  font-weight: 600;
+}
+
+.tableau-cadre {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tableau-cadre:focus-visible {
+  outline-offset: -2px;
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.tableau th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 29px;
+  padding: 0 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--texte);
+  background: var(--fond);
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableau td {
+  padding: 0 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ligne-douce);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableau tbody tr:hover td {
+  background: var(--plan);
+}
+
+.tableau [data-numerique='true'] {
+  text-align: right;
+}
+
+.tableau td[data-numerique='true'],
+.tableau td:first-child {
+  font-family: var(--police-code);
+  font-size: 13px;
+}
+
+.valeur-nulle {
+  font-family: var(--police-code);
+  font-size: 12px;
+}
+
+.faute {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  height: 100%;
+  overflow: auto;
+  padding: 14px;
+}
+
+.faute-titre {
+  color: var(--erreur);
+  font-weight: 600;
+}
+
+.faute summary {
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.faute pre {
+  margin: 6px 0 0;
+  font: 13px/1.5 var(--police-code);
+  white-space: pre-wrap;
+}
