@@ -2,25 +2,26 @@
 
 import type { TableSchema } from '@blocky-db/sql';
 import { Background, Handle, Position, ReactFlow } from '@xyflow/react';
-import type { Edge, Node, NodeProps } from '@xyflow/react';
-import { memo, useMemo } from 'react';
+import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Cle, Plus } from '../composants/Icones.tsx';
-import { ajouterALaRequete } from '../composants/Tables.tsx';
+import { ajouterALaRequete, typeCourt } from '../composants/Tables.tsx';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
-import { LARGEUR, colonnesMontrees, disposerSchema } from './disposition.ts';
+import { LARGEUR, colonnesMontrees, disposerSchema, nomComplet, tableVisee } from './disposition.ts';
 
 type NoeudTable = Node<{ table: TableSchema }>;
 
 const Table = memo(function Table({ data: { table } }: NodeProps<NoeudTable>) {
   const t = useTextes();
+  const estime = useSources((s) => s.dialecte === 'postgres');
   const montrees = colonnesMontrees(table);
   return (
     <div className="etape etape-table schema-table" data-teinte="source">
       <header>
-        <strong>{table.nom}</strong>
+        <strong title={nomComplet(table)}>{nomComplet(table)}</strong>
         <span className="pousse" />
-        {table.genre === 'vue' ? <span className="etape-compte">{t.tables.vue}</span> : table.lignes !== null && <span className="nombre etape-compte">{nombre(table.lignes)}</span>}
+        {table.genre === 'vue' ? <span className="etape-compte">{t.tables.vue}</span> : table.lignes !== null && <span className="nombre etape-compte">{`${estime ? '~' : ''}${nombre(table.lignes)}`}</span>}
         <button type="button" className="etape-retirer nodrag" title={t.schema.ajouter} aria-label={t.tables.ajouter(table.nom)} onClick={() => ajouterALaRequete(table)}>
           <Plus />
         </button>
@@ -33,7 +34,7 @@ const Table = memo(function Table({ data: { table } }: NodeProps<NoeudTable>) {
             <div className="schema-colonne">
               <span>{c.nom}</span>
               {c.cle && <Cle />}
-              <span className="doux colonne-type">{c.type.toLowerCase()}</span>
+              <span className="doux colonne-type">{typeCourt(c.type)}</span>
             </div>
             <Handle id={`d:${c.nom}`} type="source" position={Position.Right} isConnectable={false} className="attache-cachee" />
             <Handle id={`dt:${c.nom}`} type="target" position={Position.Right} isConnectable={false} className="attache-cachee" />
@@ -46,22 +47,24 @@ const Table = memo(function Table({ data: { table } }: NodeProps<NoeudTable>) {
 });
 
 const TYPES = { table: Table };
+const CADRAGE = { padding: 0.08, maxZoom: 1 };
 
 export function VueSchema() {
   const t = useTextes().schema;
   const { tables, cle } = useSources();
   const { nodes, edges } = useMemo(() => {
     const places = disposerSchema(tables);
-    const noeuds = tables.map((table): NoeudTable => ({ id: table.nom, type: 'table', data: { table }, position: places[table.nom]!, width: LARGEUR }));
+    const noeuds = tables.map((table): NoeudTable => ({ id: nomComplet(table), type: 'table', data: { table }, position: places[nomComplet(table)]!, width: LARGEUR }));
     const fils = tables.flatMap((table) =>
       table.cles.flatMap((c, k): Edge[] => {
-        const cible = tables.find((x) => x.nom === c.table);
+        const cible = tableVisee(tables, table, c.table);
         const de = c.colonnes[0]!;
         const vers = c.cibles[0] ?? cible?.colonnes.find((x) => x.cle)?.nom;
         if (!cible || !vers) return [];
-        const aGauche = places[cible.nom]!.x < places[table.nom]!.x;
+        const [ici, la] = [nomComplet(table), nomComplet(cible)];
+        const aGauche = places[la]!.x < places[ici]!.x;
         return [{
-          id: `${table.nom}:${k}`, source: table.nom, target: cible.nom, selectable: false,
+          id: `${ici}:${k}`, source: ici, target: la, selectable: false,
           sourceHandle: aGauche ? `gs:${de}` : `d:${de}`, targetHandle: aGauche ? `dt:${vers}` : `g:${vers}`,
         }];
       }),
@@ -69,14 +72,31 @@ export function VueSchema() {
     return { nodes: noeuds, edges: fils };
   }, [tables]);
 
-  if (tables.length === 0) return <p className="resultat-vide doux">{t.vide}</p>;
+  // Le plan reste entier quand le panneau change de taille, tant qu'on ne l'a pas déplacé soi-même
+  const cadre = useRef<HTMLDivElement>(null);
+  const flux = useRef<ReactFlowInstance<NoeudTable> | null>(null);
+  const deplace = useRef(false);
+  const vide = tables.length === 0;
+  useEffect(() => {
+    if (!cadre.current) return;
+    const observateur = new ResizeObserver(() => !deplace.current && void flux.current?.fitView(CADRAGE));
+    observateur.observe(cadre.current);
+    return () => observateur.disconnect();
+  }, [vide]);
+
+  if (vide) return <p className="resultat-vide doux">{t.vide}</p>;
   return (
-    <div className="schema">
+    <div className="schema" ref={cadre}>
       <ReactFlow
         // Une autre base repart d'une feuille neuve
-        key={`${cle}:${tables.map((x) => x.nom).join()}`}
+        key={`${cle}:${tables.map(nomComplet).join()}`}
         defaultNodes={nodes} defaultEdges={edges} nodeTypes={TYPES} elementsSelectable={false} nodesConnectable={false} deleteKeyCode={null}
-        fitView fitViewOptions={{ padding: 0.06, maxZoom: 1 }} minZoom={0.2} maxZoom={1.6} panOnScroll proOptions={{ hideAttribution: true }}
+        onInit={(f) => {
+          flux.current = f;
+          deplace.current = false;
+        }}
+        onMoveStart={(e) => (deplace.current ||= e !== null)}
+        fitView fitViewOptions={CADRAGE} minZoom={0.2} maxZoom={1.6} panOnScroll proOptions={{ hideAttribution: true }}
       >
         <Background gap={24} size={1} color="var(--ligne-douce)" />
       </ReactFlow>
