@@ -7,7 +7,6 @@ import type { Connection, Edge, OnNodesChange } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
-import { useExecutions } from '../etat/execution.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { sqlDeLEtape, useApercus } from './apercus.ts';
@@ -294,11 +293,10 @@ function Niveaux() {
 }
 
 export function VueWireframe() {
-  const version = useExecutions((e) => e.annulables);
   const { tables, cle } = useSources();
   const vider = useApercus((a) => a.vider);
-  // Les données ont pu changer : les aperçus gardés ne valent plus rien
-  useEffect(() => vider(), [version, tables, cle, vider]);
+  // La structure est relue après chaque écriture : les aperçus gardés ne valent alors plus rien
+  useEffect(() => vider(), [tables, cle, vider]);
   return (
     <div className="wireframe">
       <Niveaux />

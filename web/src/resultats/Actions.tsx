@@ -24,9 +24,9 @@ export function ResumeResultat() {
 export function ActionsResultat() {
   const t = useTextes().resultat;
   const execution = useExecution();
-  const { annulables, revenirEnArriere, lancer } = useExecutions();
+  const { revenirEnArriere, lancer } = useExecutions();
   const { sql } = useOnglet();
-  const { cle, dialecte } = useSources();
+  const { cle, dialecte, annulables } = useSources();
   const [note, setNote] = useState<string | null>(null);
 
   const dire = (texte: string) => {

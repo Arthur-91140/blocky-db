@@ -17,6 +17,8 @@ interface Sources {
   erreur: ErreurApi | null;
   /** Faux pour une requête partagée depuis une base privée : on n'en connaît que la structure. */
   donnees: boolean;
+  /** Écritures de cette base sur lesquelles on peut revenir. */
+  annulables: number;
   /** Relit la structure, par exemple après une écriture. */
   relire: () => Promise<void>;
   choisir: (cle: CleSource) => Promise<void>;
@@ -36,12 +38,13 @@ export const useSources = create<Sources>((set, get) => ({
   etat: 'chargement',
   erreur: null,
   donnees: true,
+  annulables: 0,
 
   relire: async () => {
     const { cle, donnees } = get();
     if (!donnees) return;
     try {
-      const r = await demander<{ nom: string; dialecte: Dialecte; tables: TableSchema[] }>('GET', adresse(cle, 'schema'));
+      const r = await demander<{ nom: string; dialecte: Dialecte; tables: TableSchema[]; annulables: number }>('GET', adresse(cle, 'schema'));
       if (get().cle === cle) set({ ...r, etat: 'pret', erreur: null });
     } catch (e) {
       if (get().cle !== cle) return;
@@ -53,7 +56,7 @@ export const useSources = create<Sources>((set, get) => ({
 
   choisir: async (cle) => {
     ecrireLocal('source', cle === 'exemple' ? null : cle);
-    set({ cle, etat: 'chargement', erreur: null, tables: [], nom: '', donnees: true });
+    set({ cle, etat: 'chargement', erreur: null, tables: [], nom: '', donnees: true, annulables: 0 });
     await get().relire();
   },
 
