@@ -27,12 +27,19 @@ export interface CommandeVerifier {
   fichier: string;
 }
 
-export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier;
+/** Laisse SQLite annuler une écriture coupée net, quand un processus a dû être arrêté. */
+export interface CommandeReparer {
+  action: 'reparer';
+  fichier: string;
+}
+
+export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier | CommandeReparer;
 
 export interface Reponses {
   executer: { resultats: Resultat[] };
   schema: { tables: TableSchema[] };
   verifier: { tables: number };
+  reparer: { fait: true };
 }
 
 export type ReponseA<C extends Commande> = Reponses[C['action']];

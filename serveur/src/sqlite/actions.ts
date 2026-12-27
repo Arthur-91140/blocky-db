@@ -116,6 +116,19 @@ function verifier(fichier: string): Reponses['verifier'] {
   }
 }
 
+function reparer(fichier: string): Reponses['reparer'] {
+  const { db, refus, fermer } = ouvrir(fichier, { ecriture: true });
+  try {
+    // La première lecture suffit : SQLite rejoue alors son journal d'annulation
+    db.prepare('SELECT COUNT(*) FROM sqlite_schema').get();
+    return { fait: true };
+  } catch (e) {
+    throw traduireErreur(e, refus());
+  } finally {
+    fermer();
+  }
+}
+
 export function repondre(c: Commande): Reponses[keyof Reponses] {
   switch (c.action) {
     case 'executer':
@@ -124,5 +137,7 @@ export function repondre(c: Commande): Reponses[keyof Reponses] {
       return schema(c.fichier);
     case 'verifier':
       return verifier(c.fichier);
+    case 'reparer':
+      return reparer(c.fichier);
   }
 }
