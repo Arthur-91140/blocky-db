@@ -35,6 +35,8 @@ export type CodeMoteur =
   /** Le moteur a refusé l'instruction. */
   | 'sql'
   | 'delai'
+  /** Le visiteur a arrêté la requête, ou quitté la page. */
+  | 'arret'
   | 'memoire'
   | 'taille'
   | 'interdit'
