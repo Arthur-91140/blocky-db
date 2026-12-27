@@ -56,3 +56,24 @@ export async function telecharger(url: string, corps?: unknown): Promise<Respons
   enregistrerFichier(await r.blob(), nom ? decodeURIComponent(nom) : 'blocky-db');
   return r;
 }
+
+/** Envoie un fichier en rapportant l'avancement, de 0 à 1. `fetch` ne sait pas encore le faire. */
+export function deposer<T>(url: string, fichier: File, avancer: (part: number) => void, arret: AbortSignal): Promise<T> {
+  return new Promise((reussir, echouer) => {
+    const demande = new XMLHttpRequest();
+    demande.open('POST', url);
+    demande.responseType = 'json';
+    demande.upload.onprogress = (e) => e.lengthComputable && avancer(e.loaded / e.total);
+    demande.onerror = () => echouer(new ErreurApi(0, { code: 'reseau', detail: {} }));
+    demande.onload = () => {
+      const corps = demande.response as (T & { erreur?: Refus }) | null;
+      if (demande.status < 300 && corps) reussir(corps);
+      // Un mandataire peut refuser un envoi trop lourd avant notre serveur
+      else echouer(new ErreurApi(demande.status, corps?.erreur ?? { code: demande.status === 413 ? 'trop_volumineux' : 'interne', detail: {} }));
+    };
+    arret.addEventListener('abort', () => demande.abort());
+    const formulaire = new FormData();
+    formulaire.set('fichier', fichier);
+    demande.send(formulaire);
+  });
+}
