@@ -1,13 +1,28 @@
+/*
+ * Zoom de l'affichage. Il se pose sur des morceaux de page, jamais l'un dans
+ * l'autre, ni sur l'ensemble : Dockview, Blockly, React Flow et CodeMirror
+ * comptent en pixels de l'écran, et ce qu'on tire ne suivrait plus la souris.
+ * Eux grandissent par leur propre échelle, et leurs mesures en CSS par --zoom.
+ */
+
+.entete,
+.tables,
+.onglets,
+.dialogue,
+.annonce {
+  zoom: var(--zoom);
+}
+
 .application {
   display: grid;
-  grid-template: 44px minmax(0, 1fr) / 228px minmax(0, 1fr);
+  grid-template: calc(44px * var(--zoom)) minmax(0, 1fr) / calc(228px * var(--zoom)) minmax(0, 1fr);
   height: 100%;
-  min-width: 1000px;
+  min-width: calc(1000px * var(--zoom));
 }
 
 .application > main {
   display: grid;
-  grid-template-rows: 37px minmax(0, 1fr);
+  grid-template-rows: calc(37px * var(--zoom)) minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -191,7 +206,7 @@
   left: 0;
   min-width: 190px;
   max-width: 340px;
-  max-height: min(440px, 70vh);
+  max-height: min(440px, 70vh / var(--zoom));
   overflow: auto;
   padding: 4px;
   border: 1px solid var(--ligne);
@@ -462,8 +477,8 @@
 /* Fenêtres */
 
 .dialogue {
-  width: min(460px, calc(100vw - 40px));
-  max-height: calc(100vh - 60px);
+  width: min(460px, 100vw / var(--zoom) - 40px);
+  max-height: calc(100vh / var(--zoom) - 60px);
   padding: 0;
   border: 1px solid var(--ligne);
   border-radius: 4px;
@@ -472,7 +487,7 @@
 }
 
 .dialogue[data-large='true'] {
-  width: min(760px, calc(100vw - 40px));
+  width: min(760px, 100vw / var(--zoom) - 40px);
 }
 
 .dialogue::backdrop {
