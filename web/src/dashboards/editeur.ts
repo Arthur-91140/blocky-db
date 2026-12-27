@@ -22,8 +22,11 @@ const enSource = (cle: string) => (cle === `exemple:${usePreferences.getState().
 /** Ouvre la requête d'une tuile dans l'éditeur, sur la bonne base. */
 export async function modifierLaRequete(dashboard: string, t: Tuile): Promise<void> {
   if (!t.source || t.sql === undefined) return;
-  const { cle, choisir } = useSources.getState();
-  if (cle !== enSource(t.source)) await choisir(enSource(t.source));
+  const { cle, etat, choisir } = useSources.getState();
+  // Un clic rapide peut devancer la lecture de la base ouverte
+  if (cle !== enSource(t.source) || etat !== 'pret') await choisir(enSource(t.source));
+  // La fenêtre du mot de passe s'est ouverte d'elle-même
+  if (useSources.getState().erreur?.code === 'mot_de_passe_requis') return;
   ouvrirLesRequetes();
   const d = useDocuments.getState();
   if (d.cle !== t.source) return useCompte.getState().annoncer(textes().dashboards.baseAbsente);
