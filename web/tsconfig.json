@@ -9,5 +9,5 @@
     "emitDeclarationOnly": true
   },
   "include": ["src"],
-  "references": [{ "path": "../sql" }, { "path": "../serveur" }]
+  "references": [{ "path": "../sql" }, { "path": "../graphiques" }, { "path": "../serveur" }]
 }
