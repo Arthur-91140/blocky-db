@@ -28,6 +28,26 @@
   stroke: none;
 }
 
+/* Teintes : chaque clause a la sienne, les valeurs suivent celle qui les contient */
+
+.injectionDiv {
+  --teinte: var(--bloc-libre);
+}
+
+:is(.blocklyBlock, .blocklyToolboxCategory).select { --teinte: var(--bloc-select); }
+:is(.blocklyBlock, .blocklyToolboxCategory).source { --teinte: var(--bloc-source); }
+:is(.blocklyBlock, .blocklyToolboxCategory).filtre { --teinte: var(--bloc-filtre); }
+:is(.blocklyBlock, .blocklyToolboxCategory).groupe { --teinte: var(--bloc-groupe); }
+:is(.blocklyBlock, .blocklyToolboxCategory).tri { --teinte: var(--bloc-tri); }
+:is(.blocklyBlock, .blocklyToolboxCategory).calcul { --teinte: var(--bloc-calcul); }
+:is(.blocklyBlock, .blocklyToolboxCategory).ecrit { --teinte: var(--bloc-ecrit); }
+:is(.blocklyBlock, .blocklyToolboxCategory).libre { --teinte: var(--bloc-libre); }
+
+/* La condition d'une jointure en prend la couleur, y compris au fil des AND et des OR */
+:is(.sql_join, .sql_condition, .sql_logique, .sql_non) > :is(.sql_condition, .sql_logique, .sql_non, .sql_existe) {
+  --teinte: inherit;
+}
+
 /* Palette */
 
 .blocklyToolbox.blocklyToolbox {
@@ -62,7 +82,7 @@
   width: 9px;
   height: 15px;
   border-radius: 1px;
-  background: var(--pastille);
+  background: var(--teinte);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texte) 14%, transparent);
 }
 
@@ -106,6 +126,7 @@
 /* Blocs */
 
 .blocklyPath {
+  fill: var(--teinte);
   stroke: var(--plan);
   stroke-width: 2px;
 }

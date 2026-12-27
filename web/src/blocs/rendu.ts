@@ -159,18 +159,15 @@ if (!Blockly.registry.hasItem(Blockly.registry.Type.RENDERER, NOM_RENDU)) Blockl
 
 // ------------------------------------------------------------------ couleurs
 
-export const STYLES = ['select', 'source', 'filtre', 'groupe', 'tri', 'calcul', 'ecrit', 'libre', 'puce'] as const;
+/**
+ * Blockly donne à chaque bloc une classe du nom de son style : blocs.css y lit
+ * la teinte. « suiveur » n'en a pas et prend celle du bloc qui le contient.
+ */
+export const STYLES = ['select', 'source', 'filtre', 'groupe', 'tri', 'calcul', 'ecrit', 'libre', 'suiveur'] as const;
 export type StyleBloc = (typeof STYLES)[number];
 
-/** Lit les couleurs dans la feuille de style : une seule source pour tout le site. */
-export function themeCourant(): Blockly.Theme {
-  const css = getComputedStyle(document.documentElement);
-  const couleur = (s: StyleBloc) => css.getPropertyValue(s === 'puce' ? '--champ' : `--bloc-${s}`).trim();
-  const styles = Object.fromEntries(STYLES.map((s) => [s, { colourPrimary: couleur(s) }]));
-  return Blockly.Theme.defineTheme(`etabli-${document.documentElement.dataset.theme}`, {
-    name: `etabli-${document.documentElement.dataset.theme}`,
-    blockStyles: styles,
-    categoryStyles: Object.fromEntries(STYLES.map((s) => [s, { colour: couleur(s) }])),
-    componentStyles: { selectedGlowColour: 'transparent', insertionMarkerColour: css.getPropertyValue('--texte').trim(), insertionMarkerOpacity: 0.25 },
-  });
-}
+/** Blockly exige une couleur par style. Elle ne se voit pas : la feuille de style passe devant. */
+export const THEME = Blockly.Theme.defineTheme('blocky-db', {
+  name: 'blocky-db',
+  blockStyles: Object.fromEntries(STYLES.map((s) => [s, { colourPrimary: '#000000' }])),
+});

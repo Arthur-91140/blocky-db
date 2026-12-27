@@ -405,7 +405,7 @@ export function definirLesBlocs(): void {
   // ---------------------------------------------------------------- valeurs
 
   definir('sql_simple', {
-    style: 'puce', sortie: VALEUR, classe: 'bloc-puce',
+    style: 'suiveur', sortie: VALEUR, classe: 'bloc-puce',
     construire: (b) => {
       const champ = new ChampChoix('', {
         choix: () => choixDeValeurs(b),
@@ -430,7 +430,7 @@ export function definirLesBlocs(): void {
   });
 
   definir('sql_table', {
-    style: 'puce', sortie: ['Table'], classe: 'bloc-puce',
+    style: 'suiveur', sortie: ['Table'], classe: 'bloc-puce',
     construire: (b) => void b.appendDummyInput('TETE').appendField(champTable(b), 'T'),
   });
 

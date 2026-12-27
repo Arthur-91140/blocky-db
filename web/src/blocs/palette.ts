@@ -115,10 +115,6 @@ const cle = (c: Categorie) => `PALETTE_${c.nom || 'LIBRE'}`;
 
 /** Pastille de couleur devant le nom, au lieu du filet de Blockly. */
 class CategorieColoree extends Blockly.ToolboxCategory {
-  protected override addColourBorder_(couleur: string): void {
-    this.rowDiv_?.style.setProperty('--pastille', couleur);
-  }
-
   override setSelected(choisie: boolean): void {
     super.setSelected(choisie);
     if (this.rowDiv_) this.rowDiv_.style.backgroundColor = '';
@@ -130,7 +126,7 @@ Blockly.registry.register(Blockly.registry.Type.TOOLBOX_ITEM, Blockly.ToolboxCat
 export function definitionPalette(): Blockly.utils.toolbox.ToolboxDefinition {
   return {
     kind: 'categoryToolbox',
-    contents: CATEGORIES.map((c) => ({ kind: 'category', name: c.nom || textes().blocs.libre, custom: cle(c), categorystyle: c.style })),
+    contents: CATEGORIES.map((c) => ({ kind: 'category', name: c.nom || textes().blocs.libre, custom: cle(c), cssConfig: { row: `blocklyToolboxCategory ${c.style}` } })),
   } as unknown as Blockly.utils.toolbox.ToolboxDefinition;
 }
 
