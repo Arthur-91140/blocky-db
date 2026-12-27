@@ -35,7 +35,14 @@ function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: bool
   return (
     <li>
       <div className="table-ligne">
-        <button type="button" className="table-nom" aria-expanded={ouverte} onClick={basculer}>
+        <button
+          type="button"
+          className="table-nom"
+          aria-expanded={ouverte}
+          onClick={basculer}
+          draggable
+          onDragStart={(e) => e.dataTransfer.setData('application/x-table', `${table.schema ?? ''}.${table.nom}`)}
+        >
           <Chevron />
           <span>{nom}</span>
           <span className="doux nombre table-nombre">{table.genre === 'vue' ? t.vue : table.lignes !== null && nombre(table.lignes)}</span>

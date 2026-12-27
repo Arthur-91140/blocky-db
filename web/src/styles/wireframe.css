@@ -1,0 +1,341 @@
+.wireframe {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--plan);
+}
+
+.wireframe-plan {
+  flex: 1;
+  min-height: 0;
+}
+
+.wireframe .react-flow {
+  background: none;
+}
+
+.wireframe-vide {
+  display: grid;
+  flex: 1;
+  place-content: center;
+}
+
+.wireframe-niveaux {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ligne-douce);
+  background: var(--fond);
+}
+
+.wireframe-niveaux select {
+  height: 26px;
+  margin-right: 8px;
+}
+
+/* Étapes */
+
+.etape {
+  width: 190px;
+  border: 1px solid var(--ligne);
+  border-radius: 4px;
+  background: var(--fond);
+  font-size: 13.5px;
+  cursor: grab;
+}
+
+.etape[data-choisi='true'] {
+  outline: 2px solid var(--texte);
+  outline-offset: 2px;
+}
+
+.etape[data-choisi='true']:not(.etape-table) {
+  width: max-content;
+  min-width: 190px;
+  max-width: 400px;
+}
+
+/* Les fils verticaux tombent droit, même quand une étape choisie s'élargit */
+.etape > .react-flow__handle-top,
+.etape > .react-flow__handle-bottom {
+  left: 95px;
+}
+
+.etape > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: -1px -1px 0;
+  padding: 0 4px 0 10px;
+  border-radius: 4px 4px 0 0;
+  background: var(--teinte);
+  color: #ffffff;
+}
+
+.etape > header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etape[data-teinte='select'] { --teinte: var(--bloc-select); }
+.etape[data-teinte='source'] { --teinte: var(--bloc-source); }
+.etape[data-teinte='filtre'] { --teinte: var(--bloc-filtre); }
+.etape[data-teinte='groupe'] { --teinte: var(--bloc-groupe); }
+.etape[data-teinte='tri'] { --teinte: var(--bloc-tri); }
+
+.etape-compte {
+  padding-right: 6px;
+  font-size: 12.5px;
+}
+
+.etape-retirer {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.etape:hover .etape-retirer,
+.etape[data-choisi='true'] .etape-retirer,
+.etape-retirer:focus-visible {
+  display: grid;
+}
+
+.etape-retirer:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.etape-menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.etape-menu:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.etape .menu-liste {
+  color: var(--texte);
+  font-weight: 400;
+}
+
+.etape-corps {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  padding: 7px 10px;
+}
+
+.etape-corps code {
+  display: block;
+  max-width: 168px;
+  overflow: hidden;
+  font: 12.5px/1.5 var(--police-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.etape-ligne {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.etape-ligne code {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.etape-champ {
+  width: 210px;
+  height: 25px;
+  padding: 0 7px;
+  font: 12.5px var(--police-code);
+}
+
+.etape-champ[aria-invalid='true'] {
+  border-color: var(--erreur);
+}
+
+.etape-alias {
+  width: 96px;
+}
+
+.etape-faute {
+  max-width: 230px;
+  color: var(--erreur);
+  font-size: 12.5px;
+}
+
+.etape-sens {
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.etape-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.etape > footer {
+  padding: 0 10px 7px;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.etape-ouvrir {
+  display: block;
+  margin: 5px 10px;
+  font-size: 13px;
+}
+
+.etape-table ul {
+  padding: 4px 0;
+}
+
+.etape-table li {
+  position: relative;
+}
+
+.etape-table label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 23px;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.etape-table li:hover {
+  background: var(--survol);
+}
+
+.etape-table li[data-liee='true'] label {
+  font-weight: 600;
+}
+
+.etape input[type='checkbox'] {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--texte);
+}
+
+/* Attaches et fils */
+
+.wireframe .react-flow__handle,
+.schema .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  min-height: 0;
+  border: 1.5px solid var(--fil);
+  border-radius: 50%;
+  background: var(--plan);
+}
+
+.etape-table li .react-flow__handle {
+  opacity: 0;
+}
+
+.etape-table li:hover .react-flow__handle,
+.etape-table li[data-liee='true'] .react-flow__handle-right,
+.react-flow__handle.connectingto {
+  opacity: 1;
+}
+
+.react-flow__handle.connectionindicator:hover,
+.react-flow__handle.valid {
+  border-color: var(--texte);
+  background: var(--texte);
+}
+
+.attache-cachee.attache-cachee,
+.attache-tete.attache-tete {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.attache-tete.attache-tete {
+  top: 14px;
+}
+
+.wireframe .react-flow__edge-path,
+.schema .react-flow__edge-path {
+  stroke: var(--fil);
+  stroke-width: 1.75;
+}
+
+.react-flow__connection-path {
+  stroke: var(--texte);
+  stroke-width: 2;
+}
+
+.fil-apercu .react-flow__edge-path {
+  stroke: var(--texte);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+/* Aperçu des données */
+
+.apercu {
+  width: max-content;
+  min-width: 260px;
+  max-width: 560px;
+  border: 1px solid var(--ligne);
+  border-radius: 4px;
+  background: var(--fond);
+  font-size: 13.5px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.1);
+  cursor: default;
+}
+
+.apercu > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 4px 0 14px;
+}
+
+.apercu .tableau-cadre {
+  width: 420px;
+  max-height: 156px;
+}
+
+.apercu .tableau th {
+  height: 26px;
+}
+
+.apercu-faute {
+  max-width: 420px;
+  padding: 2px 14px 12px;
+  color: var(--texte-doux);
+}

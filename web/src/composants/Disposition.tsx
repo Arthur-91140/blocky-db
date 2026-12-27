@@ -10,6 +10,8 @@ import { EditeurSql } from '../sql/EditeurSql.tsx';
 import { ActionsSql } from '../sql/Actions.tsx';
 import { ActionsBlocs } from '../blocs/Actions.tsx';
 import { VueBlocs } from '../blocs/VueBlocs.tsx';
+import { ActionsWireframe } from '../wireframe/Actions.tsx';
+import { VueWireframe } from '../wireframe/VueWireframe.tsx';
 import { useDisposition } from '../etat/disposition.ts';
 import type { Panneau } from '../etat/disposition.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
@@ -19,13 +21,13 @@ const Bientot: FunctionComponent = () => <p className="resultat-vide doux">…</
 
 const COMPOSANTS: Record<Panneau, FunctionComponent> = {
   blocs: VueBlocs,
-  wireframe: Bientot,
+  wireframe: VueWireframe,
   schema: Bientot,
   sql: EditeurSql,
   resultat: Resultats,
 };
 
-const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = { blocs: ActionsBlocs, sql: ActionsSql, resultat: ActionsResultat };
+const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = { blocs: ActionsBlocs, wireframe: ActionsWireframe, sql: ActionsSql, resultat: ActionsResultat };
 const RESUMES: Partial<Record<Panneau, FunctionComponent>> = { resultat: ResumeResultat };
 
 function Titre({ api }: IDockviewPanelHeaderProps) {
