@@ -10,6 +10,15 @@
   zoom: var(--zoom);
 }
 
+/* Un graphique se dessine à la taille de l'écran, et suit le zoom par lui-même */
+.resultats[data-graphique='true'] {
+  zoom: 1;
+}
+
+.resultats[data-graphique='true'] > .resultats-choix {
+  zoom: var(--zoom);
+}
+
 /* Ceux-là sont dans un cadre déjà agrandi */
 .dv-tabs-overflow-container .panneau-titre,
 .resultats > .resultat-vide {

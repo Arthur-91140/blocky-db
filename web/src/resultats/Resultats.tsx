@@ -6,7 +6,9 @@ import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { corrigerAvecLIa } from '../etat/ia.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
+import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { useSources } from '../etat/sources.ts';
+import { VuePanneauGraphique } from '../graphiques/Panneau.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 const HAUTEUR = 27;
@@ -146,6 +148,7 @@ export function Resultats() {
   const execution = useExecution();
   const montrer = useExecutions((e) => e.montrer);
   const { sql } = useOnglet();
+  const graphique = useGraphiqueMontre();
 
   if (!execution) return <p className="resultat-vide doux">{t.vide}</p>;
   if (execution.etat === 'erreur' && execution.erreur.code === 'moteur_arret') return <p className="resultat-vide doux" role="status">{textes.erreurs.arret}</p>;
@@ -154,8 +157,9 @@ export function Resultats() {
   if (!bilan || bilan.resultats.length === 0) return <p className="resultat-vide doux">{execution.etat === 'encours' ? '' : t.vide}</p>;
   const rang = execution.etat === 'fait' ? execution.rang : 0;
   const r = bilan.resultats[rang] ?? bilan.resultats[0]!;
+  const dessiner = graphique && r.colonnes.length > 0;
   return (
-    <div className="resultats" data-ancien={execution.etat === 'encours'}>
+    <div className="resultats" data-ancien={execution.etat === 'encours'} data-graphique={dessiner}>
       {bilan.resultats.length > 1 && (
         <div className="resultats-choix" role="tablist">
           {bilan.resultats.map((x, k) => (
@@ -168,8 +172,8 @@ export function Resultats() {
           ))}
         </div>
       )}
-      {r.colonnes.length === 0 ? <Bilan resultat={r} /> : <Tableau resultat={r} />}
-      {r.colonnes.length > 0 && r.lignes.length === 0 && <p className="resultat-vide doux">{t.aucuneLigne}</p>}
+      {r.colonnes.length === 0 ? <Bilan resultat={r} /> : dessiner ? <VuePanneauGraphique /> : <Tableau resultat={r} />}
+      {r.colonnes.length > 0 && r.lignes.length === 0 && !dessiner && <p className="resultat-vide doux">{t.aucuneLigne}</p>}
     </div>
   );
 }

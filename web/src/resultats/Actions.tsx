@@ -7,6 +7,8 @@ import { nomDeFichier, useOnglet } from '../etat/documents.ts';
 import { enErreurApi, useExecution, useExecutions } from '../etat/execution.ts';
 import { duree, nombre, useTextes } from '../etat/preferences.ts';
 import { adresse, schemaActuel, useSources } from '../etat/sources.ts';
+import { useGraphiqueMontre } from '../etat/graphiques.ts';
+import { ActionsGraphique, BasculeResultat, useExports } from '../graphiques/Panneau.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 export function ResumeResultat() {
@@ -43,11 +45,14 @@ export function ActionsResultat() {
       dire(expliquer(enErreurApi(e), { sql, dialecte, schema: schemaActuel() }).titre);
     }
   };
+  const graphique = useGraphiqueMontre();
+  const exports = useExports();
   const lecture = execution?.etat === 'fait' && !execution.bilan.ecrit && execution.bilan.resultats.some((r) => r.colonnes.length > 0);
 
   return (
     <>
       {note && <span className="barre-note" role="status">{note}</span>}
+      {graphique && <ActionsGraphique detachable />}
       {annulables > 0 && (
         <button
           type="button"
@@ -67,6 +72,7 @@ export function ActionsResultat() {
       <Menu
         cote="droite"
         entrees={[
+          ...(graphique ? [...exports, { genre: 'filet' as const }] : []),
           { texte: t.csv, inactive: !lecture, faire: () => void exporter('csv') },
           { texte: t.csvExcel, inactive: !lecture, faire: () => void exporter('csv-excel') },
           { texte: t.json, inactive: !lecture, faire: () => void exporter('json') },
@@ -79,6 +85,7 @@ export function ActionsResultat() {
       >
         {t.exporter}
       </Menu>
+      <BasculeResultat />
     </>
   );
 }

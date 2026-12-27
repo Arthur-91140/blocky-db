@@ -4,14 +4,16 @@ import type { DockviewApi, SerializedDockview } from 'dockview-react';
 import { create } from 'zustand';
 import { ecrireLocal, lireLocal, usePreferences } from './preferences.ts';
 
-export const PANNEAUX = ['blocs', 'wireframe', 'schema', 'sql', 'resultat', 'ia'] as const;
+export const PANNEAUX = ['blocs', 'wireframe', 'schema', 'sql', 'resultat', 'graphique', 'ia'] as const;
+/** Panneaux absents tant qu'on ne les demande pas. */
+const SUR_DEMANDE: ReadonlySet<string> = new Set(['graphique', 'ia']);
 export type Panneau = (typeof PANNEAUX)[number];
 
 const CLE = 'disposition';
 /** Assez pour lire une requête sans trop prendre aux blocs. */
 const LARGEUR_IA = 382;
 
-/** Visuel et SQL côte à côte, résultat sur toute la largeur en dessous. L'IA ne vient que si on l'appelle. */
+/** Visuel et SQL côte à côte, résultat sur toute la largeur en dessous. Le graphique et l'IA ne viennent que si on les appelle. */
 function poserOrigine(api: DockviewApi): void {
   api.clear();
   const { width, height } = api;
@@ -26,12 +28,14 @@ function poserOrigine(api: DockviewApi): void {
 }
 
 /** Où remettre un panneau qu'on fait réapparaître : près de ceux avec qui il va, sinon dans un coin libre. */
-const VOISINS: Record<Panneau, { avec: Panneau[]; direction: 'left' | 'right' | 'below' }> = {
+const VOISINS: Record<Panneau, { avec: Panneau[]; direction: 'left' | 'right' | 'below'; aCote?: boolean }> = {
   blocs: { avec: ['wireframe', 'schema'], direction: 'left' },
   wireframe: { avec: ['blocs', 'schema'], direction: 'left' },
   schema: { avec: ['blocs', 'wireframe'], direction: 'left' },
   sql: { avec: [], direction: 'right' },
   resultat: { avec: [], direction: 'below' },
+  // À droite du tableau dont il vient : on compare l'un et l'autre d'un coup d'œil
+  graphique: { avec: ['resultat'], direction: 'below', aCote: true },
   ia: { avec: [], direction: 'right' },
 };
 
@@ -46,7 +50,7 @@ interface Disposition {
 
 export const useDisposition = create<Disposition>((set, get) => ({
   api: null,
-  visibles: PANNEAUX.filter((p) => p !== 'ia'),
+  visibles: PANNEAUX.filter((p) => !SUR_DEMANDE.has(p)),
 
   brancher: (api) => {
     set({ api });
@@ -72,11 +76,11 @@ export const useDisposition = create<Disposition>((set, get) => ({
     if (!api) return;
     const present = api.getPanel(p);
     if (present) return present.api.setActive();
-    const { avec, direction } = VOISINS[p];
+    const { avec, direction, aCote } = VOISINS[p];
     const voisin = avec.find((v) => api.getPanel(v));
     api.addPanel({
-      id: p, component: p, renderer: p === 'resultat' ? 'onlyWhenVisible' : 'always',
-      ...(voisin ? { position: { referencePanel: voisin } } : { position: { direction } }),
+      id: p, component: p, renderer: p === 'resultat' || p === 'graphique' ? 'onlyWhenVisible' : 'always',
+      ...(voisin ? { position: { referencePanel: voisin, ...(aCote ? { direction: 'right' as const } : {}) } } : { position: { direction } }),
       ...(p === 'ia' ? { initialWidth: Math.round(LARGEUR_IA * usePreferences.getState().zoom) } : {}),
     });
   },
