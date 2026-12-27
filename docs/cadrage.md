@@ -16,6 +16,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Écrans | Ordinateur seulement |
 | Langues | Français et anglais |
 | Thèmes | Clair et sombre, selon le système, avec un bouton pour forcer |
+| Zoom | De 50 à 200 % pour tout l'affichage, retenu dans le navigateur. Les blocs, le wireframe et le schéma gardent en plus leur propre échelle |
 
 ## Les moteurs
 
