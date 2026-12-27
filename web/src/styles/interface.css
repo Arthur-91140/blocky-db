@@ -109,6 +109,7 @@
   font-size: 13px;
 }
 
+.entete-base,
 .entete-compte {
   max-width: 190px;
   overflow: hidden;
@@ -579,6 +580,165 @@
 
 .profils strong {
   font-weight: 600;
+}
+
+/* Import */
+
+.depot {
+  display: grid;
+  place-items: center;
+  min-height: 130px;
+  border: 1px dashed var(--fil);
+  border-radius: var(--rayon);
+  background: var(--plan);
+}
+
+.depot[data-survol='true'] {
+  border-style: solid;
+  border-color: var(--texte);
+  background: var(--survol);
+}
+
+.envoi {
+  display: grid;
+  gap: 8px;
+  padding: 24px 0;
+}
+
+.envoi progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  background: var(--ligne);
+}
+
+.envoi progress::-webkit-progress-bar {
+  background: var(--ligne);
+}
+
+.envoi progress::-webkit-progress-value {
+  background: var(--texte);
+}
+
+.envoi progress::-moz-progress-bar {
+  background: var(--texte);
+}
+
+.feuille {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.feuille + .feuille {
+  padding-top: 12px;
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.feuille input[type='checkbox'],
+.choix input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--texte);
+}
+
+.feuille-tete {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.feuille-tete label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feuille-titres {
+  margin-left: auto;
+}
+
+.feuille-cadre {
+  overflow: auto;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+}
+
+.feuille-cadre table {
+  min-width: 100%;
+  border-collapse: collapse;
+}
+
+.feuille-cadre th {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ligne);
+  background: var(--plan);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.feuille-cadre th > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.feuille-cadre th .champ {
+  height: 26px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.feuille-cadre select {
+  margin: 4px 0 0 20px;
+  padding: 1px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--texte-doux);
+  font-size: 13px;
+}
+
+.feuille-cadre select option {
+  background: var(--fond);
+  color: var(--texte);
+}
+
+.feuille-cadre td {
+  max-width: 280px;
+  padding: 3px 8px 3px 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feuille-cadre td[data-numerique='true'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.feuille-cadre [data-garder='false'] {
+  color: var(--texte-doux);
+  opacity: 0.55;
+}
+
+.choix {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choix legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+
+.choix label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Message bref */
