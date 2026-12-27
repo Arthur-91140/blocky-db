@@ -118,6 +118,16 @@ export interface BaseImportee {
   creeLe: number;
 }
 
+/** Lien partagé, tel que la liste du compte le montre. */
+export interface LienPartage {
+  cle: string;
+  titre: string;
+  dashboard: boolean;
+  /** Vrai si des données partent avec lui. */
+  photo: boolean;
+  creeLe: number;
+}
+
 /** Connexion à un serveur PostgreSQL. */
 export interface Connexion {
   id: string;
@@ -444,10 +454,18 @@ export class Magasin {
     return (this.db.prepare('SELECT contenu FROM partages WHERE cle = ?').get(cle) as { contenu: string } | undefined)?.contenu ?? null;
   }
 
-  partagesDe(utilisateur: string): { cle: string; contenu: string; creeLe: number }[] {
-    return (this.db.prepare('SELECT cle, contenu, cree_le FROM partages WHERE utilisateur = ? ORDER BY cree_le DESC').all(utilisateur) as {
-      cle: string; contenu: string; cree_le: number;
-    }[]).map((l) => ({ cle: l.cle, contenu: l.contenu, creeLe: l.cree_le }));
+  /** Liens d'un compte. Une photo peut peser lourd : elle reste dans la base. */
+  partagesDe(utilisateur: string): LienPartage[] {
+    return (this.db
+      .prepare(`SELECT cle, contenu ->> '$.titre' AS titre, contenu ->> '$.genre' AS genre, json_type(contenu, '$.photo') IS NOT NULL AS photo, cree_le
+        FROM partages WHERE utilisateur = ? ORDER BY cree_le DESC`)
+      .all(utilisateur) as { cle: string; titre: string; genre: string | null; photo: number; cree_le: number }[])
+      .map((l) => ({ cle: l.cle, titre: l.titre, dashboard: l.genre === 'dashboard', photo: l.photo === 1, creeLe: l.cree_le }));
+  }
+
+  /** Place prise par tous les liens d'un compte, en octets. */
+  poidsDesPartages(utilisateur: string): number {
+    return (this.db.prepare('SELECT COALESCE(SUM(octet_length(contenu)), 0) AS n FROM partages WHERE utilisateur = ?').get(utilisateur) as { n: number }).n;
   }
 
   oublierPartage(cle: string, utilisateur: string): boolean {
