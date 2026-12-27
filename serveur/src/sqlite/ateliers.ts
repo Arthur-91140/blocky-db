@@ -23,6 +23,8 @@ const CODE = EN_SOURCES ? path.resolve(ICI, '../../..') : ICI;
 interface Travail {
   commande: Commande;
   delai: number;
+  /** Pour qui l'on travaille. null pour le serveur lui-même. */
+  qui: string | null;
   reussir: (r: never) => void;
   echouer: (e: Error) => void;
 }
@@ -50,6 +52,8 @@ export interface OptionsAteliers {
 
 const MEMOIRE_MAX = 256 * 1024 * 1024;
 const RONDE = 50;
+/** Demandes d'une même personne qui peuvent attendre leur tour. */
+const ATTENTE_PAR_PERSONNE = 20;
 /** Un processus qui meurt plus tôt que cela n'a sans doute pas réussi à démarrer. */
 const DEMARRAGE = 1000;
 
@@ -65,12 +69,17 @@ function memoireDe(pid: number | undefined): number {
 export class Ateliers {
   private readonly postes: Poste[] = [];
   private readonly file: Travail[] = [];
+  /** Dernier tour de chaque personne qui a encore du travail ici. */
+  private readonly tours = new Map<string, number>();
   private readonly options: OptionsAteliers;
+  /** Processus qu'une même personne peut occuper. Il en reste toujours un pour les autres, sauf s'il n'y en a qu'un. */
+  private readonly parPersonne: number;
   private numero = 0;
   private arrete = false;
 
   constructor(options: OptionsAteliers) {
     this.options = options;
+    this.parPersonne = Math.max(1, options.nombre - 1);
     for (let k = 0; k < options.nombre; k++) this.postes.push(this.embaucher());
   }
 
@@ -106,7 +115,29 @@ export class Ateliers {
     if (poste.minuterie) clearTimeout(poste.minuterie);
     if (poste.ronde) clearInterval(poste.ronde);
     poste.travail = poste.minuterie = poste.ronde = null;
+    if (travail) this.quitter(travail.qui);
     return travail;
+  }
+
+  private occupes(qui: string): number {
+    return this.postes.filter((p) => p.travail?.qui === qui).length;
+  }
+
+  /** Oublie le tour d'une personne qui n'a plus rien ici. */
+  private quitter(qui: string | null): void {
+    if (qui !== null && this.occupes(qui) === 0 && !this.file.some((t) => t.qui === qui)) this.tours.delete(qui);
+  }
+
+  /** Chacun son tour : la personne servie il y a le plus longtemps passe d'abord, puis l'ordre d'arrivée. */
+  private suivant(): Travail | undefined {
+    let choisi: Travail | undefined;
+    let tour = Infinity;
+    for (const t of this.file) {
+      const sien = t.qui === null ? -1 : (this.tours.get(t.qui) ?? 0);
+      if (sien < tour && (t.qui === null || this.occupes(t.qui) < this.parPersonne)) [choisi, tour] = [t, sien];
+    }
+    if (choisi) this.file.splice(this.file.indexOf(choisi), 1);
+    return choisi;
   }
 
   private terminer(poste: Poste, r: Retour): void {
@@ -129,10 +160,11 @@ export class Ateliers {
   private avancer(): void {
     for (const poste of this.postes) {
       if (poste.travail || poste.absent) continue;
-      const travail = this.file.shift();
+      const travail = this.suivant();
       if (!travail) return;
-      const { delai } = travail;
+      const { delai, qui } = travail;
       poste.travail = travail;
+      if (qui !== null) this.tours.set(qui, ++this.numero);
       poste.minuterie = setTimeout(() => this.renvoyer(poste, new ErreurMoteur('delai', `timeout after ${delai} ms`, { delai })), delai);
       poste.ronde = setInterval(() => {
         if (memoireDe(poste.processus.pid) > (this.options.memoireMax ?? MEMOIRE_MAX)) {
@@ -143,12 +175,13 @@ export class Ateliers {
     }
   }
 
-  lancer<C extends Commande>(commande: C, delai: number): Promise<ReponseA<C>> {
-    if (this.file.length >= (this.options.attenteMax ?? 60)) {
+  lancer<C extends Commande>(commande: C, delai: number, qui: string | null = null): Promise<ReponseA<C>> {
+    const siennes = qui === null ? 0 : this.file.filter((t) => t.qui === qui).length;
+    if (this.file.length >= (this.options.attenteMax ?? 60) || siennes >= ATTENTE_PAR_PERSONNE) {
       return Promise.reject(new ErreurMoteur('surcharge', 'queue full'));
     }
     return new Promise((reussir, echouer) => {
-      this.file.push({ commande, delai, reussir, echouer });
+      this.file.push({ commande, delai, qui, reussir, echouer });
       this.avancer();
     });
   }
