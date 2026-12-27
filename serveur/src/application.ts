@@ -149,7 +149,8 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
     if (connu?.prolongee) {
       reponse.setCookie('session', jeton!, { path: '/', httpOnly: true, sameSite: 'lax', secure: securise, maxAge: DUREE_SESSION / 1000 });
     }
-    r.visiteur = { essai, langue: langueDe(r), utilisateur: connu?.utilisateur ?? null, session: connu ? empreinteJeton(jeton!) : null };
+    const utilisateur = connu?.utilisateur ?? null;
+    r.visiteur = { essai, langue: langueDe(r), utilisateur, session: connu ? empreinteJeton(jeton!) : null, qui: utilisateur?.id ?? r.ip };
   });
 
   app.addHook('onSend', async (r, reponse) => {

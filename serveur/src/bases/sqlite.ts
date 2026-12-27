@@ -10,6 +10,8 @@ import { preparer } from './script.ts';
 export interface Limites {
   octets: number;
   delai: number;
+  /** Pour qui l'on travaille : les exécutions se partagent entre les personnes. */
+  qui: string;
 }
 
 export interface CibleSqlite {
@@ -57,7 +59,7 @@ export class MoteurSqlite {
     if (!script.ecrit && !script.gereSesTransactions) {
       const fichier = await cible.lecture();
       try {
-        const { resultats } = await this.ateliers.lancer({ ...commande, fichier, ecriture: false, atomique: false }, limites.delai);
+        const { resultats } = await this.ateliers.lancer({ ...commande, fichier, ecriture: false, atomique: false }, limites.delai, limites.qui);
         return { resultats, ecrit: false, annulables: await this.fichiers.combienDInstantanes(fichier) };
       } catch (e) {
         // Une écriture prise pour une lecture : on recommence avec les précautions d'usage
@@ -66,7 +68,7 @@ export class MoteurSqlite {
     }
 
     const fichier = await cible.ecriture();
-    const ecrire = () => this.ateliers.lancer({ ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions }, limites.delai);
+    const ecrire = () => this.ateliers.lancer({ ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions }, limites.delai, limites.qui);
     // Un script qui valide lui-même en cours de route a pu écrire avant d'échouer
     const { resultats } = await this.ecrire(fichier, ecrire, script.gereSesTransactions);
     return { resultats, ecrit: true, annulables: await this.fichiers.combienDInstantanes(fichier) };
@@ -94,11 +96,11 @@ export class MoteurSqlite {
   /** Lève l'erreur du moteur si une instruction est incorrecte. */
   async valider(cible: CibleSqlite, sql: string, limites: Limites): Promise<void> {
     const instructions = preparer(sql, 'sqlite').instructions.map((i) => i.texte);
-    if (instructions.length) await this.ateliers.lancer({ action: 'valider', fichier: await cible.lecture(), instructions }, limites.delai);
+    if (instructions.length) await this.ateliers.lancer({ action: 'valider', fichier: await cible.lecture(), instructions }, limites.delai, limites.qui);
   }
 
   async schema(cible: CibleSqlite, limites: Limites): Promise<TableSchema[]> {
-    return (await this.ateliers.lancer({ action: 'schema', fichier: await cible.lecture() }, limites.delai)).tables;
+    return (await this.ateliers.lancer({ action: 'schema', fichier: await cible.lecture() }, limites.delai, limites.qui)).tables;
   }
 
   async annuler(cible: CibleSqlite): Promise<{ fait: boolean; annulables: number }> {

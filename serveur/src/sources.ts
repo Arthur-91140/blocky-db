@@ -25,6 +25,8 @@ export interface Visiteur {
   utilisateur: Utilisateur | null;
   /** Repère de la session ouverte, null sans compte. */
   session: string | null;
+  /** Son compte ou, sans compte, son adresse IP : un cookie s'efface trop facilement. */
+  qui: string;
 }
 
 export interface Source {
@@ -87,7 +89,7 @@ export class Sources {
         }),
     };
     return {
-      ...this.surFichier(langue === 'fr' ? 'jeux_video.sqlite' : 'video_games.sqlite', cible, PROFIL_INVITE),
+      ...this.surFichier(langue === 'fr' ? 'jeux_video.sqlite' : 'video_games.sqlite', cible, { ...PROFIL_INVITE, qui: v.qui }),
       reinitialiser: () => this.fichiers.exclusif(copie, () => this.fichiers.supprimer(copie)),
     };
   }
@@ -96,7 +98,7 @@ export class Sources {
     const b = this.magasin.base(id, u.id);
     if (!b) throw new Refus(404, 'source_inconnue');
     const fichier = async () => this.fichiers.base(b.id);
-    const s = this.surFichier(b.nom, { lecture: fichier, ecriture: fichier }, PROFILS[u.profil]);
+    const s = this.surFichier(b.nom, { lecture: fichier, ecriture: fichier }, { ...PROFILS[u.profil], qui: u.id });
     return {
       ...s,
       executer: async (sql, plafonds) => {

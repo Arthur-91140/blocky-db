@@ -67,16 +67,16 @@ export class Importees {
 
       if (genre === 'csv' || genre === 'xlsx') {
         const tableau: FichierTableau = { depot, format: genre, nom: nomFichier };
-        const { feuilles } = await this.ateliers.lancer({ action: 'decrire', tableau, langue }, PATIENCE);
+        const { feuilles } = await this.ateliers.lancer({ action: 'decrire', tableau, langue }, PATIENCE, u.id);
         this.attentes.set(u.id, { id, tableau, quand: Date.now() });
         garder = true;
         return { genre: 'tableau', depot: id, feuilles };
       }
       const base = await this.creer(u, path.basename(nomFichier, path.extname(nomFichier)), async (fichier) => {
-        if (genre === 'sql') await this.ateliers.lancer({ action: 'script', fichier, script: depot, tailleMax: octets }, PATIENCE);
+        if (genre === 'sql') await this.ateliers.lancer({ action: 'script', fichier, script: depot, tailleMax: octets }, PATIENCE, u.id);
         else {
           await this.fichiers.copier(depot, fichier);
-          await this.ateliers.lancer({ action: 'verifier', fichier }, PATIENCE);
+          await this.ateliers.lancer({ action: 'verifier', fichier }, PATIENCE, u.id);
         }
       });
       return { genre: 'base', base };
@@ -92,7 +92,7 @@ export class Importees {
     const attente = this.attentes.get(u.id);
     if (attente?.id !== depot) throw new Refus(410, 'depot_perime');
     const dans = (fichier: string) =>
-      this.ateliers.lancer({ action: 'verser', fichier, tableau: attente.tableau, tables, tailleMax: PROFILS[u.profil].octets }, PATIENCE);
+      this.ateliers.lancer({ action: 'verser', fichier, tableau: attente.tableau, tables, tailleMax: PROFILS[u.profil].octets }, PATIENCE, u.id);
     let base: BaseImportee;
     if ('base' in vers) {
       const connue = this.magasin.base(vers.base, u.id);
