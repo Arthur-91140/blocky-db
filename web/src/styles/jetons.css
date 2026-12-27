@@ -1,0 +1,82 @@
+/*
+ * Couleurs, polices et mesures, nommées par leur rôle.
+ * La couleur est réservée aux clauses SQL. Elle a le même sens dans les blocs,
+ * le wireframe et l'éditeur de code ; le reste de l'interface est neutre.
+ */
+
+:root {
+  --police: 'Atkinson Hyperlegible Next Variable', Verdana, sans-serif;
+  --police-code: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace;
+  --rayon: 3px;
+  --h-barre: 34px;
+
+  --fond: #ffffff;
+  --plan: #f7f8f8;
+  --survol: #eff1f1;
+  --ligne: #d6dada;
+  --ligne-douce: #e9ecec;
+  --texte: #15191a;
+  --texte-doux: #5b6466;
+  --champ: #ffffff;
+  --action: #15191a;
+  --action-survol: #343b3c;
+  --action-encre: #ffffff;
+  --fil: #7c8688;
+  --erreur: #ad2d27;
+  --erreur-fond: #fdeeed;
+  --voile: rgb(21 25 26 / 0.35);
+
+  --bloc-select: #1f5fbf;
+  --bloc-source: #1b7a4b;
+  --bloc-filtre: #b4540a;
+  --bloc-groupe: #a3307a;
+  --bloc-tri: #0e7486;
+  --bloc-calcul: #5a6568;
+  --bloc-ecrit: #bd332c;
+  --bloc-libre: #e1e5e5;
+  --bloc-libre-bord: #c5cccc;
+  --bloc-libre-encre: #15191a;
+
+  --code-select: #1a55ad;
+  --code-source: #176a41;
+  --code-filtre: #a34b08;
+  --code-groupe: #962b70;
+  --code-tri: #0c6676;
+  --code-calcul: #4d575a;
+  --code-ecrit: #ad2d27;
+
+  color-scheme: light;
+}
+
+:root[data-theme='sombre'] {
+  --fond: #16191a;
+  --plan: #1c2021;
+  --survol: #23292a;
+  --ligne: #343b3c;
+  --ligne-douce: #272d2e;
+  --texte: #e8ebeb;
+  --texte-doux: #9aa5a7;
+  --champ: #101314;
+  --action: #e8ebeb;
+  --action-survol: #ffffff;
+  --action-encre: #15191a;
+  --fil: #7f8b8d;
+  --erreur: #f58d86;
+  --erreur-fond: #351b1a;
+  --voile: rgb(0 0 0 / 0.55);
+
+  --bloc-select: #2563c4;
+  --bloc-libre: #343b3c;
+  --bloc-libre-bord: #4a5354;
+  --bloc-libre-encre: #e8ebeb;
+
+  --code-select: #86b4f7;
+  --code-source: #6ecb98;
+  --code-filtre: #f0a463;
+  --code-groupe: #ef95cd;
+  --code-tri: #6ac9da;
+  --code-calcul: #b3bfc1;
+  --code-ecrit: #f58d86;
+
+  color-scheme: dark;
+}
