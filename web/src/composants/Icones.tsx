@@ -56,6 +56,12 @@ export const Plus = () => (
   </svg>
 );
 
+export const Horloge = () => (
+  <svg {...commun} width="15" height="15" viewBox="0 0 16 16">
+    <path d="M2.6 5.2a6 6 0 1 1-.6 2.8M2.2 2v3.4h3.4M8 4.8V8l2.3 1.6" />
+  </svg>
+);
+
 export const Cocher = () => (
   <svg {...commun} width="11" height="9" viewBox="0 0 11 9">
     <path d="M1 4.5l3 3L10 1" />

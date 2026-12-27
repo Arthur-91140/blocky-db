@@ -228,13 +228,15 @@ export const useDiscussion = () => {
   return { cle, echanges: discussions[cle] ?? null, attente: attentes[cle] ?? null, faute: fautes[cle] ?? null };
 };
 
-/** Fermer une requête efface sa discussion : on ne pourrait plus la retrouver. */
+/** Interrompt la réponse attendue pour une requête, s'il y en a une. */
+export const arreterLaDemande = (requete: string): void => useIa.getState().attentes[cleDe(ici().source, requete)]?.arret.abort();
+
+/** Efface la discussion d'une requête qu'on ne pourra plus retrouver. */
 export function oublierLaDiscussion(requete: string): void {
   const { source } = ici();
   const cle = cleDe(source, requete);
-  const { attentes, discussions } = useIa.getState();
-  attentes[cle]?.arret.abort();
-  useIa.setState({ discussions: sans(discussions, cle) });
+  arreterLaDemande(requete);
+  useIa.setState({ discussions: sans(useIa.getState().discussions, cle) });
   if (useCompte.getState().compte) void demander('DELETE', url(source, requete)).catch(() => undefined);
 }
 
