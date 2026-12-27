@@ -27,6 +27,15 @@ export function ecrireLocal(cle: string, valeur: string | null): void {
   }
 }
 
+/** Efface tout ce qui commence par ce préfixe. */
+export function oublierLocal(prefixe: string): void {
+  try {
+    for (const cle of Object.keys(localStorage)) if (cle.startsWith(prefixe)) localStorage.removeItem(cle);
+  } catch {
+    // Rien n'a pu être gardé : rien à effacer
+  }
+}
+
 const systeme = matchMedia('(prefers-color-scheme: dark)');
 
 function langueInitiale(): Langue {
