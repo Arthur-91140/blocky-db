@@ -39,7 +39,7 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
 
   app.get<AvecSource>('/api/sources/:source/schema', { schema: { params: parametres } }, async (r) => {
     const s = await trouver(r);
-    return { dialecte: s.dialecte, nom: s.nom, tables: await s.schema() };
+    return { dialecte: s.dialecte, nom: s.nom, tables: await s.schema(), annulables: await s.annulables() };
   });
 
   app.post<AvecSource & { Body: { sql: string; lignes?: number } }>(

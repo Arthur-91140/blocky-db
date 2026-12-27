@@ -21,8 +21,6 @@ export interface AConfirmer {
 interface Executions {
   parOnglet: Record<string, Execution>;
   aConfirmer: AConfirmer | null;
-  /** Écritures sur lesquelles on peut revenir. */
-  annulables: number;
   message: string | null;
 
   /** Lance le texte donné, ou toute la requête en cours. Demande confirmation si elle est risquée. */
@@ -66,7 +64,6 @@ export const useExecutions = create<Executions>((set, get) => {
       // On montre d'abord le dernier résultat qui a un tableau
       const rang = Math.max(bilan.resultats.findLastIndex((r) => r.colonnes.length > 0), 0);
       noter(id, { etat: 'fait', sql, bilan, rang });
-      set({ annulables: bilan.annulables });
       if (bilan.ecrit) void useSources.getState().relire();
     } catch (e) {
       noter(id, { etat: 'erreur', sql, erreur: enErreurApi(e) });
@@ -76,7 +73,6 @@ export const useExecutions = create<Executions>((set, get) => {
   return {
     parOnglet: {},
     aConfirmer: null,
-    annulables: 0,
     message: null,
 
     lancer: async (texte) => {
@@ -109,10 +105,10 @@ export const useExecutions = create<Executions>((set, get) => {
     },
 
     revenirEnArriere: async () => {
-      const r = await demander<{ fait: boolean; annulables: number }>('POST', adresse(useSources.getState().cle, 'annuler'));
-      set({ annulables: r.annulables });
-      if (r.fait) void useSources.getState().relire();
-      return r.fait;
+      const { cle, relire } = useSources.getState();
+      const { fait } = await demander<{ fait: boolean }>('POST', adresse(cle, 'annuler'));
+      await relire();
+      return fait;
     },
   };
 });
