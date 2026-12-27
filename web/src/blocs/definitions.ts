@@ -43,11 +43,13 @@ export function remodeler(bloc: Blockly.BlockSvg, modifier: (e: EtatComplet) => 
   bloc.dispose(false);
   const neuf = Blockly.serialization.blocks.appendInternal(etat, workspace, parent ? { parentConnection: parent } : {}) as Blockly.BlockSvg;
   Blockly.Events.setGroup(groupe);
-  Blockly.common.setSelected(neuf);
-  if (ouvrir) {
-    // Ouvre tout de suite le champ qui vient d'apparaître
+  if ('getSvgRoot' in neuf) {
     void Blockly.renderManagement.finishQueuedRenders().then(() => {
       if (neuf.isDisposed()) return;
+      // Supprimer l'ancien bloc a donné la main à son voisin : on la reprend
+      Blockly.getFocusManager().focusNode(neuf);
+      if (!ouvrir) return;
+      // Ouvre tout de suite le champ qui vient d'apparaître
       const champ = neuf.getField(ouvrir) ?? neuf.getInputTargetBlock(ouvrir)?.getField('V') ?? neuf.getInputTargetBlock(ouvrir)?.getInputTargetBlock('A')?.getField('V');
       champ?.showEditor();
     });
