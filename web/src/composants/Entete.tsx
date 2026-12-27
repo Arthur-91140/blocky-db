@@ -1,16 +1,14 @@
-import { demander, telecharger } from '../api.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
 import type { Langue, Theme } from '../etat/preferences.ts';
 import { useCompte } from '../etat/compte.ts';
-import { adresse, useSources } from '../etat/sources.ts';
 import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
 import { Lune, Marque, Soleil } from './Icones.tsx';
 import { Menu } from './Menu.tsx';
+import { MenuBases } from './MenuBases.tsx';
 
 export function Entete() {
   const t = useTextes();
   const { langue, theme, sombre, changerLangue, changerTheme } = usePreferences();
-  const { cle, nom, relire } = useSources();
   const { visibles, basculer, reinitialiser } = useDisposition();
   const { compte, pret, ouvrir, sortir } = useCompte();
 
@@ -23,21 +21,7 @@ export function Entete() {
         <Marque />
         blocky-db
       </a>
-      <Menu
-        etiquette={t.entete.choisirBase}
-        entrees={[
-          { texte: t.entete.exemple, choisie: cle === 'exemple', faire: () => void useSources.getState().choisir('exemple') },
-          { genre: 'filet' },
-          { texte: t.entete.telecharger, faire: () => void telecharger(adresse(cle, 'fichier')) },
-          {
-            texte: t.entete.reinitialiser,
-            faire: () => void demander('POST', adresse(cle, 'reinitialiser')).then(relire),
-          },
-        ]}
-      >
-        {nom || t.commun.chargement}
-      </Menu>
-      {cle === 'exemple' && <span className="doux entete-note">{t.entete.exemple}</span>}
+      <MenuBases />
       <span className="pousse" />
       <Menu
         cote="droite"
