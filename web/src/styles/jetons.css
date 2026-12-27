@@ -2,8 +2,9 @@
  * Couleurs, polices et mesures, nommées par leur rôle.
  * La couleur est réservée aux clauses SQL. Elle a le même sens dans les blocs,
  * le wireframe, l'éditeur de code et le logo ; le reste de l'interface est neutre.
- * Les aplats (--bloc-*) sont ceux de la démonstration du site de Blockly, les
- * mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
+ * Les aplats (--bloc-*) sont ceux de la démonstration du site de Blockly, sauf
+ * le jaune, adouci pour ne pas être deux fois plus vif que ses voisins. Ils sont
+ * les mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
  * écrire sur le fond du site, ils ont une version pour le texte (--code-*).
  */
 
@@ -32,7 +33,7 @@
 
   --bloc-select: #2196f3;
   --bloc-source: #a5d6a7;
-  --bloc-filtre: #ffca28;
+  --bloc-filtre: #f0d078;
   --bloc-groupe: #d1c4e9;
   --bloc-tri: #4db6ac;
   --bloc-calcul: #d7ccc8;
@@ -70,7 +71,7 @@
 
   --code-select: #7cc0f8;
   --code-source: #a5d6a7;
-  --code-filtre: #ffca28;
+  --code-filtre: #f0d078;
   --code-groupe: #c4b2ea;
   --code-tri: #63c5bb;
   --code-calcul: #cdbdb6;
