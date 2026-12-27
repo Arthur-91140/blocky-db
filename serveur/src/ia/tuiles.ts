@@ -4,7 +4,8 @@ import { COLONNES, NOM_VARIABLE, TUILES_MAX, estObjet } from '@blocky-db/graphiq
 import type { Graphique, Tuile, Variable } from '@blocky-db/graphiques';
 import { preparer } from '../bases/script.ts';
 import type { Source } from '../sources.ts';
-import { GUIDE, lireGraphiqueDe, reprocher } from './graphiques.ts';
+import type { Langue } from '../exemple/generer.ts';
+import { GUIDE, REPROCHES, lireGraphiqueDe, reprocher } from './graphiques.ts';
 import { verifier } from './verification.ts';
 import type { EtatRequete } from './verification.ts';
 
@@ -92,16 +93,16 @@ export function lireTuiles(x: unknown, connues: readonly TuileConnue[]): TuilesP
 }
 
 /** Une tuile se relit à chaque ouverture : elle ne peut être qu'une lecture. */
-async function controler(source: Source, sql: string): Promise<{ etat: EtatRequete; erreur: string | null }> {
+async function controler(source: Source, sql: string, langue: Langue): Promise<{ etat: EtatRequete; erreur: string | null }> {
   const { instructions } = preparer(sql, source.dialecte);
   if (instructions.length !== 1 || instructions[0]!.nature !== 'lecture' || !/^(?:\s|\()*(?:select|with|values|table)\b/i.test(instructions[0]!.texte)) {
-    return { etat: 'refusee', erreur: 'une tuile ne prend qu’un seul SELECT, qui ne modifie rien' };
+    return { etat: 'refusee', erreur: REPROCHES[langue].lecture };
   }
   return verifier(source, sql);
 }
 
 /** Contrôle chaque tuile sans l'exécuter, et rend la liste de ce qui ne va pas. */
-export async function verifierLesTuiles(source: Source, p: TuilesProposees): Promise<{ proposees: TuilesProposees; refus: string | null }> {
+export async function verifierLesTuiles(source: Source, p: TuilesProposees, langue: Langue): Promise<{ proposees: TuilesProposees; refus: string | null }> {
   const refus: string[] = [];
   const tuiles: TuileProposee[] = [];
   for (const t of p.tuiles) {
@@ -109,9 +110,9 @@ export async function verifierLesTuiles(source: Source, p: TuilesProposees): Pro
       tuiles.push(t);
       continue;
     }
-    let { etat, erreur } = await controler(source, t.sql);
+    let { etat, erreur } = await controler(source, t.sql, langue);
     if (etat === 'verifiee' && t.graphique) {
-      erreur = await reprocher(source, t.sql, t.graphique);
+      erreur = await reprocher(source, t.sql, t.graphique, langue);
       if (erreur) etat = 'refusee';
     }
     if (erreur) refus.push(`Tuile « ${t.titre} » : ${erreur}`);
@@ -119,7 +120,7 @@ export async function verifierLesTuiles(source: Source, p: TuilesProposees): Pro
   }
   const variables: VariableProposee[] = [];
   for (const v of p.variables) {
-    const { erreur } = v.choix ? await controler(source, v.choix) : { erreur: null };
+    const { erreur } = v.choix ? await controler(source, v.choix, langue) : { erreur: null };
     if (erreur) refus.push(`Choix de la variable « ${v.nom} » : ${erreur}`);
     else variables.push(v);
   }

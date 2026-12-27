@@ -141,11 +141,10 @@ export class Assistant {
    * tire d'une réponse et ce qu'on lui reproche, ou null si elle ne répond plus à la question.
    */
   private async converser<T>(
-    { acces, modele, consigne, tours, abandon }: { acces: ReturnType<ClesIa['acces']>; modele: string; consigne: string; tours: Tour[]; abandon: AbortSignal },
+    { acces, modele, consigne, tours, abandon, debut }: { acces: ReturnType<ClesIa['acces']>; modele: string; consigne: string; tours: Tour[]; abandon: AbortSignal; debut: number },
     lire: (brute: string, correction: boolean) => Promise<{ valeur: T; refus: string | null } | null>,
   ): Promise<{ valeur: T; lus: number; ecrits: number }> {
-    const debut = Date.now();
-    const limite = AbortSignal.timeout(DELAI);
+    const limite = AbortSignal.timeout(Math.max(1000, DELAI - (Date.now() - debut)));
     const arret = AbortSignal.any([limite, abandon]);
     let lus = 0;
     let ecrits = 0;
@@ -192,6 +191,8 @@ export class Assistant {
     source: Source, cleSource: string, requete: string, d: DemandeIa, abandon: AbortSignal,
   ): Promise<Echange> {
     const acces = this.cles.acces(u, session, d.fournisseur);
+    // Lire la structure d'une base lointaine prend déjà du temps sur la réponse
+    const debut = Date.now();
     const consigne = ecrireLaConsigne(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
     const erreur = await this.erreurEnCours(source, d);
     const resultat = d.niveau === 'resultats' ? (d.resultat ?? null) : null;
@@ -201,7 +202,7 @@ export class Assistant {
     ];
 
     let attendue = false;
-    const { valeur, lus, ecrits } = await this.converser({ acces, modele: d.modele, consigne, tours, abandon }, async (brute, correction) => {
+    const { valeur, lus, ecrits } = await this.converser({ acces, modele: d.modele, consigne, tours, abandon, debut }, async (brute, correction) => {
       const lue = lireLaReponse(brute);
       const propose = lireGraphiqueDe(lue.graphique);
       if (correction ? attendue && lue.sql === null : !lue.texte && lue.sql === null && !propose && lue.questions.length === 0) return null;
@@ -210,8 +211,8 @@ export class Assistant {
       const refusee = verdict?.etat === 'refusee' ? `La base refuse cette requête : ${verdict.erreur}` : null;
       // Le graphique d'une requête fausse, ou d'une table qui n'existe pas encore, ne se vérifie pas
       const sql = lue.sql ?? d.sql;
-      const reproche = propose && sql.trim() && (!verdict || verdict.etat === 'verifiee') ? await reprocher(source, sansPointFinal(sql), propose) : null;
-      return { valeur: { ...lue, verdict, propose, reproche }, refus: refusee ?? (reproche && `Le graphique ne convient pas : ${reproche}.`) };
+      const reproche = propose && sql.trim() && (!verdict || verdict.etat === 'verifiee') ? await reprocher(source, sansPointFinal(sql), propose, langue) : null;
+      return { valeur: { ...lue, verdict, propose, reproche }, refus: refusee ?? (reproche && `Le graphique ne convient pas : ${reproche}`) };
     });
     const echange: Echange = {
       id: randomUUID(), quand: Date.now(), demande: d.demande, texte: valeur.texte, questions: valeur.questions,
@@ -229,6 +230,8 @@ export class Assistant {
     source: Source, cleSource: string, dashboard: string, d: DemandeDashboard, abandon: AbortSignal,
   ): Promise<Echange> {
     const acces = this.cles.acces(u, session, d.fournisseur);
+    // Lire la structure d'une base lointaine prend déjà du temps sur la réponse
+    const debut = Date.now();
     const consigne = ecrireLaConsigneDuDashboard(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
     const tuile = d.visee && d.tuiles.find((t) => t.id === d.visee!.id);
     const visee = tuile
@@ -248,12 +251,12 @@ export class Assistant {
       },
     ];
 
-    const { valeur, lus, ecrits } = await this.converser<ReponseLue & { proposees: TuilesProposees | null }>({ acces, modele: d.modele, consigne, tours, abandon }, async (brute, correction) => {
+    const { valeur, lus, ecrits } = await this.converser<ReponseLue & { proposees: TuilesProposees | null }>({ acces, modele: d.modele, consigne, tours, abandon, debut }, async (brute, correction) => {
       const lue = lireLaReponse(brute);
       const lues = lireTuiles(lue.dashboard, d.tuiles);
       if (correction ? !lues : !lue.texte && !lues && lue.questions.length === 0) return null;
       if (!lues) return { valeur: { ...lue, proposees: null }, refus: null };
-      const { proposees, refus } = await verifierLesTuiles(source, lues);
+      const { proposees, refus } = await verifierLesTuiles(source, lues, langue);
       return { valeur: { ...lue, proposees }, refus };
     });
     const echange: Echange = {
