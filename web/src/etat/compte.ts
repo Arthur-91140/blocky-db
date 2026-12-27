@@ -29,7 +29,8 @@ export type Fenetre =
   | { genre: 'renommer_base' | 'supprimer_base'; base: BaseImportee }
   | { genre: 'postgres'; id?: string }
   | { genre: 'mot_de_passe_pg' | 'supprimer_pg'; id: string }
-  | { genre: 'donnees' };
+  | { genre: 'donnees' }
+  | { genre: 'cles_ia' | 'modele_ia' };
 
 interface EtatCompte {
   compte: Compte | null;

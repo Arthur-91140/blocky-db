@@ -9,8 +9,13 @@
 }
 
 .editeur-sql-cadre {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+
+.editeur-sql-texte {
+  height: 100%;
 }
 
 .editeur-sql-note {

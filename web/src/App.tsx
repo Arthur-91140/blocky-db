@@ -15,6 +15,7 @@ import { ouvrirLesRequetes, usePartage } from './etat/partage.ts';
 import { textes, usePreferences } from './etat/preferences.ts';
 import { useSources } from './etat/sources.ts';
 import { surveillerLaSaisie } from './etat/validation.ts';
+import { FenetresIa } from './ia/Fenetres.tsx';
 import { FenetreImport } from './import/Fenetre.tsx';
 import { FenetrePartage } from './partage/Fenetre.tsx';
 import { FenetresPostgres } from './postgres/Fenetres.tsx';
@@ -83,6 +84,7 @@ export function App() {
       <FenetresCompte />
       <FenetresBases />
       <FenetresPostgres />
+      <FenetresIa />
       {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
       {fenetre?.genre === 'partage' && <FenetrePartage />}
       {annonce && <p className="annonce" role="status">{annonce}</p>}

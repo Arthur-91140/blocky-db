@@ -8,6 +8,7 @@ import { ActionsResultat, ResumeResultat } from '../resultats/Actions.tsx';
 import { Resultats } from '../resultats/Resultats.tsx';
 import { EditeurSql } from '../sql/EditeurSql.tsx';
 import { ActionsSql } from '../sql/Actions.tsx';
+import { ActionsIa, VueIa } from '../ia/Panneau.tsx';
 import { ActionsBlocs } from '../blocs/Actions.tsx';
 import { VueBlocs } from '../blocs/VueBlocs.tsx';
 import { ActionsWireframe } from '../wireframe/Actions.tsx';
@@ -24,9 +25,10 @@ const COMPOSANTS: Record<Panneau, FunctionComponent> = {
   schema: VueSchema,
   sql: EditeurSql,
   resultat: Resultats,
+  ia: VueIa,
 };
 
-const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = { blocs: ActionsBlocs, wireframe: ActionsWireframe, sql: ActionsSql, resultat: ActionsResultat };
+const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = { blocs: ActionsBlocs, wireframe: ActionsWireframe, sql: ActionsSql, resultat: ActionsResultat, ia: ActionsIa };
 const RESUMES: Partial<Record<Panneau, FunctionComponent>> = { resultat: ResumeResultat };
 
 function Titre({ api }: IDockviewPanelHeaderProps) {

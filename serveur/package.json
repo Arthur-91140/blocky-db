@@ -13,6 +13,7 @@
     "construire": "node construire.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fastify/cookie": "^11.1.6",
     "@fastify/multipart": "^10.1.10",
     "@fastify/rate-limit": "^11.3.1",

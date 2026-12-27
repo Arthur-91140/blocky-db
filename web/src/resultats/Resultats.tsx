@@ -2,8 +2,9 @@
 
 import type { Cellule, Resultat } from '@blocky-db/serveur/api';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useOnglet } from '../etat/documents.ts';
+import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
+import { corrigerAvecLIa } from '../etat/ia.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { expliquer } from '../langue/erreurs.ts';
@@ -110,7 +111,8 @@ export function Tableau({ resultat, serre = false }: { resultat: Resultat; serre
 }
 
 function Faute({ sql }: { sql: string }) {
-  const t = useTextes().erreurs;
+  const { erreurs: t, ia } = useTextes();
+  const lecture = useDocuments((d) => d.lecture);
   const execution = useExecution();
   const { dialecte, tables } = useSources();
   if (execution?.etat !== 'erreur') return null;
@@ -124,6 +126,9 @@ function Faute({ sql }: { sql: string }) {
           <summary>{t.origine}</summary>
           <pre>{e.origine}</pre>
         </details>
+      )}
+      {execution.erreur.code === 'moteur_sql' && !lecture && (
+        <button type="button" className="bouton cadre" onClick={() => corrigerAvecLIa(e.titre)}>{ia.corrigerBouton}</button>
       )}
     </div>
   );

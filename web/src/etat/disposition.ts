@@ -2,14 +2,16 @@
 
 import type { DockviewApi, SerializedDockview } from 'dockview-react';
 import { create } from 'zustand';
-import { ecrireLocal, lireLocal } from './preferences.ts';
+import { ecrireLocal, lireLocal, usePreferences } from './preferences.ts';
 
-export const PANNEAUX = ['blocs', 'wireframe', 'schema', 'sql', 'resultat'] as const;
+export const PANNEAUX = ['blocs', 'wireframe', 'schema', 'sql', 'resultat', 'ia'] as const;
 export type Panneau = (typeof PANNEAUX)[number];
 
 const CLE = 'disposition';
+/** Assez pour lire une requête sans trop prendre aux blocs. */
+const LARGEUR_IA = 382;
 
-/** Visuel et SQL côte à côte, résultat sur toute la largeur en dessous. */
+/** Visuel et SQL côte à côte, résultat sur toute la largeur en dessous. L'IA ne vient que si on l'appelle. */
 function poserOrigine(api: DockviewApi): void {
   api.clear();
   const { width, height } = api;
@@ -30,6 +32,7 @@ const VOISINS: Record<Panneau, { avec: Panneau[]; direction: 'left' | 'right' | 
   schema: { avec: ['blocs', 'wireframe'], direction: 'left' },
   sql: { avec: [], direction: 'right' },
   resultat: { avec: [], direction: 'below' },
+  ia: { avec: [], direction: 'right' },
 };
 
 interface Disposition {
@@ -43,7 +46,7 @@ interface Disposition {
 
 export const useDisposition = create<Disposition>((set, get) => ({
   api: null,
-  visibles: [...PANNEAUX],
+  visibles: PANNEAUX.filter((p) => p !== 'ia'),
 
   brancher: (api) => {
     set({ api });
@@ -74,6 +77,7 @@ export const useDisposition = create<Disposition>((set, get) => ({
     api.addPanel({
       id: p, component: p, renderer: p === 'resultat' ? 'onlyWhenVisible' : 'always',
       ...(voisin ? { position: { referencePanel: voisin } } : { position: { direction } }),
+      ...(p === 'ia' ? { initialWidth: Math.round(LARGEUR_IA * usePreferences.getState().zoom) } : {}),
     });
   },
 

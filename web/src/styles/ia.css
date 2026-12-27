@@ -1,0 +1,285 @@
+/* Bouton posé sur l'éditeur, et panneau de l'IA */
+
+.ia-bouton {
+  position: absolute;
+  z-index: 5;
+  right: 14px;
+  bottom: 14px;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+  font-weight: 600;
+  cursor: pointer;
+  zoom: var(--zoom);
+}
+
+.ia-bouton:hover {
+  border-color: var(--texte);
+}
+
+.ia {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  zoom: var(--zoom);
+}
+
+.ia-fil {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.ia-fil ol,
+.ia-echange {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.ia-fil ol {
+  gap: 18px;
+}
+
+.ia-echange > .cadre {
+  justify-self: start;
+}
+
+.ia-seul {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 12px;
+}
+
+.ia-accueil > p {
+  padding: 0 9px 4px;
+}
+
+.ia-accueil > .ia-note {
+  padding-top: 10px;
+}
+
+.ia-raccourci {
+  display: block;
+  width: 100%;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ia-raccourci:hover {
+  background: var(--survol);
+}
+
+.ia-raccourci:disabled {
+  background: none;
+  color: var(--texte-doux);
+  cursor: default;
+}
+
+.ia-raccourci small {
+  display: block;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.ia-question > span {
+  text-decoration: underline;
+  text-decoration-color: var(--fil);
+  text-underline-offset: 3px;
+}
+
+.ia-demande {
+  padding: 7px 10px;
+  border-radius: var(--rayon);
+  background: var(--survol);
+}
+
+.ia-demande,
+.ia-texte,
+.ia-origine {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ia-attente {
+  display: flex;
+  gap: 10px;
+}
+
+.ia-note {
+  font-size: 12.5px;
+}
+
+.ia-origine {
+  margin-top: 4px;
+  font: 13px/1.5 var(--police-code);
+}
+
+.ia-echange summary {
+  cursor: pointer;
+}
+
+/* Proposition */
+
+.ia-proposition {
+  min-width: 0;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+}
+
+.ia-proposition > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.ia-proposition > header > span {
+  font-size: 13px;
+}
+
+.ia-proposition > .ia-origine {
+  margin: 0;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.ia-code {
+  max-height: 420px;
+  overflow: auto;
+  padding: 6px 0;
+  font: 13px/19px var(--police-code);
+}
+
+.ia-ligne {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  min-height: 19px;
+  padding-right: 10px;
+}
+
+.ia-ligne code {
+  font: inherit;
+  white-space: pre;
+}
+
+.ia-ligne[data-genre='ajoutee'] {
+  background: var(--survol);
+}
+
+.ia-ligne[data-genre='retiree'] code {
+  opacity: 0.7;
+}
+
+.ia-ligne[data-genre='pli'] {
+  color: var(--texte-doux);
+}
+
+.ia-signe {
+  flex: none;
+  width: 26px;
+  font-weight: 600;
+  text-align: center;
+  user-select: none;
+}
+
+.ia-proposition > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px;
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.ia-proposition > footer > .ia-note {
+  margin-left: auto;
+  padding: 0 2px;
+}
+
+.ia-appliquee {
+  padding: 0 4px;
+  line-height: 28px;
+}
+
+/* Saisie. Ses menus s'ouvrent vers le haut, sur toute la largeur du panneau */
+
+.ia-saisie {
+  flex: none;
+  padding: 8px 10px;
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.ia-champ {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  max-height: 160px;
+  padding: 6px 9px;
+  field-sizing: content;
+  resize: none;
+}
+
+.ia-reglages {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+/* Dans un panneau étroit, le bouton passe à la ligne au lieu de sortir du cadre */
+.ia-reglages > .fort {
+  margin-left: auto;
+}
+
+.ia-modele {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ia-reglages .menu {
+  position: static;
+}
+
+.ia-reglages .menu-liste {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  max-width: none;
+}
+
+/* Fenêtre des clés */
+
+.ia-cles li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.ia-cles li:first-child {
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.ia-cles .doux {
+  flex: 1;
+}

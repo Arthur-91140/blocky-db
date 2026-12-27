@@ -3,6 +3,7 @@ import type { Langue, Theme } from '../etat/preferences.ts';
 import { useCompte } from '../etat/compte.ts';
 import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
 import { useOnglet } from '../etat/documents.ts';
+import { ouvrirLIa } from '../etat/ia.ts';
 import { usePartage } from '../etat/partage.ts';
 import { Lune, Marque, Soleil } from './Icones.tsx';
 import { Menu } from './Menu.tsx';
@@ -38,7 +39,10 @@ export function Entete() {
       <Menu
         cote="droite"
         entrees={[
-          ...PANNEAUX.map((p) => ({ texte: t.panneaux[p], choisie: visibles.includes(p), faire: () => basculer(p) })),
+          ...PANNEAUX.map((p) => ({
+            texte: t.panneaux[p], choisie: visibles.includes(p),
+            faire: p === 'ia' && !visibles.includes(p) ? ouvrirLIa : () => basculer(p),
+          })),
           { genre: 'filet' as const },
           { texte: t.entete.dispositionOrigine, faire: reinitialiser },
         ]}

@@ -16,8 +16,8 @@ export class ErreurApi extends Error {
   }
 }
 
-async function envoyer(methode: string, url: string, corps?: unknown): Promise<Response> {
-  const options: RequestInit = { method: methode, credentials: 'same-origin' };
+async function envoyer(methode: string, url: string, corps?: unknown, arret?: AbortSignal): Promise<Response> {
+  const options: RequestInit = { method: methode, credentials: 'same-origin', ...(arret ? { signal: arret } : {}) };
   if (corps instanceof FormData) options.body = corps;
   else if (corps !== undefined) {
     options.body = JSON.stringify(corps);
@@ -34,8 +34,8 @@ async function envoyer(methode: string, url: string, corps?: unknown): Promise<R
   throw new ErreurApi(reponse.status, refus ?? { code: reponse.status >= 500 ? 'interne' : 'introuvable', detail: {} });
 }
 
-export async function demander<T>(methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, corps?: unknown): Promise<T> {
-  const r = await envoyer(methode, url, corps);
+export async function demander<T>(methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, corps?: unknown, arret?: AbortSignal): Promise<T> {
+  const r = await envoyer(methode, url, corps, arret);
   return (r.status === 204 ? undefined : await r.json()) as T;
 }
 

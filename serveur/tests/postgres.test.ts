@@ -40,13 +40,21 @@ beforeAll(async () => {
   await new Promise((r) => ouverts.pop()!.close(r));
   pglite = new PGLiteSocketServer({ db, port, host: '127.0.0.1', maxConnections: 200 });
   await pglite.start();
-  s = await demarrer({ postgresLocal: true });
+  s = await demarrer({ postgresLocal: true }, { appelerIa });
 });
 afterAll(async () => {
   await s.fermer();
   await pglite.stop();
   for (const o of ouverts) o.close();
 });
+
+/** Dernière demande partie vers l'IA, qui répond toujours la même requête. */
+let demandeIa = '';
+const appelerIa: typeof fetch = async (url, o) => {
+  if (String(url).endsWith('/models')) return Response.json({ data: [] });
+  demandeIa = JSON.stringify(JSON.parse(String(o?.body)).messages.map((m: { content: string }) => m.content));
+  return Response.json({ choices: [{ message: { content: '```sql\nSELECT titre FROM jeux WHERE absent;\n```' }, finish_reason: 'stop' }] });
+};
 
 let rang = 0;
 const compte = () => inscrire(s, `pg${++rang}@exemple.fr`);
@@ -228,4 +236,16 @@ describe('serveur hostile', () => {
     const { id } = (await creer(n)).json().connexion;
     expect((await executer(n, id, 'SELECT 1')).resultats[0].lignes).toEqual([[1]]);
   });
+});
+
+it('donne à l’IA la structure et des valeurs, et vérifie sa requête sans l’exécuter', async () => {
+  const n = await compte();
+  const { id } = (await creer(n)).json().connexion;
+  await n.demander('PUT', '/api/ia/cles/openai', { cle: 'k', enregistrer: false });
+  const r = await n.envoyer(`/api/ia/discussions/pg:${id}/o`, { demande: 'Les titres', sql: '', fournisseur: 'openai', modele: 'm', niveau: 'valeurs' });
+  expect(r.statusCode).toBe(200);
+  expect(r.json().echange.proposition).toMatchObject({ etat: 'refusee', erreur: 'column "absent" does not exist' });
+  expect(demandeIa).toContain('Le moteur est PostgreSQL.');
+  expect(demandeIa).toContain('table interne.notes : a integer');
+  expect(demandeIa).toMatch(/studios\.nom : [^n]*A[^n]*B/);
 });
