@@ -10,3 +10,4 @@ export * from './schema.ts';
 export * from './analyse.ts';
 export * from './etapes.ts';
 export * from './operations.ts';
+export * from './variables.ts';

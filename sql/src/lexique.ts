@@ -47,6 +47,8 @@ export function decouperEnJetons(source: string, dialecte: Dialecte): Lexique {
   const commentaires: Commentaire[] = [];
   const pg = dialecte === 'postgres';
   let i = 0;
+  /** Crochets ouverts : dans `a[1:n]`, les deux points séparent deux bornes. */
+  let crochets = 0;
 
   const ajouter = (genre: GenreJeton, debut: number, fin: number, valeur?: string) => {
     const t = source.slice(debut, fin);
@@ -154,7 +156,7 @@ export function decouperEnJetons(source: string, dialecte: Dialecte): Lexique {
       }
     }
 
-    const parametre = (pg ? /^\$\d+/ : /^(?:\?\d*|[:@$][\p{L}_][\p{L}\p{N}_]*)/u).exec(source.slice(i, i + 80))?.[0];
+    const parametre = (pg ? (crochets > 0 ? /^\$\d+/ : /^(?:\$\d+|:[\p{L}_][\p{L}\p{N}_]*)/u) : /^(?:\?\d*|[:@$][\p{L}_][\p{L}\p{N}_]*)/u).exec(source.slice(i, i + 80))?.[0];
     if (parametre) {
       ajouter('parametre', i, i + parametre.length);
       continue;
@@ -187,6 +189,8 @@ export function decouperEnJetons(source: string, dialecte: Dialecte): Lexique {
         continue;
       }
       if ('(),.;[]:'.includes(c)) {
+        if (c === '[') crochets++;
+        else if (c === ']') crochets = Math.max(0, crochets - 1);
         ajouter('signe', i, i + 1);
         continue;
       }
