@@ -1,0 +1,393 @@
+.vue-blocs {
+  position: relative;
+  height: 100%;
+}
+
+.vue-blocs-cadre {
+  position: absolute;
+  inset: 0;
+}
+
+.vue-blocs-vide {
+  position: absolute;
+  inset: 0 0 0 118px;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+}
+
+.injectionDiv {
+  font-family: var(--police);
+}
+
+.blocklySvg.blocklySvg {
+  background: var(--plan);
+}
+
+.blocklyMainBackground {
+  stroke: none;
+}
+
+/* Palette */
+
+.blocklyToolbox.blocklyToolbox {
+  width: 118px;
+  padding: 10px 0 !important;
+  border-right: 1px solid var(--ligne-douce);
+  background: var(--fond);
+  color: var(--texte);
+  overflow-y: auto;
+}
+
+.blocklyToolboxCategory.blocklyToolboxCategory {
+  height: 25px;
+  margin: 0;
+  padding: 0 8px 0 12px !important;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.blocklyTreeRowContentContainer,
+.blocklyToolboxCategory > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.blocklyToolboxCategoryIcon.blocklyToolboxCategoryIcon {
+  flex: none;
+  visibility: visible;
+  width: 9px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--pastille);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texte) 14%, transparent);
+}
+
+.blocklyToolboxCategoryLabel.blocklyToolboxCategoryLabel {
+  color: var(--texte);
+  font: 400 13.5px/1.2 var(--police);
+}
+
+.blocklyToolboxCategory:hover,
+.blocklyToolboxSelected.blocklyToolboxSelected {
+  background: var(--survol) !important;
+}
+
+.blocklyToolboxSelected .blocklyToolboxCategoryLabel {
+  font-weight: 600;
+}
+
+.blocklyFlyoutBackground.blocklyFlyoutBackground {
+  fill: var(--fond);
+  fill-opacity: 1;
+  stroke: var(--ligne);
+}
+
+.blocklyFlyoutLabelText {
+  fill: var(--texte-doux) !important;
+  font: 400 13px var(--police) !important;
+}
+
+.blocklyScrollbarHandle.blocklyScrollbarHandle {
+  fill: var(--ligne);
+}
+
+.blocklyScrollbarBackground {
+  fill: none;
+}
+
+.blocklyFlyout .bloc-puce > .bloc-champ > rect {
+  stroke: var(--ligne);
+}
+
+/* Blocs */
+
+.blocklyPath {
+  stroke: var(--plan);
+  stroke-width: 2px;
+}
+
+.blocklyFlyout .blocklyPath {
+  stroke: var(--fond);
+}
+
+/* Un bloc dans un autre se pose à plat, sans liseré */
+.blocklyDraggable .blocklyDraggable:not(.blocklyStatementBlock) > .blocklyPath,
+.blocklyDraggable .bloc-puce > .blocklyPath {
+  stroke: none;
+}
+
+.bloc-puce > .blocklyPath {
+  fill: transparent !important;
+  stroke: none;
+}
+
+.blocklyDraggable .bloc-cadre.bloc-cadre > .blocklyPath {
+  stroke: rgb(255 255 255 / 0.5);
+  stroke-width: 1px;
+}
+
+.blocklyText {
+  fill: #ffffff;
+  font: 500 14px var(--police);
+}
+
+.bloc-titre {
+  font-weight: 700;
+}
+
+.bloc-mot {
+  font-weight: 500;
+}
+
+/* Champs blancs */
+
+.bloc-champ > rect {
+  fill: var(--champ);
+  stroke: none;
+}
+
+.bloc-champ > text,
+.bloc-champ > g > text {
+  fill: var(--texte);
+  font: 400 13px var(--police-code);
+}
+
+.bloc-champ {
+  cursor: pointer;
+}
+
+.bloc-champ:hover > rect {
+  stroke: color-mix(in srgb, var(--texte) 45%, transparent);
+  stroke-width: 1.5px;
+}
+
+.bloc-champ-sql,
+.blocklyInputField {
+  cursor: text;
+}
+
+.bloc-champ-vide > text {
+  fill: var(--texte-doux);
+}
+
+.bloc-fleche {
+  fill: none;
+  stroke: var(--texte);
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+/* Nom de fonction : un mot du bloc, mais qu'on peut changer */
+.bloc-champ-mot > rect {
+  fill: transparent;
+}
+
+.bloc-champ-mot > text {
+  fill: #ffffff;
+  font: 600 14px var(--police);
+}
+
+.bloc-champ-mot > .bloc-fleche {
+  stroke: #ffffff;
+}
+
+.bloc-champ-mot:hover > rect {
+  fill: rgb(255 255 255 / 0.16);
+  stroke: none;
+}
+
+/* Actions écrites dans les blocs */
+
+.bloc-bouton {
+  cursor: pointer;
+}
+
+.bloc-bouton > text {
+  fill: #ffffff;
+  font: 400 13px var(--police);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bloc-bouton:hover > text {
+  text-decoration-thickness: 2px;
+}
+
+.bloc-bouton-range {
+  display: none;
+}
+
+/* Les blocs de SQL libre et les sous-requêtes sont clairs : leur encre est sombre */
+.sql_instruction > .blocklyLabelField > text,
+.sql_sous_requete > .blocklyLabelField > text {
+  fill: var(--bloc-libre-encre);
+}
+
+/* États */
+
+.blocklyPathSelected {
+  display: none;
+}
+
+.blocklySelected > .blocklyPath,
+.bloc-choisi > .blocklyPath,
+.blocklyDraggable .blocklySelected.blocklySelected > .blocklyPath {
+  stroke: var(--texte) !important;
+  stroke-width: 2px !important;
+}
+
+.bloc-detache {
+  opacity: 0.45;
+}
+
+.blocklyDragging {
+  opacity: 0.85;
+}
+
+.blocklyInsertionMarker > .blocklyPath {
+  fill: var(--texte) !important;
+  fill-opacity: 0.22;
+  stroke: none;
+}
+
+.blocklyHighlightedConnectionPathVisible {
+  fill: none;
+  stroke: var(--texte);
+  stroke-width: 3px;
+}
+
+/* Listes ouvertes depuis un champ */
+
+.blocklyDropDownDiv.blocklyDropDownDiv {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  transform: none !important;
+  transition: none !important;
+  background: var(--fond);
+  padding: 0;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  color: var(--texte);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+
+.blocklyDropDownArrow {
+  display: none;
+}
+
+.blocklyDropDownContent.blocklyDropDownContent {
+  max-height: none;
+  overflow: visible;
+}
+
+.choix {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 190px;
+  max-width: 420px;
+  max-height: 300px;
+  padding: 4px;
+  outline: none;
+}
+
+.choix-saisie {
+  flex: none;
+  margin-bottom: 4px;
+  font: 13px var(--police-code);
+}
+
+.choix-liste {
+  min-height: 0;
+  overflow: auto;
+}
+
+.choix-groupe {
+  padding: 6px 8px 2px;
+  color: var(--texte-doux);
+  font-size: 12.5px;
+}
+
+.choix [role='option'] {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.choix [role='option'] > span {
+  flex: 1;
+  font: 13px/1.45 var(--police-code);
+  white-space: nowrap;
+}
+
+.choix [role='option'] > small {
+  color: var(--texte-doux);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.choix [role='option'][aria-selected='true'] {
+  background: var(--survol);
+}
+
+.choix-vide {
+  max-width: 260px;
+  padding: 6px 8px;
+  color: var(--texte-doux);
+}
+
+.choix-sql {
+  display: block;
+  width: 440px;
+  height: 170px;
+  padding: 8px 10px;
+  border: 0;
+  font: 13px/1.5 var(--police-code);
+  resize: both;
+}
+
+.blocklyHtmlInput.blocklyHtmlInput {
+  border: 1.5px solid var(--texte);
+  border-radius: var(--rayon);
+  background: var(--champ);
+  color: var(--texte);
+  font: 400 13px var(--police-code) !important;
+  text-align: center;
+}
+
+.blocklyTooltipDiv.blocklyTooltipDiv {
+  padding: 6px 10px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--texte);
+  font: 13.5px/1.4 var(--police);
+  opacity: 1;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+
+.blocklyWidgetDiv .blocklyMenu {
+  padding: 4px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+}
+
+.blocklyWidgetDiv .blocklyMenuItem {
+  color: var(--texte);
+  font: 14px var(--police);
+}
+
+.blocklyWidgetDiv .blocklyMenuItemHighlight {
+  background: var(--survol);
+}

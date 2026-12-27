@@ -76,7 +76,7 @@ const theme = EditorView.theme({
   '.cm-scroller': { fontFamily: 'var(--police-code)', lineHeight: '1.62', overflow: 'auto' },
   '.cm-content': { padding: '10px 0', caretColor: 'var(--texte)' },
   '.cm-line': { padding: '0 12px 0 0' },
-  '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--texte-doux)', border: '0', paddingRight: '0' },
+  '.cm-gutters': { backgroundColor: 'var(--fond)', color: 'var(--texte-doux)', border: '0', paddingRight: '0' },
   '.cm-lineNumbers .cm-gutterElement': { minWidth: '38px', padding: '0 12px 0 0' },
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--texte)' },
   '.cm-cursor': { borderLeftColor: 'var(--texte)' },
@@ -167,8 +167,10 @@ export function EditeurSql() {
     const v = vue.current;
     if (!v) return;
     const actuel = v.state.doc.toString();
-    if (actuel !== texte) v.dispatch({ changes: difference(actuel, texte) });
-  }, [texte, id, version]);
+    if (actuel === texte) return;
+    v.dispatch({ changes: difference(actuel, texte) });
+    if (!v.hasFocus || origine !== 'sql') v.scrollDOM.scrollLeft = 0;
+  }, [texte, id, version, origine]);
 
   useEffect(() => {
     vue.current?.dispatch({
