@@ -158,8 +158,8 @@
 }
 
 .interrupteur[aria-checked='true'] > span {
-  border-color: var(--bloc-ecrit);
-  background: var(--bloc-ecrit);
+  border-color: var(--danger);
+  background: var(--danger);
 }
 
 .interrupteur[aria-checked='true'] > span::after {
@@ -517,13 +517,13 @@
 }
 
 .danger-bouton {
-  background: var(--bloc-ecrit);
+  background: var(--danger);
   color: #ffffff;
   font-weight: 600;
 }
 
 .danger-bouton:hover {
-  background: color-mix(in srgb, var(--bloc-ecrit) 86%, black);
+  background: color-mix(in srgb, var(--danger) 86%, black);
 }
 
 .bouton.cadre,
