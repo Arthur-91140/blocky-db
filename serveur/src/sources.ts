@@ -8,6 +8,7 @@ import type { Dialecte, TableSchema } from '@blocky-db/sql';
 import { Refus } from './commun/refus.ts';
 import type { Fichiers } from './bases/fichiers.ts';
 import type { BilanExecution, CibleSqlite, Limites, MoteurSqlite, Plafonds } from './bases/sqlite.ts';
+import type { Utilisateur } from './comptes/magasin.ts';
 import type { Langue } from './exemple/generer.ts';
 import { PROFIL_INVITE } from './reglages.ts';
 
@@ -15,6 +16,8 @@ export interface Visiteur {
   /** Identifiant de la copie d'essai de la base d'exemple. */
   essai: string;
   langue: Langue;
+  /** null sans compte. */
+  utilisateur: Utilisateur | null;
 }
 
 export interface Source {

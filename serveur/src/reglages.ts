@@ -1,6 +1,10 @@
 /** Réglages lus dans l'environnement. Voir .env.example pour le rôle de chacun. */
 
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
+import type { ReglagesCourriels } from './comptes/courriels.ts';
+import type { Fournisseur, Identifiants } from './comptes/externes.ts';
 
 const Mo = 1024 * 1024;
 
@@ -28,6 +32,10 @@ export interface Reglages {
   ateliers: number;
   memoireAtelier: number;
   journal: string;
+  /** Chiffre les mots de passe PostgreSQL enregistrés. La perdre les rend illisibles. */
+  secret: string;
+  courriels: ReglagesCourriels | null;
+  fournisseurs: Partial<Record<Fournisseur, Identifiants>>;
 }
 
 const nombre = (nom: string, defaut: number): number => {
@@ -38,16 +46,49 @@ const nombre = (nom: string, defaut: number): number => {
   return n;
 };
 
+/** Sans clé fournie, on en crée une dans le dossier de données, lisible par le serveur seulement. */
+function lireSecret(donnees: string): string {
+  if (process.env.CLE_SECRETE) return process.env.CLE_SECRETE;
+  const fichier = path.join(donnees, 'cle-secrete');
+  if (!existsSync(fichier)) {
+    mkdirSync(donnees, { recursive: true });
+    writeFileSync(fichier, randomBytes(32).toString('base64url'), { mode: 0o600 });
+  }
+  return readFileSync(fichier, 'utf8').trim();
+}
+
+function lireCourriels(): ReglagesCourriels | null {
+  const { SMTP_HOTE, SMTP_IDENTIFIANT, SMTP_MOT_DE_PASSE, SMTP_EXPEDITEUR } = process.env;
+  if (!SMTP_HOTE || !SMTP_IDENTIFIANT || !SMTP_MOT_DE_PASSE) return null;
+  return {
+    hote: SMTP_HOTE, port: nombre('SMTP_PORT', 465), identifiant: SMTP_IDENTIFIANT, motDePasse: SMTP_MOT_DE_PASSE,
+    expediteur: SMTP_EXPEDITEUR || SMTP_IDENTIFIANT,
+  };
+}
+
+function lireFournisseurs(): Reglages['fournisseurs'] {
+  const lus: Reglages['fournisseurs'] = {};
+  for (const f of ['github', 'google'] as const) {
+    const [id, secret] = [process.env[`${f.toUpperCase()}_ID`], process.env[`${f.toUpperCase()}_SECRET`]];
+    if (id && secret) lus[f] = { id, secret };
+  }
+  return lus;
+}
+
 export function lireReglages(): Reglages {
+  const donnees = path.resolve(process.env.DONNEES ?? 'data');
   return {
     port: nombre('PORT', 3010),
     hote: process.env.HOTE ?? '127.0.0.1',
-    donnees: path.resolve(process.env.DONNEES ?? 'data'),
+    donnees,
     interface: process.env.INTERFACE ? path.resolve(process.env.INTERFACE) : null,
     adresse: (process.env.ADRESSE ?? 'http://localhost:5173').replace(/\/+$/, ''),
     mandataires: nombre('MANDATAIRES', 0),
     ateliers: nombre('ATELIERS', 2),
     memoireAtelier: nombre('MEMOIRE_ATELIER', 256) * Mo,
     journal: process.env.JOURNAL ?? 'info',
+    secret: lireSecret(donnees),
+    courriels: lireCourriels(),
+    fournisseurs: lireFournisseurs(),
   };
 }
