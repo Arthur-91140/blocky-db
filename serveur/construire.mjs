@@ -11,7 +11,7 @@ await build({
   bundle: true,
   platform: 'node',
   format: 'esm',
-  target: 'node24',
+  target: 'node26',
   minifySyntax: true,
   sourcemap: 'linked',
   sourcesContent: false,

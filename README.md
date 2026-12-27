@@ -46,7 +46,7 @@ Le site : [blocky-db.pruvost-rivière.fr](https://blocky-db.xn--pruvost-rivire-6
 
 ## Lancer le projet
 
-Il faut [Node.js](https://nodejs.org) 24.12 ou plus récent.
+Il faut [Node.js](https://nodejs.org) 26.15 ou plus récent. Avec nvm, `nvm install` choisit la bonne version.
 
 ```bash
 npm ci

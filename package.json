@@ -7,7 +7,7 @@
   "author": "Arthur Pruvost Rivière",
   "type": "module",
   "engines": {
-    "node": ">=24.12"
+    "node": ">=26.15"
   },
   "workspaces": [
     "sql",
