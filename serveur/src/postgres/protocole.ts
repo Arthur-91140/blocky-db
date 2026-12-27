@@ -13,6 +13,8 @@ export type Liaison = (typeof LIAISONS)[number];
 export interface Acces {
   /** Identifie la connexion pour une session : ses clients ne servent à personne d'autre. */
   cle: string;
+  /** Compte à qui elle appartient : aucun ne peut prendre toutes les liaisons du site. */
+  compte: string;
   hote: string;
   port: number;
   base: string;
