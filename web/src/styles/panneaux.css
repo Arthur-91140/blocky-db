@@ -46,6 +46,11 @@
   outline-offset: -3px;
 }
 
+/* Un panneau caché l'est tout entier : React Flow force sinon ses nœuds à rester visibles */
+.dv-render-overlay[style*='visibility: hidden'] .react-flow__node {
+  visibility: hidden !important;
+}
+
 /* La barre de défilement des titres ne sert à rien ici : ils tiennent toujours */
 .dockview-theme-etabli .dv-tabs-and-actions-container .dv-scrollbar {
   display: none;
