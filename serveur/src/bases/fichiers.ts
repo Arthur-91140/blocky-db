@@ -3,9 +3,14 @@
 import { constants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { Refus } from '../commun/refus.ts';
 
-/** Écritures annulables par base. */
+const Mo = 1024 * 1024;
+/** Écritures annulables par base : cinq, ou moins quand la base est grosse. */
 const INSTANTANES_MAX = 5;
+const PLACE_INSTANTANES = 100 * Mo;
+/** Place toujours laissée libre sur le disque, que d'autres services utilisent aussi. */
+const RESERVE = 2048 * Mo;
 
 export class Fichiers {
   readonly racine: string;
@@ -71,6 +76,11 @@ export class Fichiers {
     return (await fs.stat(fichier)).size;
   }
 
+  async verifierLaPlace(octets = 0): Promise<void> {
+    const { bavail, bsize } = await fs.statfs(this.racine);
+    if (bavail * bsize - octets < RESERVE) throw new Refus(507, 'serveur_plein');
+  }
+
   copier(de: string, vers: string): Promise<void> {
     // Copie instantanée quand le système de fichiers sait la faire
     return fs.copyFile(de, vers, constants.COPYFILE_FICLONE);
@@ -100,12 +110,14 @@ export class Fichiers {
 
   /** Garde l'état actuel avant une écriture. Renvoie de quoi l'oublier si rien n'a changé. */
   async photographier(fichier: string): Promise<{ oublier: () => Promise<void> }> {
+    const octets = await this.taille(fichier);
+    await this.verifierLaPlace(octets);
     const dossier = this.dossierInstantanes(fichier);
     await fs.mkdir(dossier, { recursive: true });
     const photo = path.join(dossier, `${Date.now().toString().padStart(15, '0')}.sqlite`);
     await this.copier(fichier, photo);
-    const toutes = await this.instantanes(fichier);
-    for (const vieille of toutes.slice(0, -INSTANTANES_MAX)) await fs.rm(vieille, { force: true });
+    const garder = Math.min(INSTANTANES_MAX, Math.max(1, Math.floor(PLACE_INSTANTANES / Math.max(octets, 1))));
+    for (const vieille of (await this.instantanes(fichier)).slice(0, -garder)) await fs.rm(vieille, { force: true });
     return { oublier: () => fs.rm(photo, { force: true }) };
   }
 
@@ -123,6 +135,31 @@ export class Fichiers {
     await fs.rm(fichier, { force: true });
     await fs.rm(this.journal(fichier), { force: true });
     await fs.rm(this.dossierInstantanes(fichier), { recursive: true, force: true });
+  }
+
+  async supprimerDepot(id: string): Promise<void> {
+    await fs.rm(this.depot(id), { force: true });
+  }
+
+  /** Efface les copies d'essai les plus anciennes quand, ensemble, elles prennent trop de place. */
+  async limiterLesEssais(octets: number): Promise<void> {
+    const dossier = path.join(this.racine, 'essais');
+    const poids = async (f: string) => (await fs.stat(f).catch(() => null))?.size ?? 0;
+    const essais: { fichier: string; octets: number; quand: number }[] = [];
+    for (const nom of await fs.readdir(dossier)) {
+      const fichier = path.join(dossier, nom);
+      const infos = nom.endsWith('.sqlite') ? await fs.stat(fichier).catch(() => null) : null;
+      if (!infos) continue;
+      let total = infos.size;
+      for (const photo of await this.instantanes(fichier)) total += await poids(photo);
+      essais.push({ fichier, octets: total, quand: infos.mtimeMs });
+    }
+    let total = essais.reduce((n, e) => n + e.octets, 0);
+    for (const e of essais.sort((x, y) => x.quand - y.quand)) {
+      if (total <= octets) return;
+      await this.supprimer(e.fichier);
+      total -= e.octets;
+    }
   }
 
   /** Efface les copies d'essai et les dépôts plus vieux que la durée donnée. */

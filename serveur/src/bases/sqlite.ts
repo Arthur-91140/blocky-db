@@ -66,18 +66,21 @@ export class MoteurSqlite {
     }
 
     const fichier = await cible.ecriture();
+    const ecrire = () => this.ateliers.lancer({ ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions }, limites.delai);
+    // Un script qui valide lui-même en cours de route a pu écrire avant d'échouer
+    const { resultats } = await this.ecrire(fichier, ecrire, script.gereSesTransactions);
+    return { resultats, ecrit: true, annulables: await this.fichiers.combienDInstantanes(fichier) };
+  }
+
+  /** Garde l'état d'une base avant d'y écrire, et la remet d'aplomb si l'écriture échoue. */
+  async ecrire<T>(fichier: string, faire: () => Promise<T>, garderSiEchec = false): Promise<T> {
     return this.fichiers.exclusif(fichier, async () => {
       const photo = await this.fichiers.photographier(fichier);
       try {
-        const { resultats } = await this.ateliers.lancer(
-          { ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions },
-          limites.delai,
-        );
-        return { resultats, ecrit: true, annulables: await this.fichiers.combienDInstantanes(fichier) };
+        return await faire();
       } catch (e) {
         await this.reparer(fichier);
-        // Tout a été annulé, sauf si le script validait lui-même en cours de route
-        if (!script.gereSesTransactions) await photo.oublier();
+        if (!garderSiEchec) await photo.oublier();
         throw e;
       }
     });
