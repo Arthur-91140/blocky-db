@@ -116,6 +116,64 @@
   text-overflow: ellipsis;
 }
 
+/* Droit d'écrire sur une connexion PostgreSQL */
+
+.interrupteur {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: none;
+  cursor: pointer;
+}
+
+.interrupteur:hover {
+  background: var(--survol);
+}
+
+.interrupteur > span {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border: 1.5px solid var(--fil);
+  border-radius: 8px;
+}
+
+.interrupteur > span::after {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 9px;
+  border-radius: 50%;
+  background: var(--fil);
+  content: '';
+}
+
+.interrupteur[aria-checked='true'] {
+  color: var(--erreur);
+  font-weight: 600;
+}
+
+.interrupteur[aria-checked='true'] > span {
+  border-color: var(--bloc-ecrit);
+  background: var(--bloc-ecrit);
+}
+
+.interrupteur[aria-checked='true'] > span::after {
+  right: 2px;
+  left: auto;
+  background: #ffffff;
+}
+
+.entete-alerte {
+  margin-left: 6px;
+  color: var(--erreur);
+  font-size: 13px;
+}
+
 .pousse {
   flex: 1;
 }
@@ -510,6 +568,29 @@
 .formulaire-champ .champ {
   width: 100%;
   height: 34px;
+}
+
+.formulaire-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  gap: 10px;
+}
+
+.case {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.case input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--texte);
+}
+
+.case small {
+  display: block;
 }
 
 .formulaire-envoi {

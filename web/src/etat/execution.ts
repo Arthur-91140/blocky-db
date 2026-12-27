@@ -5,6 +5,7 @@ import type { Danger } from '@blocky-db/sql';
 import type { BilanExecution } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { ErreurApi, demander } from '../api.ts';
+import { demanderLeMotDePasse } from './bases.ts';
 import { useDocuments } from './documents.ts';
 import { adresse, useSources } from './sources.ts';
 
@@ -66,7 +67,9 @@ export const useExecutions = create<Executions>((set, get) => {
       noter(id, { etat: 'fait', sql, bilan, rang });
       if (bilan.ecrit) void useSources.getState().relire();
     } catch (e) {
-      noter(id, { etat: 'erreur', sql, erreur: enErreurApi(e) });
+      const erreur = enErreurApi(e);
+      noter(id, { etat: 'erreur', sql, erreur });
+      if (erreur.code === 'mot_de_passe_requis') demanderLeMotDePasse(erreur);
     }
   };
 
