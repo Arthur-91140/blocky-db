@@ -52,3 +52,13 @@ describe('couleurs des clauses', () => {
     }
   });
 });
+
+describe('logo', () => {
+  it.each(['../public/logo.svg', '../public/icone.svg', '../../docs/images/logo-clair.svg', '../../docs/images/logo-sombre.svg'])(
+    '%s suit l’ordre d’une requête : SELECT, FROM, WHERE', (chemin) => {
+      const c = theme(false);
+      const remplissages = [...lire(chemin).matchAll(/fill="(#[0-9a-f]{6})"/g)].map(([, f]) => f);
+      expect(remplissages.slice(0, 3)).toEqual([c['bloc-select'], c['bloc-source'], c['bloc-filtre']]);
+    },
+  );
+});
