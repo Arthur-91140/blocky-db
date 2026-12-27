@@ -1,7 +1,7 @@
 /*
  * Couleurs, polices et mesures, nommées par leur rôle.
  * La couleur est réservée aux clauses SQL. Elle a le même sens dans les blocs,
- * le wireframe et l'éditeur de code ; le reste de l'interface est neutre.
+ * le wireframe, l'éditeur de code et le logo ; le reste de l'interface est neutre.
  * Les aplats (--bloc-*) sont ceux de la démonstration du site de Blockly, les
  * mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
  * écrire sur le fond du site, ils ont une version pour le texte (--code-*).
