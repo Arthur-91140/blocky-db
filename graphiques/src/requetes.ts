@@ -6,8 +6,8 @@
  * La base calcule ainsi sur toutes les lignes, et non sur celles du tableau.
  */
 
-import { ecrireNom, ecrireTexte } from '@blocky-db/sql';
-import type { Dialecte } from '@blocky-db/sql';
+import { binaire, copier, ecrireNom, ecrireRequete, ecrireTexte, estAgregat, lire, nombre, parcourirExpressions, requeteALEtape, texte } from '@blocky-db/sql';
+import type { Dialecte, Expression } from '@blocky-db/sql';
 import { colonneDe } from './colonnes.ts';
 import type { ColonneLue, Genre } from './colonnes.ts';
 import { ecrireInstant, formeDuPas } from './dates.ts';
@@ -246,8 +246,10 @@ export class Ecrivain {
   }
 
   filtre({ valeurs, sauf, ...champ }: Filtre): string {
-    const d = this.dimension(champ);
-    const pleines = valeurs.filter((v) => v !== null);
+    // Une tranche se désigne par son rang : sa borne, multipliée, ne tomberait pas toujours juste
+    const { tranche } = champ;
+    const d = tranche ? `FLOOR(${this.colonne(champ.colonne)} / ${decimal(tranche)})` : this.dimension(champ);
+    const pleines = valeurs.filter((v) => v !== null).map((v) => (tranche ? Math.round(Number(v) / tranche) : v));
     const vide = pleines.length < valeurs.length;
     const parmi = pleines.length === 1 ? `${d} = ${this.valeur(pleines[0]!)}` : `${d} IN (${pleines.map((v) => this.valeur(v)).join(', ')})`;
     if (!sauf) return pleines.length === 0 ? `${d} IS NULL` : vide ? `(${parmi} OR ${d} IS NULL)` : parmi;
@@ -346,8 +348,48 @@ export function ecrirePourLaRequete(depart: Depart, g: Graphique, vue: Vue, opti
   return `${sql}\nORDER BY ${ordre};`;
 }
 
+const enNoeud = (v: Valeur): Expression =>
+  v === null ? { type: 'constante', valeur: 'NULL' } : typeof v === 'boolean' ? { type: 'constante', valeur: v ? 'TRUE' : 'FALSE' } : typeof v === 'number' ? nombre(v) : texte(v);
+
+/**
+ * Quand la requête regroupe déjà ses lignes, celles qu'on cherche sont d'avant le
+ * GROUP BY : derrière « Portal : 41 parties », il y a 41 parties, et non une ligne
+ * qui dit 41. Rend null si la requête ne se laisse pas remonter ainsi.
+ */
+function ecrireOrigine({ sql, dialecte, colonnes }: Depart, { filtres = [], zones = [] }: Vue): string | null {
+  if (filtres.length === 0 || zones.length || filtres.some((f) => f.pas || f.tranche || f.sauf)) return null;
+  try {
+    const [instruction] = lire(sql, { dialecte });
+    if (instruction?.type !== 'lecture' || instruction.requete.selections.length !== 1) return null;
+    const { requete } = instruction;
+    const s = requete.selections[0]!;
+    if (s.groupes.length === 0 || !s.source || s.colonnes.some((c) => c.expression.type === 'etoile')) return null;
+    const conditions = filtres.map(({ colonne, valeurs }): Expression => {
+      const expression = s.colonnes[colonnes.findIndex((c) => c.nom === colonne)]?.expression;
+      let agrege = expression === undefined;
+      parcourirExpressions(expression, (e) => {
+        if (e.type === 'fonction' && (estAgregat(e.nom) || e.fenetre)) agrege = true;
+      });
+      if (agrege) throw new Error('valeur calculée par le regroupement');
+      const termes = valeurs.map((v): Expression =>
+        v === null ? { type: 'est_nul', expression: copier(expression!), negation: false } : binaire(copier(expression!), '=', enNoeud(v)),
+      );
+      return termes.length === 1 ? termes[0]! : { type: 'logique', operateur: 'OR', termes };
+    });
+    const genre = s.filtre ? 'filtre' : s.jointures.length ? 'jointure' : 'table';
+    const origine = requeteALEtape(requete, { id: '', genre, selection: 0, jointure: s.jointures.length - 1 }, dialecte);
+    const cible = origine.selections[0]!;
+    cible.filtre = { type: 'logique', operateur: 'AND', termes: [...(cible.filtre ? [cible.filtre] : []), ...conditions] };
+    return ecrireRequete(origine, dialecte);
+  } catch {
+    return null;
+  }
+}
+
 /** Les lignes qui se cachent derrière un point du graphique. */
 export function ecrireDetail(depart: Depart, vue: Vue): string {
+  const origine = ecrireOrigine(depart, vue);
+  if (origine) return origine;
   const e = new Ecrivain(depart);
   const { avec, de } = e.amener();
   return `${avec}SELECT *\n${de}${e.conditions(vue)}`;
