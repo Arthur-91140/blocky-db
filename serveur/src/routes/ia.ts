@@ -21,7 +21,7 @@ const parRequete = { type: 'object', properties: { source, requete }, required: 
 const corpsDemande = {
   type: 'object', additionalProperties: false, required: ['demande', 'sql', 'fournisseur', 'modele', 'niveau'],
   properties: {
-    demande: { type: 'string', maxLength: 4000, pattern: '\\S' }, sql: { type: 'string', maxLength: 50_000 }, fournisseur,
+    demande: { type: 'string', maxLength: 4000, pattern: '\\S' }, sql: { type: 'string', maxLength: 200_000 }, fournisseur,
     modele: { type: 'string', maxLength: 200, pattern: '\\S' }, niveau: { enum: NIVEAUX }, erreur: { type: 'string', maxLength: 2000 },
     resultat: {
       type: 'object', additionalProperties: false, required: ['colonnes', 'lignes', 'tronque'],
