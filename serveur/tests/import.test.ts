@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Fichiers } from '../src/bases/fichiers.ts';
 import type { Feuille } from '../src/import/tableaux.ts';
 import { Navigateur, demarrer, inscrire } from './outils.ts';
 import type { Serveur } from './outils.ts';
@@ -170,6 +171,14 @@ describe('tableaux', () => {
     expect((await n.deposer('vide.csv', '\n\n')).json().erreur).toMatchObject({ code: 'moteur_fichier', detail: { complement: 'vide' } });
     expect((await n.deposer('faux.xlsx', 'pas un zip')).json().erreur).toMatchObject({ code: 'moteur_fichier', detail: { complement: 'xlsx' } });
   });
+});
+
+it('garde la base des comptes hors de portée des processus SQLite', () => {
+  const { lecture, ecriture } = new Fichiers(s.donnees).acces;
+  for (const f of ['application.sqlite', 'cle-secrete']) {
+    const chemin = path.join(s.donnees, f);
+    expect([...lecture, ...ecriture].some((d) => chemin.startsWith(d))).toBe(false);
+  }
 });
 
 it('efface les fichiers avec le compte', async () => {
