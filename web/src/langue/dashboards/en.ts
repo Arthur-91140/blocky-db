@@ -17,6 +17,7 @@ export const dashboardsEn: typeof dashboardsFr = {
   exempleANeufAide: 'Your changes to this dashboard will be erased.',
   remettre: 'Restore',
   sansNom: 'Untitled dashboard',
+  surOrdinateur: 'On a small screen, dashboards are for reading. To build one, open blocky-db on a computer.',
   sansCompte: 'Without an account, your dashboards stay in this browser. They will follow you into your account if you create one.',
   copieDe: (nom) => `${nom} (copy)`,
 

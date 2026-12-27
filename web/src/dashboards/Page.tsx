@@ -6,7 +6,7 @@ import GridLayout, { verticalCompactor } from 'react-grid-layout';
 import type { Layout } from 'react-grid-layout';
 import { absoluteStrategy } from 'react-grid-layout/core';
 import 'react-grid-layout/css/styles.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MenusGeneraux } from '../composants/Entete.tsx';
 import { Croix, Marque, Plus } from '../composants/Icones.tsx';
 import { Menu } from '../composants/Menu.tsx';
@@ -38,8 +38,16 @@ import { modifierLaRequete } from './editeur.ts';
 /** Hauteur d'une case et écart entre deux tuiles, en pixels. */
 const CASE = 34;
 const ECART = 10;
-/** En dessous, une seule colonne : on lit de haut en bas. */
-const ETROIT = 700;
+/** Un téléphone : une seule colonne, qu'on lit de haut en bas sans rien y modifier. */
+const TELEPHONE = matchMedia('(width < 700px)');
+const suivreLaLargeur = (prevenir: () => void) => {
+  TELEPHONE.addEventListener('change', prevenir);
+  return () => TELEPHONE.removeEventListener('change', prevenir);
+};
+const useTelephone = (): boolean => useSyncExternalStore(suivreLaLargeur, () => TELEPHONE.matches);
+
+/** Lignes de la grille dont un texte a besoin dans cette seule colonne. */
+const hauteurDuTexte = (texte: string): number => Math.min(14, Math.ceil(((texte.length / 42 + texte.split('\n').length) * 21 + 14) / (CASE + ECART)));
 
 // ------------------------------------------------------------------ en-tête
 
@@ -48,6 +56,7 @@ function Entete() {
   const { liste } = useDashboards();
   const { route } = useRoute();
   const id = route.page === 'dashboards' ? route.id : null;
+  const telephone = useTelephone();
   const autres = (liste ?? []).filter((d) => d.id !== EXEMPLE);
   const nouveau = () => void creerUnDashboard(t.dashboards.sansNom).then((x) => aller({ page: 'dashboards', id: x }));
   const entrees: Entree[] = [
@@ -55,17 +64,17 @@ function Entete() {
     { genre: 'filet' },
     ...autres.map((d) => ({ texte: d.nom, choisie: d.id === id, faire: () => aller({ page: 'dashboards', id: d.id }) })),
     { texte: t.dashboards.exemple, choisie: id === EXEMPLE, faire: () => aller({ page: 'dashboards', id: EXEMPLE }) },
-    { genre: 'filet' },
-    { texte: `${t.dashboards.nouveau}…`, faire: nouveau },
-    { texte: `${t.dashboards.importer}…`, faire: () => void importerUnFichier() },
+    ...(telephone ? [] : [
+      { genre: 'filet' } as Entree, { texte: `${t.dashboards.nouveau}…`, faire: nouveau }, { texte: `${t.dashboards.importer}…`, faire: () => void importerUnFichier() },
+    ]),
   ];
   return (
     <header className="entete">
       <a className="entete-marque" href="/" aria-label={t.dashboards.versEditeur} onClick={(e) => { e.preventDefault(); aller({ page: 'editeur' }); }}>
         <Marque />
-        blocky-db
+        <span>blocky-db</span>
       </a>
-      <button type="button" className="bouton" onClick={() => aller({ page: 'editeur' })}>{t.dashboards.editeur}</button>
+      {!telephone && <button type="button" className="bouton" onClick={() => aller({ page: 'editeur' })}>{t.dashboards.editeur}</button>}
       <Menu entrees={entrees}>{t.dashboards.titre}</Menu>
       <span className="pousse" />
       <MenusGeneraux />
@@ -79,6 +88,7 @@ function Liste() {
   const t = useTextes().dashboards;
   const { liste } = useDashboards();
   const compte = useCompte((c) => c.compte);
+  const telephone = useTelephone();
   const [aSupprimer, setASupprimer] = useState<{ id: string; nom: string } | null>(null);
   const siens = (liste ?? []).filter((d) => d.id !== EXEMPLE);
   const modifie = (liste ?? []).find((d) => d.id === EXEMPLE);
@@ -86,10 +96,12 @@ function Liste() {
     <main className="dashboards-liste">
       <h1>{t.titre}</h1>
       <p className="doux">{t.accueil}</p>
-      <div className="dashboards-gestes">
-        <button type="button" className="bouton fort" onClick={() => void creerUnDashboard(t.sansNom).then((id) => aller({ page: 'dashboards', id }))}><Plus />{t.nouveau}</button>
-        <button type="button" className="bouton cadre" onClick={() => void importerUnFichier()}>{t.importer}</button>
-      </div>
+      {telephone ? <p>{t.surOrdinateur}</p> : (
+        <div className="dashboards-gestes">
+          <button type="button" className="bouton fort" onClick={() => void creerUnDashboard(t.sansNom).then((id) => aller({ page: 'dashboards', id }))}><Plus />{t.nouveau}</button>
+          <button type="button" className="bouton cadre" onClick={() => void importerUnFichier()}>{t.importer}</button>
+        </div>
+      )}
       <ul>
         {siens.map((d) => (
           <li key={d.id}>
@@ -114,6 +126,7 @@ function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: Pho
   const d = t.dashboards;
   const langue = usePreferences((p) => p.langue);
   const { ouvert, edition, luLe, passe, futur, lecture } = useDashboards();
+  const telephone = useTelephone();
   const [nom, setNom] = useState(ouvert!.nom);
   useEffect(() => setNom(ouvert!.nom), [ouvert!.nom]);
   const renommer = () => (nom.trim() ? nom.trim() !== ouvert!.nom && modifier((x) => ({ ...x, nom: nom.trim() })) : setNom(ouvert!.nom));
@@ -139,14 +152,18 @@ function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: Pho
         </>
       )}
       <span className="pousse" />
-      <span className="doux nombre barre-heure">{d.luA(new Date(luLe).toLocaleTimeString(langue, { hour: '2-digit', minute: '2-digit' }))}</span>
-      <button type="button" className="bouton icone" title={d.actualiser} aria-label={d.actualiser} onClick={relire}><Actualiser /></button>
-      {!lecture && (
+      {photo ? <span className="doux nombre barre-photo">{t.partage.photoDu(dateDePhoto(photo.quand, langue))}</span> : (
+        <>
+          <span className="doux nombre barre-heure">{d.luA(new Date(luLe).toLocaleTimeString(langue, { hour: '2-digit', minute: '2-digit' }))}</span>
+          <button type="button" className="bouton icone" title={d.actualiser} aria-label={d.actualiser} onClick={relire}><Actualiser /></button>
+        </>
+      )}
+      {!lecture && !telephone && (
         <Menu cote="droite" etiquette={d.rythme} entrees={RYTHMES.map((r) => ({ texte: d.rythmes[r]!, choisie: r === ouvert!.rythme, faire: () => rythmer(r) }))}>
           {ouvert!.rythme ? d.rythmesCourts[ouvert!.rythme]! : d.rythme}
         </Menu>
       )}
-      <button type="button" className="bouton" onClick={() => presenter(true)}>{d.presenter}</button>
+      {!telephone && <button type="button" className="bouton" onClick={() => presenter(true)}>{d.presenter}</button>}
       {!lecture && <button type="button" className="bouton" onClick={() => demander({ genre: 'partage' })}>{t.partage.partager}</button>}
       <Menu cote="droite" etiquette={t.commun.plus} fleche={false} entrees={[
         { texte: t.image.png, faire: () => void enregistrerLImage('png') }, { texte: t.image.svg, faire: () => void enregistrerLImage('svg') }, { texte: d.imprimer, aide: d.imprimerAide, faire: () => void imprimer() },
@@ -155,7 +172,7 @@ function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: Pho
       ]}>
         ⋯
       </Menu>
-      {!lecture && <button type="button" className={edition ? 'bouton fort' : 'bouton cadre'} onClick={() => useDashboards.setState({ edition: !edition, reglee: null })}>{edition ? d.terminer : d.modifier}</button>}
+      {!lecture && !telephone && <button type="button" className={edition ? 'bouton fort' : 'bouton cadre'} onClick={() => useDashboards.setState({ edition: !edition, reglee: null })}>{edition ? d.terminer : d.modifier}</button>}
     </div>
   );
 }
@@ -230,19 +247,19 @@ function Grille({ d, photo, recu }: { d: Dashboard; photo: PhotoDeDashboard | un
   const cadre = useRef<HTMLDivElement>(null);
   const taille = useTaille(cadre);
   const [grande, setGrande] = useState<string | null>(null);
-  const etroit = (taille?.l ?? 1000) < ETROIT;
+  const telephone = useTelephone();
   const layout = useMemo((): Layout => {
-    if (!etroit) return d.tuiles.map((t) => ({ i: t.id, x: t.place.x, y: t.place.y, w: t.place.l, h: t.place.h, minW: 2, minH: t.genre === 'texte' ? 1 : 3 }));
+    if (!telephone) return d.tuiles.map((t) => ({ i: t.id, x: t.place.x, y: t.place.y, w: t.place.l, h: t.place.h, minW: 2, minH: t.genre === 'texte' ? 1 : 3 }));
     let y = 0;
     return [...d.tuiles].sort((a, b) => a.place.y - b.place.y || a.place.x - b.place.x).map((t) => {
-      const h = Math.min(Math.max(t.place.h, t.genre === 'texte' ? 2 : t.graphique?.type === 'chiffre' ? 4 : 7), 11);
+      const h = t.genre === 'texte' ? hauteurDuTexte(t.texte ?? '') : t.graphique?.type === 'chiffre' || t.graphique?.type === 'jauge' ? 5 : Math.min(Math.max(t.place.h, 7), 11);
       const place = { i: t.id, x: 0, y, w: 12, h };
       y += h;
       return place;
     });
-  }, [d.tuiles, etroit]);
+  }, [d.tuiles, telephone]);
   const noter = useCallback((l: Layout) => deplacer(new Map(l.map((p): [string, Place] => [p.i, { x: p.x, y: p.y, l: p.w, h: p.h }]))), []);
-  const modifiable = edition && !lecture && !etroit;
+  const modifiable = edition && !lecture && !telephone;
   const agrandie = d.tuiles.find((t) => t.id === grande);
   useEffect(() => {
     if (!agrandie) return;
@@ -260,7 +277,7 @@ function Grille({ d, photo, recu }: { d: Dashboard; photo: PhotoDeDashboard | un
           dragConfig={{ enabled: modifiable, handle: '.tuile-tete', cancel: '.tuile-actions' }} resizeConfig={{ enabled: modifiable, handles: ['se'] }}
           onDragStop={noter} onResizeStop={noter}
         >
-          {d.tuiles.map((t) => <div key={t.id}><VueTuile tuile={t} photo={photos?.[t.id]} agrandir={t.genre === 'texte' ? undefined : () => setGrande(t.id)} /></div>)}
+          {d.tuiles.map((t) => <div key={t.id}><VueTuile tuile={t} photo={photoPour(t, photo, recu)} aLire={telephone} agrandir={t.genre === 'texte' ? undefined : () => setGrande(t.id)} /></div>)}
         </GridLayout>
       )}
       {agrandie && (
@@ -304,6 +321,10 @@ function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | unde
     };
   }, [presente]);
 
+  const telephone = useTelephone();
+  useEffect(() => {
+    if (telephone && edition) useDashboards.setState({ edition: false, reglee: null });
+  }, [telephone, edition]);
   // Une tuile qu'on règle doit se voir, une fois la grille remise en place
   useEffect(() => {
     if (!reglee) return;
@@ -348,6 +369,7 @@ function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | unde
 
 export default function PageDashboards() {
   const { route } = useRoute();
+  const lien = usePartage((p) => (route.page === 'partage' ? p.dashboard : null));
   const { pret, compte } = useCompte();
   const langue = usePreferences((p) => p.langue);
   const { presente, aRelier } = useDashboards();
@@ -369,7 +391,6 @@ export default function PageDashboards() {
       {lien ? !presente && <EnteteDuLien /> : !presente && <Entete />}
       {lien ? <VueDashboard photo={lien.photo} recu /> : id ? <VueDashboard /> : <Liste />}
       {aRelier && <RelierLesBases d={aRelier} fermer={() => useDashboards.setState({ aRelier: null })} />}
-  const lien = usePartage((p) => (route.page === 'partage' ? p.dashboard : null));
     </div>
   );
 }

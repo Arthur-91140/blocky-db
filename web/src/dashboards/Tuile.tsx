@@ -95,9 +95,11 @@ interface Props {
   /** Affichée seule, en grand. */
   grande?: boolean;
   agrandir?: (() => void) | undefined;
+  /** Sans rien pour la modifier, sur un téléphone. */
+  aLire?: boolean;
 }
 
-export function VueTuile({ tuile, photo, grande = false, agrandir }: Props) {
+export function VueTuile({ tuile, photo, grande = false, agrandir, aLire = false }: Props) {
   const textes = useTextes();
   const t = textes.dashboards;
   const { edition, reglee, valeurs, choix, fraicheur, lecture, ouvert } = useDashboards();
@@ -141,7 +143,7 @@ export function VueTuile({ tuile, photo, grande = false, agrandir }: Props) {
         { texte: textes.graphiques.valeursCsv, faire: () => contexte.current && enregistrerLesValeurs(contexte.current, enFichier(tuile.titre)) },
       ]
       : []),
-    ...(!lecture
+    ...(!lecture && !aLire
       ? [
         ...(tuile.genre === 'texte' && !agrandir ? [] : [{ genre: 'filet' } as Entree]),
         { texte: t.regler, faire: () => useDashboards.setState({ reglee: tuile.id, edition: true }) },
@@ -167,9 +169,9 @@ export function VueTuile({ tuile, photo, grande = false, agrandir }: Props) {
       <div className="tuile-corps">
         {tuile.genre === 'texte' && <Prose texte={tuile.texte ?? ''} />}
         {tuile.genre !== 'texte' && etat.etat === 'erreur' && <Probleme erreur={etat.erreur} />}
+        {tuile.genre !== 'texte' && etat.etat === 'sans' && <p className="graphique-invite doux">{textes.partage[etat.pourquoi]}</p>}
         {tuile.genre === 'tableau' && terrain && <Lignes terrain={terrain} filtres={filtres} lues={lignes} />}
         {tuile.genre === 'graphique' && terrain && (
-        {tuile.genre !== 'texte' && etat.etat === 'sans' && <p className="graphique-invite doux">{textes.partage[etat.pourquoi]}</p>}
           <VueGraphique
             terrain={terrain} graphique={tuile.graphique!} ensemble={`dashboard:${ouvert?.id ?? ''}`} filtres={filtres} dessine={contexte} vivant={terrain.executer !== null} titre={tuile.titre}
             {...(mien ? { retenus: mien } : {})}
