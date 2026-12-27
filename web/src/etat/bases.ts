@@ -40,5 +40,5 @@ export const useBases = create<Bases>((set, get) => ({
 useCompte.subscribe((c, avant) => {
   if (c.compte?.email === avant.compte?.email) return;
   void useBases.getState().charger();
-  if (!c.compte && useSources.getState().cle !== 'exemple') void useSources.getState().choisir('exemple');
+  if (!c.compte && /^(base|pg):/.test(useSources.getState().cle)) void useSources.getState().choisir('exemple');
 });

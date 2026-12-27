@@ -22,7 +22,7 @@ export interface Profil {
 
 export type Fenetre =
   | { genre: 'connexion' | 'inscription'; raison?: string }
-  | { genre: 'parametres' }
+  | { genre: 'parametres' | 'partage' }
   | { genre: 'mot_de_passe'; jeton: string }
   | { genre: 'import'; fichier?: File }
   | { genre: 'renommer_base' | 'supprimer_base'; base: BaseImportee }

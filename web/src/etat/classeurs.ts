@@ -34,7 +34,7 @@ let file: Promise<unknown> = Promise.resolve();
 
 async function envoyer(cle: string): Promise<void> {
   const d = useDocuments.getState();
-  if (d.cle !== cle || !d.change || !useCompte.getState().compte) return;
+  if (d.cle !== cle || d.lecture || !d.change || !useCompte.getState().compte) return;
   const { onglets } = d;
   try {
     const { vu } = await demander<{ vu: number }>('PUT', `/api/classeurs/${cle}`, { onglets, vu: d.vu });
@@ -54,7 +54,7 @@ async function envoyer(cle: string): Promise<void> {
 
 /** Compare avec le compte à l'ouverture d'une base. */
 async function comparer(cle: string): Promise<void> {
-  if (!useCompte.getState().compte) return;
+  if (!useCompte.getState().compte || useDocuments.getState().lecture) return;
   const la = await demander<Version>('GET', `/api/classeurs/${cle}`).catch(() => null);
   const d = useDocuments.getState();
   if (!la || d.cle !== cle) return;
