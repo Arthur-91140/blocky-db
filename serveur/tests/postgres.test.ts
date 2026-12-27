@@ -215,7 +215,7 @@ it('ne laisse pas un compte prendre toutes les liaisons', async () => {
   const prises: Socket[] = [];
   const muet = await ecouter((prise) => prises.push(prise));
   const ouvrir = (compte: string, k: number) =>
-    avecClient({ cle: `${compte}:${k}`, compte, hote: '127.0.0.1', port: muet, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' }, 5000, true, async () => 'ouverte')
+    avecClient({ cle: `${compte}:${k}`, compte, hote: '127.0.0.1', port: muet, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' }, 5000, true, new AbortController().signal, async () => 'ouverte')
       .catch((e: ErreurMoteur) => e.code);
   const siennes = Array.from({ length: 13 }, (_, k) => ouvrir('ana', k));
   expect(await siennes[12]).toBe('surcharge');

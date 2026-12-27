@@ -11,15 +11,21 @@ import { enCause } from './clients.ts';
 import type { DemandePg, RetourPg } from './protocole.ts';
 
 const localPermis = process.env.POSTGRES_LOCAL === 'oui';
+/** De quoi arrêter chaque demande en cours. */
+const enCours = new Map<number, AbortController>();
 
 process.on('message', async ({ numero, commande }: DemandePg) => {
   let retour: RetourPg;
+  const arret = new AbortController();
+  enCours.set(numero, arret);
   try {
-    retour = { numero, reponse: await repondrePg(commande, localPermis) };
+    if (commande.action === 'arreter') enCours.get(commande.demande)?.abort();
+    retour = { numero, reponse: commande.action === 'arreter' ? { fait: true } : await repondrePg(commande, localPermis, arret.signal) };
   } catch (e) {
     const { code, message, detail } = e instanceof ErreurMoteur ? e : new ErreurMoteur('interne', String(e));
     retour = { numero, erreur: { code, message, detail } };
   }
+  enCours.delete(numero);
   process.send!(retour);
 });
 

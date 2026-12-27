@@ -65,9 +65,12 @@ export class LienPostgres {
     this.attentes.clear();
   }
 
-  demander<C extends CommandePg>(commande: C): Promise<ReponsePgA<C>> {
+  demander<C extends CommandePg>(commande: C, arret?: AbortSignal): Promise<ReponsePgA<C>> {
+    if (arret?.aborted) return Promise.reject(new ErreurMoteur('arret', 'stopped'));
     return new Promise((reussir, echouer) => {
       const numero = ++this.numero;
+      const arreter = () => this.attentes.has(numero) && void this.demander({ action: 'arreter', demande: numero }).catch(() => undefined);
+      arret?.addEventListener('abort', arreter, { once: true });
       const delai = 'delai' in commande ? commande.delai : 0;
       this.attentes.set(numero, { reussir, echouer, minuterie: setTimeout(() => this.abandonner(), delai + GRACE) });
       this.demarrer().send({ numero, commande });
