@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,7 +14,7 @@ const dehors = path.join(tmpdir(), `blocky-dehors-${process.pid}.sqlite`);
 let ateliers: Ateliers;
 
 beforeAll(() => {
-  ateliers = new Ateliers({ nombre: 1, dossiers: [dossier] });
+  ateliers = new Ateliers({ nombre: 1, ecriture: [dossier] });
 });
 afterAll(() => {
   ateliers.arreter();
@@ -149,7 +149,7 @@ describe('limites', () => {
 });
 
 it('ne relance pas en boucle un processus qui ne démarre pas', async () => {
-  const a = new Ateliers({ nombre: 1, dossiers: [dossier] });
+  const a = new Ateliers({ nombre: 1, ecriture: [dossier] });
   const poste = () => (a as unknown as { postes: { processus: ChildProcess }[] }).postes[0]!.processus;
   const premier = poste();
   premier.kill('SIGKILL');
@@ -159,4 +159,23 @@ it('ne relance pas en boucle un processus qui ne démarre pas', async () => {
   expect((await a.lancer({ action: 'schema', fichier }, 5000)).tables.length).toBe(3);
   expect(poste()).not.toBe(premier);
   a.arreter();
+});
+
+it('ne sort pas des dossiers ouverts, et n’écrit pas dans ceux qui se lisent', async () => {
+  const [lisible, ferme] = ['lisible', 'ferme'].map((d) => path.join(dossier, '..', `${path.basename(dossier)}-${d}`)) as [string, string];
+  for (const d of [lisible, ferme]) {
+    mkdirSync(d);
+    copyFileSync(fichier, path.join(d, 'x.sqlite'));
+  }
+  const a = new Ateliers({ nombre: 1, lecture: [lisible], ecriture: [dossier] });
+  const lancer = (d: string, sql: string, ecriture = false) =>
+    a.lancer({ action: 'executer', fichier: path.join(d, 'x.sqlite'), ecriture, atomique: false, instructions: [sql], lignesMax: 9, poidsMax: 1e6, tailleMax: 1e7, complet: false }, 5000);
+  try {
+    expect((await lancer(lisible, 'SELECT COUNT(*) FROM jeux')).resultats[0]!.lignes).toEqual([[3]]);
+    await expect(lancer(lisible, 'DELETE FROM jeux', true)).rejects.toThrow(/restricted/);
+    await expect(lancer(ferme, 'SELECT * FROM jeux')).rejects.toThrow(/restricted/);
+  } finally {
+    a.arreter();
+    for (const d of [lisible, ferme]) rmSync(d, { recursive: true });
+  }
 });
