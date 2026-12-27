@@ -122,6 +122,19 @@ function nommer(f: Filtre, langue: 'fr' | 'en', textes: ReturnType<typeof useTex
   return `${f.colonne} : ${valeur}`;
 }
 
+/** Ce qui était choisi au moment d'une photo. On le lit, on ne le change plus. */
+export function FiltresFiges() {
+  const textes = useTextes();
+  const langue = usePreferences((p) => p.langue);
+  const { ouvert, valeurs, choix } = useDashboards();
+  const poses = [
+    ...(ouvert?.variables ?? []).filter((v) => valeurs[v.nom]?.length).map((v) => `${v.libelle} : ${valeurs[v.nom]!.map(String).join(', ')}`),
+    ...choix.map((c) => c.filtres.map((f) => nommer(f, langue, textes)).join(' · ')),
+  ];
+  if (poses.length === 0) return null;
+  return <div className="filtres" role="group" aria-label={textes.dashboards.filtres}>{poses.map((p) => <span key={p} className="filtre-fige">{p}</span>)}</div>;
+}
+
 export function BarreDesFiltres({ regler }: { regler?: ((v: Variable) => void) | undefined }) {
   const textes = useTextes();
   const t = textes.dashboards;

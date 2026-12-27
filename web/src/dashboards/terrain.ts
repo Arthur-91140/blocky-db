@@ -1,7 +1,7 @@
 /** Les données d'une tuile : sa requête, avec les valeurs des variables, sur sa propre base. */
 
 import { lireColonnes, retrouverLesColonnes } from '@blocky-db/graphiques';
-import type { ColonneLue, Donnees, Filtre, ResultatLu, Tuile, Valeur } from '@blocky-db/graphiques';
+import type { ColonneLue, Filtre, Photo, ResultatLu, Tuile, Valeur } from '@blocky-db/graphiques';
 import { remplacerVariables } from '@blocky-db/sql';
 import { useEffect, useMemo, useState } from 'react';
 import type { ErreurApi } from '../api.ts';
@@ -11,9 +11,6 @@ import type { Terrain } from '../graphiques/terrain.ts';
 
 /** Lignes suffisantes pour reconnaître le genre d'une colonne. */
 const ECHANTILLON = 500;
-
-/** Données d'une tuile, figées au moment d'un partage. */
-export type Photo = { donnees: Donnees } | { resultat: ResultatLu };
 
 /** Requête d'une tuile, prête à partir. null si elle ne peut pas se relire sans risque. */
 export function requeteDe(t: Tuile, valeurs: Readonly<Record<string, readonly Valeur[]>>): string | null {
@@ -28,9 +25,16 @@ export const reconnaitre = async (source: string, sql: string, fraicheur: string
   return { colonnes: lireColonnes(lu), lu };
 };
 
-export type EtatTerrain = { etat: 'attente' } | { etat: 'pret'; terrain: Terrain } | { etat: 'erreur'; erreur: ErreurApi | null };
+export type EtatTerrain =
+  | { etat: 'attente' }
+  | { etat: 'pret'; terrain: Terrain }
+  | { etat: 'erreur'; erreur: ErreurApi | null }
+  /** Reçue par un lien, sans ses données : `privee` si elles n'ont pas été jointes, `vide` si la photo n'en avait pas. */
+  | { etat: 'sans'; pourquoi: 'privee' | 'vide' };
 
-export function useTerrain(t: Tuile, valeurs: Readonly<Record<string, readonly Valeur[]>>, fraicheur: number, photo?: Photo): EtatTerrain {
+export type PhotoDeTuile = Photo | 'privee' | 'vide';
+
+export function useTerrain(t: Tuile, valeurs: Readonly<Record<string, readonly Valeur[]>>, fraicheur: number, photo?: PhotoDeTuile): EtatTerrain {
   const sql = useMemo(() => requeteDe(t, valeurs), [t.sql, t.dialecte, valeurs]);
   const [lues, setLues] = useState<{ pour: string; colonnes: ColonneLue[] } | { pour: string; erreur: ErreurApi } | null>(null);
   const cle = `${t.source}\u0000${t.sql}`;
@@ -49,6 +53,7 @@ export function useTerrain(t: Tuile, valeurs: Readonly<Record<string, readonly V
 
   return useMemo((): EtatTerrain => {
     const dialecte = t.dialecte ?? 'sqlite';
+    if (typeof photo === 'string') return { etat: 'sans', pourquoi: photo };
     if (photo) {
       return 'donnees' in photo
         ? { etat: 'pret', terrain: { cle: 'photo', depart: { sql: t.sql ?? '', dialecte, colonnes: retrouverLesColonnes(t.colonnes ?? []) }, photo: photo.donnees, executer: null } }

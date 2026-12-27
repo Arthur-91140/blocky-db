@@ -1,7 +1,7 @@
 /** Page des dashboards : leur liste, ou l'un d'eux. */
 
 import { RYTHMES, champsUtiles, lireColonnes, proposer } from '@blocky-db/graphiques';
-import type { Dashboard, Graphique, Place, ResultatLu, Rythme, Tuile, Variable } from '@blocky-db/graphiques';
+import type { Dashboard, Graphique, PhotoDeDashboard, Place, ResultatLu, Rythme, Tuile, Variable } from '@blocky-db/graphiques';
 import GridLayout, { verticalCompactor } from 'react-grid-layout';
 import type { Layout } from 'react-grid-layout';
 import { absoluteStrategy } from 'react-grid-layout/core';
@@ -16,8 +16,10 @@ import { useCompte } from '../etat/compte.ts';
 import {
   ajouterUneTuile, changerLaTuile, chargerLaListe, creerUnDashboard, deplacer, dupliquer, modifier, ouvrirLeDashboard, relire, retablir, revenir, useDashboards,
 } from '../etat/dashboards.ts';
+import { usePartage } from '../etat/partage.ts';
 import { usePreferences, useTextes } from '../etat/preferences.ts';
 import { aller, useRoute } from '../etat/route.ts';
+import { estExemple } from '../etat/sources.ts';
 import { Case, Ligne, Texte } from '../graphiques/Formulaire.tsx';
 import { Actualiser } from '../graphiques/icones.tsx';
 import { Volet } from '../graphiques/Volet.tsx';
@@ -26,10 +28,11 @@ import { EXEMPLE } from './exemples.ts';
 import { ChoisirUneRequete, ReglerUneVariable, RelierLesBases, SupprimerLeDashboard, useNomDeBase } from './Fenetres.tsx';
 import { enregistrerLeFichier, importerUnFichier } from './fichier.ts';
 import { enregistrerLImage, imprimer } from './image.ts';
+import { EnteteDuLien, PartagerLeDashboard } from './Partage.tsx';
 import { reconnaitre, requeteDe } from './terrain.ts';
-import type { Photo } from './terrain.ts';
+import type { PhotoDeTuile } from './terrain.ts';
 import { VueTuile, dessinees } from './Tuile.tsx';
-import { BarreDesFiltres } from './Variables.tsx';
+import { BarreDesFiltres, FiltresFiges } from './Variables.tsx';
 import { modifierLaRequete } from './editeur.ts';
 
 /** Hauteur d'une case et écart entre deux tuiles, en pixels. */
@@ -104,7 +107,9 @@ function Liste() {
 
 // ------------------------------------------------------------------ barre du dashboard
 
-function Barre({ demander }: { demander: (f: Fenetre) => void }) {
+export const dateDePhoto = (quand: number, langue: string): string => new Date(quand).toLocaleString(langue, { dateStyle: 'long', timeStyle: 'short' });
+
+function Barre({ demander, photo }: { demander: (f: Fenetre) => void; photo: PhotoDeDashboard | undefined }) {
   const t = useTextes();
   const d = t.dashboards;
   const langue = usePreferences((p) => p.langue);
@@ -212,7 +217,14 @@ function ReglagesDeTuile({ tuile }: { tuile: Tuile }) {
 
 // ------------------------------------------------------------------ grille
 
-function Grille({ d, photos }: { d: Dashboard; photos?: Record<string, Photo> | undefined }) {
+/** Ce qu'une tuile reçue par un lien a le droit de montrer. undefined : elle lit sa base, comme d'habitude. */
+function photoPour(t: Tuile, photo: PhotoDeDashboard | undefined, recu: boolean): PhotoDeTuile | undefined {
+  if (!recu || t.genre === 'texte') return undefined;
+  if (photo) return photo.tuiles[t.id] ?? (estExemple(t.source ?? '') ? undefined : 'vide');
+  return estExemple(t.source ?? '') ? undefined : 'privee';
+}
+
+function Grille({ d, photo, recu }: { d: Dashboard; photo: PhotoDeDashboard | undefined; recu: boolean }) {
   const { edition, lecture } = useDashboards();
   const zoom = usePreferences((p) => p.zoom);
   const cadre = useRef<HTMLDivElement>(null);
@@ -253,7 +265,7 @@ function Grille({ d, photos }: { d: Dashboard; photos?: Record<string, Photo> | 
       )}
       {agrandie && (
         <div className="tuile-grande" role="dialog" aria-label={agrandie.titre}>
-          <VueTuile tuile={agrandie} photo={photos?.[agrandie.id]} grande />
+          <VueTuile tuile={agrandie} photo={photoPour(agrandie, photo, recu)} grande />
           <button type="button" className="bouton icone tuile-fermer" onClick={() => setGrande(null)}><Croix /><Fermer /></button>
         </div>
       )}
@@ -265,7 +277,8 @@ const Fermer = () => <span className="cache">{useTextes().commun.fermer}</span>;
 
 type Fenetre = { genre: 'requete'; pour: 'graphique' | 'tableau' } | { genre: 'variable'; variable: Variable | null } | { genre: 'supprimer' } | { genre: 'partage' };
 
-export function VueDashboard({ photos, partage }: { photos?: Record<string, Photo> | undefined; partage?: (fermer: () => void) => React.ReactNode }) {
+/** `recu` : le dashboard vient d'un lien, avec ou sans la photo de ses données. */
+function VueDashboard({ photo, recu = false }: { photo?: PhotoDeDashboard | undefined; recu?: boolean }) {
   const t = useTextes().dashboards;
   const { ouvert, etat, reglee, edition, presente } = useDashboards();
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
@@ -274,10 +287,10 @@ export function VueDashboard({ photos, partage }: { photos?: Record<string, Phot
   // Une page cachée n'a pas à interroger la base toutes les minutes
   const rythme = ouvert?.rythme ?? 0;
   useEffect(() => {
-    if (!rythme || photos) return;
+    if (!rythme || photo) return;
     const m = setInterval(() => document.visibilityState === 'visible' && relire(), rythme * 60_000);
     return () => clearInterval(m);
-  }, [rythme, photos]);
+  }, [rythme, photo]);
   useEffect(() => {
     if (!presente) return;
     const sortie = () => document.fullscreenElement || useDashboards.setState({ presente: false });
@@ -312,8 +325,8 @@ export function VueDashboard({ photos, partage }: { photos?: Record<string, Phot
     <main className="dashboard" data-presente={presente}>
       {presente ? (
         <div className="barre-presentation"><h1>{ouvert.nom}</h1><button type="button" className="bouton" onClick={() => presenter(false)}>{t.quitter}</button></div>
-      ) : <Barre demander={setFenetre} />}
-      {!photos && <BarreDesFiltres regler={edition ? (variable) => setFenetre({ genre: 'variable', variable }) : undefined} />}
+      ) : <Barre demander={setFenetre} photo={photo} />}
+      {photo ? <FiltresFiges /> : <BarreDesFiltres regler={edition ? (variable) => setFenetre({ genre: 'variable', variable }) : undefined} />}
       <div className="dashboard-corps">
         <div className="dashboard-place">
           {ouvert.tuiles.length === 0 ? (
@@ -321,14 +334,14 @@ export function VueDashboard({ photos, partage }: { photos?: Record<string, Phot
               <p>{t.vide}</p>
               {edition && <button type="button" className="bouton fort" onClick={() => setFenetre({ genre: 'requete', pour: 'graphique' })}><Plus />{t.ajouterGraphique}</button>}
             </div>
-          ) : <Grille d={ouvert} photos={photos} />}
+          ) : <Grille d={ouvert} photo={photo} recu={recu} />}
         </div>
         {tuile && edition && <ReglagesDeTuile key={tuile.id} tuile={tuile} />}
       </div>
       {fenetre?.genre === 'requete' && <ChoisirUneRequete genre={fenetre.pour} fermer={fermer} />}
       {fenetre?.genre === 'variable' && <ReglerUneVariable variable={fenetre.variable} fermer={fermer} />}
       {fenetre?.genre === 'supprimer' && <SupprimerLeDashboard id={ouvert.id} nom={ouvert.nom} fermer={fermer} />}
-      {fenetre?.genre === 'partage' && partage?.(fermer)}
+      {fenetre?.genre === 'partage' && <PartagerLeDashboard fermer={fermer} />}
     </main>
   );
 }
@@ -353,9 +366,10 @@ export default function PageDashboards() {
   }, [pret, id, langue]);
   return (
     <div className="page-dashboards" data-presente={presente}>
-      {!presente && <Entete />}
-      {id ? <VueDashboard /> : <Liste />}
+      {lien ? !presente && <EnteteDuLien /> : !presente && <Entete />}
+      {lien ? <VueDashboard photo={lien.photo} recu /> : id ? <VueDashboard /> : <Liste />}
       {aRelier && <RelierLesBases d={aRelier} fermer={() => useDashboards.setState({ aRelier: null })} />}
+  const lien = usePartage((p) => (route.page === 'partage' ? p.dashboard : null));
     </div>
   );
 }
