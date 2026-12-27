@@ -93,6 +93,17 @@ describe('connexion', () => {
     expect(doublons.resultats[0].colonnes.map((c: { table: string }) => c.table)).toEqual(['jeux', 'studios']);
   });
 
+  it('donne à un graphique les mêmes valeurs qu’au tableau, et bien plus de lignes', async () => {
+    const n = await compte();
+    const { id } = (await creer(n)).json().connexion;
+    const valeurs = async (sql: string) => (await n.envoyer(`/api/sources/pg:${id}/valeurs`, { sql })).json();
+    const sql = 'SELECT id, prix, h, fini, gros, brut FROM jeux ORDER BY id';
+    const { duree: _, ...tableau } = (await executer(n, id, sql)).resultats[0];
+    expect(await valeurs(sql)).toMatchObject(tableau);
+    const { lignes, tronque } = await valeurs('SELECT k, k * 2 AS double FROM generate_series(1, 30000) k');
+    expect([lignes.length, lignes.at(-1), tronque]).toEqual([30_000, [30_000, 60_000], false]);
+  });
+
   it('n’écrit que si on l’a permis, et tout ou rien', async () => {
     const n = await compte();
     const { id } = (await creer(n)).json().connexion;
@@ -105,6 +116,8 @@ describe('connexion', () => {
     expect((await executer(n, id, `COMMIT; ${ajout}`)).erreur).toMatchObject({ code: 'moteur_interdit', detail: { lecture: true } });
     expect(await compter()).toBe(2);
     await n.demander('PATCH', `/api/connexions/${id}`, { ecriture: true });
+    // Un graphique se relit seul : il n'écrit pas, même là où l'écriture est permise
+    expect((await n.envoyer(`/api/sources/pg:${id}/valeurs`, { sql: `${ajout} RETURNING nom` })).json().erreur.detail.origine).toBe('25006');
     expect((await executer(n, id, `${ajout}; SELECT absente`)).erreur).toMatchObject({ detail: { instruction: 1, position: 7, origine: '42703' } });
     expect(await compter()).toBe(2);
     expect(await executer(n, id, `${ajout} RETURNING nom`)).toMatchObject({ ecrit: true, resultats: [{ lignes: [['C']], modifiees: 1 }] });

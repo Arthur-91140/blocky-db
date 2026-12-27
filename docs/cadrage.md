@@ -13,7 +13,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | --- | --- |
 | But | Un outil de requêtes, pas un cours |
 | Public | Site ouvert à tous |
-| Écrans | Ordinateur seulement |
+| Écrans | Ordinateur. Un dashboard se lit aussi sur téléphone |
 | Langues | Français et anglais |
 | Thèmes | Clair et sombre, selon le système, avec un bouton pour forcer |
 | Zoom | De 50 à 200 % pour tout l'affichage, retenu dans le navigateur. Les blocs, le wireframe et le schéma gardent en plus leur propre échelle |
@@ -25,7 +25,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | SQLite | Bases importées, stockées et exécutées sur le serveur |
 | PostgreSQL | Connexion à une base distante |
 | Import | `.sqlite` ou `.db`, script `.sql`, CSV, Excel `.xlsx` |
-| Export | Résultats en CSV et JSON, base SQLite modifiée, requête `.sql`, image des blocs et du wireframe |
+| Export | Résultats en CSV et JSON, base SQLite modifiée, requête `.sql`, image des blocs, du wireframe, des graphiques et des dashboards |
 | Base d'exemple | Jeux vidéo, disponible sans compte |
 | Limites | Trois profils au choix à la création du compte, modifiables dans les paramètres : 20, 50 ou 200 Mo par base, 5, 10 ou 30 s par requête, 3, 5 ou 10 bases |
 
@@ -70,7 +70,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Sans compte | Tout l'éditeur, sur la base d'exemple uniquement |
 | Connexion | E-mail et mot de passe, lien reçu par e-mail, GitHub, Google |
 | Inscription | Ouverte, avec e-mail vérifié |
-| Partage | Un lien ouvre la requête en lecture, avec un bouton pour en faire une copie. Les données ne sont jamais partagées |
+| Partage | Un lien ouvre la requête ou le dashboard en lecture, avec un bouton pour en faire une copie. Aucune donnée n'est partagée, sauf si l'on choisit d'en joindre une photo |
 | Durée des liens | Sans compte, 90 jours : personne ne pourrait les retirer. Avec un compte, jusqu'à ce qu'on les supprime |
 | Requêtes gardées | Ouvertes ou fermées, dans le navigateur, et dans le compte quand on est connecté. Deux versions qui divergent sont réunies, aucune requête ne se perd |
 
@@ -107,12 +107,51 @@ bouton posé sur l'éditeur SQL.
 Les branchements ont été écrits d'après la documentation des fournisseurs et
 testés sur des réponses simulées, sans clé réelle.
 
+## Les visualisations
+
+Un résultat se montre aussi en graphique. Plusieurs graphiques se réunissent
+sur un dashboard.
+
+| Sujet | Décision |
+| --- | --- |
+| Usages | Explorer un résultat, suivre des chiffres, présenter, partager |
+| Place | Une bascule « Tableau / Graphique » dans le panneau Résultat, et un bouton qui détache le graphique dans son propre panneau |
+| Construction | Un formulaire guidé pour les cas simples. Un mode avancé sur le modèle de Power BI : des champs à glisser, la mise en forme, l'analyse. Les deux modifient le même graphique |
+| Types courants | Barres, lignes, aires, secteurs, nuage de points |
+| Suivi | Chiffre clé, jauge, radar, calendrier, chandeliers |
+| Statistiques | Histogramme, boîte à moustaches, carte de chaleur, bulles |
+| Hiérarchies et flux | Treemap, sunburst, Sankey, entonnoir, réseau |
+| Cartes | Pays colorés, ou points placés par leurs coordonnées sur un fond de rues |
+| Regroupements | Calculés par la base, autour de la requête et sans la modifier. Un bouton permet de les écrire dans le SQL |
+| Précision | Toutes les valeurs, jusqu'à 200 000 lignes. Au-delà, le minimum, la moyenne et le maximum par tranche : le graphique le dit, et un zoom relit les vraies valeurs |
+| Couleurs | Une palette à part, pour ne pas confondre une série et une clause SQL. Ses teintes viennent du thème redux-color de Mermaid, plus foncées en thème clair pour rester lisibles |
+| Gestes | Infobulle, légende cliquable, lignes derrière un point, zoom, descente d'un niveau, plein écran |
+| Exports | PNG, SVG, valeurs en CSV, et PDF par l'impression du navigateur |
+
+### Les dashboards
+
+| Sujet | Décision |
+| --- | --- |
+| Place | Une page à part, avec sa propre adresse |
+| Tuiles | Chacune garde sa copie de la requête et interroge sa propre base. Changer la requête d'origine ne la casse pas |
+| Filtres | Des variables écrites dans le SQL, comme `:pays`, dont la valeur se choisit en haut de la page. Un clic sur un graphique filtre aussi les autres |
+| Actualisation | À l'ouverture, sur demande, et toutes les 1, 5, 15 ou 60 minutes si on le souhaite |
+| Sans compte | Possible sur la base d'exemple. Le dashboard reste dans le navigateur, puis rejoint le compte si l'on en crée un |
+| Enregistrement | Tout seul, dans le compte. Si le compte ne répond pas, les changements attendent dans le navigateur. Deux versions qui divergent donnent deux dashboards, aucune ne se perd |
+| Partage | En lecture. Une base privée ne montre ses chiffres que si l'on joint une photo des résultats, figée et datée. La fenêtre liste ce qui partira, tuile par tuile. Il faut un compte, pour pouvoir la retirer |
+| Poids d'une photo | 6 Mo par lien, 60 Mo par compte. Trop lourde, elle est refusée au lieu d'être coupée |
+| Téléphone | Lecture seulement, les tuiles l'une sous l'autre |
+| Fichier | Un dashboard s'enregistre dans un fichier et se réimporte |
+| IA | Elle propose ou modifie un graphique, compose un dashboard, commente et répare une tuile, avec les mêmes règles que pour une requête. Les valeurs d'un graphique suivent le réglage des résultats |
+
 ## La réalisation
 
 | Sujet | Décision |
 | --- | --- |
 | Langage | TypeScript partout |
 | Navigateur | React et Vite, React Flow pour le wireframe, CodeMirror pour le SQL |
+| Graphiques | Apache ECharts, et react-grid-layout pour la grille des dashboards |
+| Cartes | Frontières de Natural Earth servies par le site. MapLibre et OpenStreetMap pour le fond de rues, demandé à un service extérieur au moment d'afficher la carte |
 | Serveur | Node et Fastify |
 | Mise en ligne | `blocky-db.pruvost-rivière.fr` |
 | Dépôt | GitHub, public |
@@ -125,7 +164,8 @@ Quatre maquettes ont été comparées sur la même requête. La direction retenu
 est « Établi » : fond blanc ou presque noir, filets fins, aucun décor. La
 couleur est réservée aux clauses SQL et garde le même sens partout : le bleu
 de `SELECT` est le même dans les blocs et le wireframe. L'éditeur de code en
-prend une version plus foncée ou plus claire, pour rester lisible.
+prend une version plus foncée ou plus claire, pour rester lisible. Les
+graphiques ont leur propre palette.
 
 Les blocs suivent le style de la [démonstration du site de Blockly](https://github.com/RaspberryPiFoundation/blockly-samples/tree/main/examples/devsite-landing-demo) :
 rendu par défaut de la bibliothèque, aplats clairs, texte noir, champs clairs
@@ -149,5 +189,5 @@ jaune change : celui du site, `#ffca28`, était trop vif à côté des autres.
 
 ## Écarté pour l'instant
 
-Graphiques, plan d'exécution, modification des cellules dans le tableau et
-historique des requêtes ne font pas partie de la première version.
+Plan d'exécution, modification des cellules dans le tableau et historique des
+requêtes ne font pas partie de la première version.

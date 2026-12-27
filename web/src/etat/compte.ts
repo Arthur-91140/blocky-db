@@ -54,6 +54,9 @@ interface EtatCompte {
   annoncer: (texte: string, geste?: Annonce['geste']) => void;
 }
 
+/** À finir avant de fermer la session : après elle, plus rien ne s'enregistre. */
+export const avantDeSortir: (() => Promise<unknown>)[] = [finirDEnvoyer];
+
 export const useCompte = create<EtatCompte>((set, get) => ({
   compte: null,
   pret: false,
@@ -79,7 +82,7 @@ export const useCompte = create<EtatCompte>((set, get) => ({
   },
 
   sortir: async () => {
-    await finirDEnvoyer();
+    await Promise.all(avantDeSortir.map((finir) => finir()));
     await demander('DELETE', '/api/session');
     set({ compte: null, fenetre: null });
   },

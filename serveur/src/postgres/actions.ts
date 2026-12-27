@@ -1,8 +1,11 @@
 /** Ce que sait faire le processus PostgreSQL. */
 
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import type { CleEtrangere, TableSchema } from '@blocky-db/sql';
 import type pg from 'pg';
 import Cursor from 'pg-cursor';
+import { TableauEcrit } from '../commun/ecriture.ts';
 import { ErreurMoteur } from '../commun/resultat.ts';
 import type { Cellule, Resultat } from '../commun/resultat.ts';
 import { avecClient, oublier } from './clients.ts';
@@ -10,6 +13,9 @@ import type { Poste } from './clients.ts';
 import { traduireErreurPg } from './erreurs.ts';
 import type { CommandeArreter, CommandeExecuterPg, CommandePg, ReponsesPg } from './protocole.ts';
 import { TYPES_CONNUS, enCellulePg } from './valeurs.ts';
+
+/** Hors du fil principal : ce processus répond à plusieurs personnes à la fois. */
+const comprimer = promisify(gzip);
 
 type Prise = pg.Connection & {
   parse: (q: { text: string; name?: string }, encore: boolean) => void;
@@ -105,40 +111,43 @@ async function nommer(p: Poste, champs: Champ[]): Promise<{ type: (c: Champ) => 
   return { type: (c) => TYPES_CONNUS[c.dataTypeID] ?? p.types.get(c.dataTypeID) ?? '', table: (c) => parTable.get(c.tableID) ?? null };
 }
 
-async function lancer(p: Poste, sql: string, { lignesMax, poidsMax, complet }: CommandeExecuterPg): Promise<Resultat> {
+async function lancer(p: Poste, sql: string, { lignesMax, poidsMax, complet, enJson }: CommandeExecuterPg): Promise<Resultat> {
   const debut = performance.now();
   const curseur = p.client.query(new Curseur(sql, [], { rowMode: 'array' }));
   // Sans écouteur, une erreur arrivée entre deux lectures arrêterait le processus
   curseur.on('error', () => undefined);
   const lignes: Cellule[][] = [];
+  const ecrit = enJson ? new TableauEcrit() : null;
+  const lues = () => ecrit?.nombre ?? lignes.length;
   let poids = 0;
   let tronque = false;
   let lot: Lot;
   let combien = 60;
   do {
-    lot = await lireLot(curseur, Math.min(combien, lignesMax + 1 - lignes.length));
+    lot = await lireLot(curseur, Math.min(combien, lignesMax + 1 - lues()));
     for (const l of lot.lignes) {
-      if (lignes.length >= lignesMax || poids >= poidsMax) {
+      if (lues() >= lignesMax || poids >= poidsMax) {
         tronque = true;
         break;
       }
-      lignes.push(
-        l.map((v, k) => {
-          const c = enCellulePg(v, lot.champs[k]!.dataTypeID, complet ? Infinity : undefined);
-          poids += c.poids;
-          return c.cellule;
-        }),
-      );
+      const ligne = l.map((v, k) => {
+        const c = enCellulePg(v, lot.champs[k]!.dataTypeID, complet ? Infinity : undefined);
+        poids += c.poids;
+        return c.cellule;
+      });
+      if (ecrit) ecrit.ajouter(ligne);
+      else lignes.push(ligne);
     }
     combien *= 5;
   } while (!tronque && lot.commande === '' && lot.lignes.length > 0);
   const duree = performance.now() - debut;
   await curseur.close();
   const noms = await nommer(p, lot.champs);
-  return {
+  const reste = {
     colonnes: lot.champs.map((c) => ({ nom: c.name, table: noms.table(c), type: noms.type(c) })),
-    lignes, tronque, duree, modifiees: /^(INSERT|UPDATE|DELETE|MERGE|COPY)$/.test(lot.commande) ? lot.touchees : null,
+    tronque, duree, modifiees: /^(INSERT|UPDATE|DELETE|MERGE|COPY)$/.test(lot.commande) ? lot.touchees : null,
   };
+  return { ...reste, lignes, ...(ecrit && reste.colonnes.length ? { json: await comprimer(ecrit.finir(reste), { level: 4 }) } : {}) };
 }
 
 async function executer(p: Poste, c: CommandeExecuterPg, arret: AbortSignal): Promise<ReponsesPg['executer']> {

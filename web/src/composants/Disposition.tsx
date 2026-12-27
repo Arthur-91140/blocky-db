@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { FunctionComponent } from 'react';
 import { ActionsResultat, ResumeResultat } from '../resultats/Actions.tsx';
 import { Resultats } from '../resultats/Resultats.tsx';
+import { BarreGraphique, VuePanneauGraphique } from '../graphiques/Paresseux.tsx';
 import { EditeurSql } from '../sql/EditeurSql.tsx';
 import { ActionsSql } from '../sql/Actions.tsx';
 import { ActionsIa, VueIa } from '../ia/Panneau.tsx';
@@ -26,6 +27,7 @@ const COMPOSANTS: Record<Panneau, FunctionComponent> = {
   schema: protegerPanneau(VueSchema),
   sql: protegerPanneau(EditeurSql),
   resultat: protegerPanneau(Resultats),
+  graphique: protegerPanneau(VuePanneauGraphique),
   ia: protegerPanneau(VueIa),
 };
 
@@ -34,6 +36,7 @@ const ACTIONS: Partial<Record<Panneau, FunctionComponent>> = {
   wireframe: protegerActions(ActionsWireframe),
   sql: protegerActions(ActionsSql),
   resultat: protegerActions(ActionsResultat),
+  graphique: protegerActions(BarreGraphique),
   ia: protegerActions(ActionsIa),
 };
 const RESUMES: Partial<Record<Panneau, FunctionComponent>> = { resultat: protegerActions(ResumeResultat) };

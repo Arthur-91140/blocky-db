@@ -7,8 +7,10 @@ import { Champ, Faute, messageDeRefus } from '../comptes/Fenetres.tsx';
 import { Dialogue, PREMIER } from '../composants/Dialogue.tsx';
 import { useBases } from '../etat/bases.ts';
 import { useCompte } from '../etat/compte.ts';
+import { relire as relireLesTuiles } from '../etat/dashboards.ts';
 import { enErreurApi } from '../etat/execution.ts';
 import { textes, useTextes } from '../etat/preferences.ts';
+import { useRoute } from '../etat/route.ts';
 import { useSources } from '../etat/sources.ts';
 import { lireAdresse } from './adresse.ts';
 
@@ -137,7 +139,8 @@ function MotDePasse({ connexion }: { connexion: ConnexionPubliee }) {
           await demander('POST', `/api/connexions/${connexion.id}/ouvrir`, { motDePasse, enregistrer });
           ouvrir(null);
           await useBases.getState().charger();
-          await useSources.getState().choisir(`pg:${connexion.id}`);
+          if (useRoute.getState().route.page === 'dashboards') relireLesTuiles();
+          else await useSources.getState().choisir(`pg:${connexion.id}`);
         });
       }}
     >

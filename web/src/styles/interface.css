@@ -868,6 +868,44 @@
   height: 34px;
 }
 
+.partage-photo {
+  padding: 10px 12px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+}
+
+.partage-photo ul {
+  display: grid;
+  gap: 2px;
+  max-height: 180px;
+  margin-top: 9px;
+  padding: 9px 0 0;
+  border-top: 1px solid var(--ligne-douce);
+  overflow: auto;
+}
+
+.partage-photo li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.partage-photo li span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.partage-photo li span:last-child {
+  flex: none;
+}
+
+.application-attente {
+  display: grid;
+  place-content: center;
+  height: 100%;
+}
+
 .partage-liens li {
   display: flex;
   align-items: baseline;

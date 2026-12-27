@@ -5,54 +5,25 @@ import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
 import { useOnglet } from '../etat/documents.ts';
 import { ouvrirLIa } from '../etat/ia.ts';
 import { usePartage } from '../etat/partage.ts';
+import { aller } from '../etat/route.ts';
 import { Lune, Marque, Soleil } from './Icones.tsx';
 import { Menu } from './Menu.tsx';
 import { MenuBases } from './MenuBases.tsx';
 
-export function Entete() {
+/** Zoom, langue, thème et compte : les mêmes sur toutes les pages. */
+export function MenusGeneraux() {
   const t = useTextes();
   const { langue, theme, sombre, zoom, changerLangue, changerTheme, changerZoom } = usePreferences();
-  const { visibles, basculer, reinitialiser } = useDisposition();
   const { compte, pret, ouvrir, sortir } = useCompte();
-  const { ouvert, copier } = usePartage();
-  const vide = !useOnglet().sql.trim();
-
   const themes: [Theme, string][] = [['auto', t.entete.themeAuto], ['clair', t.entete.themeClair], ['sombre', t.entete.themeSombre]];
   const langues: [Langue, string][] = [['fr', 'Français'], ['en', 'English']];
   const pourcent = (z: number) => nombre(z, { style: 'percent' });
-
   return (
-    <header className="entete">
-      <a className="entete-marque" href="/" aria-label={t.entete.accueil}>
-        <Marque />
-        blocky-db
-      </a>
-      {ouvert ? (
-        <>
-          <span className="doux entete-note">{t.partage.lectureSeule}</span>
-          <button type="button" className="bouton cadre entete-copie" onClick={() => void copier()}>{t.partage.enCopie}</button>
-        </>
-      ) : (
-        <MenuBases />
-      )}
-      <span className="pousse" />
-      <Menu
-        cote="droite"
-        entrees={[
-          ...PANNEAUX.map((p) => ({
-            texte: t.panneaux[p], choisie: visibles.includes(p),
-            faire: p === 'ia' && !visibles.includes(p) ? ouvrirLIa : () => basculer(p),
-          })),
-          { genre: 'filet' as const },
-          { texte: t.entete.dispositionOrigine, faire: reinitialiser },
-        ]}
-      >
-        {t.entete.panneaux}
-      </Menu>
+    <>
       <Menu
         cote="droite"
         etiquette={t.entete.zoom(pourcent(zoom))}
-        classe="bouton nombre"
+        classe="bouton nombre entete-zoom"
         entrees={ZOOMS.map((z) => ({ texte: pourcent(z), choisie: z === zoom, faire: () => changerZoom(z) }))}
       >
         {pourcent(zoom)}
@@ -73,7 +44,6 @@ export function Entete() {
       >
         {sombre ? <Soleil /> : <Lune />}
       </Menu>
-      {!ouvert && <button type="button" className="bouton" disabled={vide} onClick={() => ouvrir({ genre: 'partage' })}>{t.partage.partager}</button>}
       {pret && !compte && <button type="button" className="bouton" onClick={() => ouvrir({ genre: 'connexion' })}>{t.compte.connexion}</button>}
       {compte && (
         <Menu
@@ -86,6 +56,48 @@ export function Entete() {
           <span className="entete-compte">{compte.email}</span>
         </Menu>
       )}
+    </>
+  );
+}
+
+export function Entete() {
+  const t = useTextes();
+  const { visibles, basculer, reinitialiser } = useDisposition();
+  const ouvrir = useCompte((c) => c.ouvrir);
+  const { ouvert, copier } = usePartage();
+  const vide = !useOnglet().sql.trim();
+
+  return (
+    <header className="entete">
+      <a className="entete-marque" href="/" aria-label={t.entete.accueil}>
+        <Marque />
+        blocky-db
+      </a>
+      {ouvert ? (
+        <>
+          <span className="doux entete-note">{t.partage.lectureSeule}</span>
+          <button type="button" className="bouton cadre entete-copie" onClick={() => void copier()}>{t.partage.enCopie}</button>
+        </>
+      ) : (
+        <MenuBases />
+      )}
+      <span className="pousse" />
+      {!ouvert && <a className="bouton entete-lien" href="/d" onClick={(e) => { e.preventDefault(); aller({ page: 'dashboards', id: null }); }}>{t.dashboards.titre}</a>}
+      <Menu
+        cote="droite"
+        entrees={[
+          ...PANNEAUX.map((p) => ({
+            texte: t.panneaux[p], choisie: visibles.includes(p),
+            faire: p === 'ia' && !visibles.includes(p) ? ouvrirLIa : () => basculer(p),
+          })),
+          { genre: 'filet' as const },
+          { texte: t.entete.dispositionOrigine, faire: reinitialiser },
+        ]}
+      >
+        {t.entete.panneaux}
+      </Menu>
+      {!ouvert && <button type="button" className="bouton" disabled={vide} onClick={() => ouvrir({ genre: 'partage' })}>{t.partage.partager}</button>}
+      <MenusGeneraux />
     </header>
   );
 }

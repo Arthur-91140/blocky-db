@@ -42,6 +42,8 @@ export interface CommandeExecuterPg extends AvecAcces {
   lignesMax: number;
   poidsMax: number;
   complet: boolean;
+  /** Rend chaque tableau déjà écrit : voir `Resultat.json`. */
+  enJson: boolean;
 }
 
 export interface CommandeSchemaPg extends AvecAcces {

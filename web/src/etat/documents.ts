@@ -8,6 +8,7 @@
 
 import { ErreurSql, ecrire, lire } from '@blocky-db/sql';
 import type { Dialecte, Instruction } from '@blocky-db/sql';
+import type { Graphique } from '@blocky-db/graphiques';
 import type { OngletGarde } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { clesLocales, ecrireLocal, lireLocal, oublierLocal, textes } from './preferences.ts';
@@ -28,6 +29,7 @@ export interface Depart {
   nom: string;
   sql: string;
   places?: Onglet['places'];
+  graphique?: Graphique;
 }
 
 interface Documents {
@@ -68,6 +70,10 @@ interface Documents {
   viderLesFermes: () => void;
   renommer: (id: string, nom: string) => void;
   placer: (places: Onglet['places']) => void;
+  /** Garde le graphique réglé pour une requête. `null` revient à celui que le site propose. */
+  dessiner: (id: string, graphique: Graphique | null) => void;
+  /** Relie une requête à la tuile qu'elle modifie, ou l'en détache. */
+  lier: (id: string, tuile: Onglet['tuile'] | null) => void;
   /** Reprend les requêtes gardées dans le compte, fermées comprises. */
   recevoir: (requetes: Onglet[], vu: number, change: boolean) => void;
   /** Note que le compte a bien reçu ces requêtes. */
@@ -148,6 +154,7 @@ interface Garde {
 export function toutOublier(): void {
   oublierLesRequetes();
   oublierLocal('ia:');
+  oublierLocal('dashboards');
 }
 
 function oublierLesRequetes(): void {
@@ -224,7 +231,7 @@ export const useDocuments = create<Documents>((set, get) => {
       if (get().cle === cle && get().dialecte === dialecte) return;
       const lus = lecture ? null : gardes(cle);
       const depart: Depart[] = defaut.length ? defaut : [{ nom: '', sql: '' }];
-      const onglets = lus?.onglets ?? depart.map((d) => nouvelOnglet(d.nom, d.sql, d.places));
+      const onglets = lus?.onglets ?? depart.map((d) => ({ ...nouvelOnglet(d.nom, d.sql, d.places), ...(d.graphique ? { graphique: d.graphique } : {}) }));
       set({ cle, dialecte, onglets, fermes: lus?.fermes ?? [], actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false, lecture });
       montrer(get().actif);
     },
@@ -338,6 +345,31 @@ export const useDocuments = create<Documents>((set, get) => {
       garder(get());
     },
 
+    dessiner: (id, graphique) => {
+      if (get().lecture) return;
+      set({
+        change: true,
+        onglets: get().onglets.map((o) => {
+          if (o.id !== id) return o;
+          const { graphique: _, ...reste } = o;
+          return { ...reste, ...(graphique ? { graphique } : {}), quand: Date.now() };
+        }),
+      });
+      garder(get());
+    },
+
+    lier: (id, tuile) => {
+      set({
+        change: true,
+        onglets: get().onglets.map((o) => {
+          if (o.id !== id) return o;
+          const { tuile: _, ...reste } = o;
+          return { ...reste, ...(tuile ? { tuile } : {}) };
+        }),
+      });
+      garder(get());
+    },
+
     recevoir: (recus, vu, change) => {
       const { actif } = get();
       const avant = enCours().sql;
@@ -372,6 +404,15 @@ export function toutesLesRequetes(): string {
     .filter((o) => o.sql.trim())
     .map((o) => `-- ${o.nom.replace(/\s+/g, ' ') || textes().onglets.sansTitre}\n${terminer(o.sql.trim())}\n`)
     .join('\n');
+}
+
+/** Requêtes de ce navigateur, base par base. Celles de la base ouverte viennent d'abord. */
+export function requetesParBase(): { cle: string; dialecte: Dialecte; onglets: Onglet[] }[] {
+  const d = useDocuments.getState();
+  const cles = clesLocales('requetes:').map((c) => c.slice('requetes:'.length));
+  return [...new Set([d.cle, ...cles])].filter((cle) => /^(?:exemple|base|pg):/.test(cle)).map((cle) => ({
+    cle, dialecte: cle.startsWith('pg:') ? ('postgres' as const) : ('sqlite' as const), onglets: (cle === d.cle ? d.onglets : (gardes(cle)?.onglets ?? [])).filter((o) => o.sql.trim()),
+  })).filter((b) => b.onglets.length > 0);
 }
 
 /** Oublie les requêtes et la disposition, si elles empêchent la page de s'afficher. */

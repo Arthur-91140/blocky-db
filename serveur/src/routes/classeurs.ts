@@ -1,5 +1,6 @@
 /** Requêtes gardées dans le compte, une liste d'onglets par base. */
 
+import type { Graphique } from '@blocky-db/graphiques';
 import type { FastifyInstance } from 'fastify';
 import { Refus } from '../commun/refus.ts';
 import type { Magasin, Utilisateur } from '../comptes/magasin.ts';
@@ -13,6 +14,10 @@ export interface OngletGarde {
   places: Record<string, { x: number; y: number }>;
   /** Dernière modification par l'utilisateur, 0 si l'onglet est tel qu'à l'ouverture. */
   quand: number;
+  /** Graphique réglé par l'utilisateur. Absent, le site en propose un. */
+  graphique?: Graphique;
+  /** Tuile dont cet onglet modifie la requête. */
+  tuile?: { dashboard: string; id: string };
   /** Moment où la requête a été fermée. Elle reste là pour pouvoir être rouverte. */
   ferme?: number;
 }
@@ -29,6 +34,11 @@ const onglet = {
   properties: {
     id: { type: 'string', maxLength: 40 }, nom: { type: 'string', maxLength: 80 }, sql: { type: 'string', maxLength: 200_000 }, quand: { type: 'integer', minimum: 0 },
     ferme: { type: 'integer', minimum: 1 },
+    // Seule l'interface s'en sert, et elle le relit avec prudence
+    graphique: { type: 'object' },
+    tuile: {
+      type: 'object', required: ['dashboard', 'id'], additionalProperties: false, properties: { dashboard: { type: 'string', maxLength: 40 }, id: { type: 'string', maxLength: 40 } },
+    },
     places: {
       type: 'object', maxProperties: 500,
       additionalProperties: { type: 'object', required: ['x', 'y'], additionalProperties: false, properties: { x: { type: 'number' }, y: { type: 'number' } } },

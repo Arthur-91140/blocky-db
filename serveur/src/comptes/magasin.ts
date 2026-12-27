@@ -91,6 +91,14 @@ const MIGRATIONS = [
      PRIMARY KEY (utilisateur, source, requete)
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX discussions_age ON discussions (utilisateur, modifie_le);`,
+  `CREATE TABLE dashboards (
+     utilisateur TEXT NOT NULL REFERENCES utilisateurs (id) ON DELETE CASCADE,
+     id TEXT NOT NULL,
+     nom TEXT NOT NULL,
+     contenu TEXT NOT NULL,
+     modifie_le INTEGER NOT NULL,
+     PRIMARY KEY (utilisateur, id)
+   ) STRICT, WITHOUT ROWID;`,
 ];
 
 /** Un compte n'existe qu'une fois l'adresse prouvée. */
@@ -107,6 +115,16 @@ export interface BaseImportee {
   id: string;
   nom: string;
   octets: number;
+  creeLe: number;
+}
+
+/** Lien partagé, tel que la liste du compte le montre. */
+export interface LienPartage {
+  cle: string;
+  titre: string;
+  dashboard: boolean;
+  /** Vrai si des données partent avec lui. */
+  photo: boolean;
   creeLe: number;
 }
 
@@ -360,6 +378,36 @@ export class Magasin {
     this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
   }
 
+  // ---------------------------------------------------------------- dashboards
+
+  dashboardsDe(utilisateur: string): { id: string; nom: string; vu: number }[] {
+    return (this.db.prepare('SELECT id, nom, modifie_le FROM dashboards WHERE utilisateur = ? ORDER BY nom COLLATE NOCASE').all(utilisateur) as {
+      id: string; nom: string; modifie_le: number;
+    }[]).map((l) => ({ id: l.id, nom: l.nom, vu: l.modifie_le }));
+  }
+
+  dashboard(utilisateur: string, id: string): { contenu: string; vu: number } | null {
+    const l = this.db.prepare('SELECT contenu, modifie_le FROM dashboards WHERE utilisateur = ? AND id = ?').get(utilisateur, id) as { contenu: string; modifie_le: number } | undefined;
+    return l ? { contenu: l.contenu, vu: l.modifie_le } : null;
+  }
+
+  /** Enregistre, sauf si une autre page a écrit depuis la version que l'appelant a vue. Rend la nouvelle date, ou null. */
+  garderDashboard(utilisateur: string, id: string, nom: string, contenu: string, vu: number): number | null {
+    return this.ensemble(() => {
+      if ((this.dashboard(utilisateur, id)?.vu ?? 0) !== vu) return null;
+      const maintenant = Math.max(Date.now(), vu + 1);
+      this.db
+        .prepare(`INSERT INTO dashboards (utilisateur, id, nom, contenu, modifie_le) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT DO UPDATE SET nom = excluded.nom, contenu = excluded.contenu, modifie_le = excluded.modifie_le`)
+        .run(utilisateur, id, nom, contenu, maintenant);
+      return maintenant;
+    });
+  }
+
+  oublierDashboard(utilisateur: string, id: string): boolean {
+    return this.db.prepare('DELETE FROM dashboards WHERE utilisateur = ? AND id = ?').run(utilisateur, id).changes > 0;
+  }
+
   // ---------------------------------------------------------------- IA : clés et discussions
 
   clesIaDe(utilisateur: string): CleIa[] {
@@ -392,6 +440,11 @@ export class Magasin {
       .run(utilisateur, max);
   }
 
+  /** Un dashboard peut avoir une discussion par base. */
+  oublierLesDiscussions(utilisateur: string, requete: string): void {
+    this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND requete = ?').run(utilisateur, requete);
+  }
+
   oublierDiscussion(utilisateur: string, source: string, requete: string): void {
     this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ? AND requete = ?').run(utilisateur, source, requete);
   }
@@ -406,10 +459,18 @@ export class Magasin {
     return (this.db.prepare('SELECT contenu FROM partages WHERE cle = ?').get(cle) as { contenu: string } | undefined)?.contenu ?? null;
   }
 
-  partagesDe(utilisateur: string): { cle: string; contenu: string; creeLe: number }[] {
-    return (this.db.prepare('SELECT cle, contenu, cree_le FROM partages WHERE utilisateur = ? ORDER BY cree_le DESC').all(utilisateur) as {
-      cle: string; contenu: string; cree_le: number;
-    }[]).map((l) => ({ cle: l.cle, contenu: l.contenu, creeLe: l.cree_le }));
+  /** Liens d'un compte. Une photo peut peser lourd : elle reste dans la base. */
+  partagesDe(utilisateur: string): LienPartage[] {
+    return (this.db
+      .prepare(`SELECT cle, contenu ->> '$.titre' AS titre, contenu ->> '$.genre' AS genre, json_type(contenu, '$.photo') IS NOT NULL AS photo, cree_le
+        FROM partages WHERE utilisateur = ? ORDER BY cree_le DESC`)
+      .all(utilisateur) as { cle: string; titre: string; genre: string | null; photo: number; cree_le: number }[])
+      .map((l) => ({ cle: l.cle, titre: l.titre, dashboard: l.genre === 'dashboard', photo: l.photo === 1, creeLe: l.cree_le }));
+  }
+
+  /** Place prise par tous les liens d'un compte, en octets. */
+  poidsDesPartages(utilisateur: string): number {
+    return (this.db.prepare('SELECT COALESCE(SUM(octet_length(contenu)), 0) AS n FROM partages WHERE utilisateur = ?').get(utilisateur) as { n: number }).n;
   }
 
   oublierPartage(cle: string, utilisateur: string): boolean {

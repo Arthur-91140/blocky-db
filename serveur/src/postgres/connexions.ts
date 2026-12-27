@@ -153,16 +153,17 @@ export class Connexions {
   private async executer(c: Connexion, acces: Acces, sql: string, delai: number, plafonds: Plafonds, arret?: AbortSignal): Promise<BilanExecution> {
     const { instructions, ecrit, gereSesTransactions } = preparer(sql, 'postgres');
     if (instructions.length === 0) return { resultats: [], ecrit: false, annulables: 0 };
+    const ecriture = c.ecriture && !plafonds.lecture;
     for (const [instruction, { texte }] of instructions.entries()) {
       const nu = texte.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
       if (/^\s*copy\b/i.test(nu) && /\b(?:stdin|stdout)\b/i.test(nu)) throw new ErreurMoteur('interdit', 'COPY needs a client stream', { instruction, complement: 'COPY … STDIN' });
     }
     // En lecture seule, un COMMIT sortirait de la transaction qui empêche d'écrire
-    if (!c.ecriture && gereSesTransactions) throw new ErreurMoteur('interdit', 'read-only connection', { complement: 'BEGIN, COMMIT', lecture: true });
+    if (!ecriture && gereSesTransactions) throw new ErreurMoteur('interdit', 'read-only connection', { complement: 'BEGIN, COMMIT', lecture: true });
     const { resultats } = await this.lien.demander({
-      action: 'executer', acces, delai, instructions: instructions.map((i) => i.texte), ecriture: c.ecriture, atomique: !gereSesTransactions,
-      lignesMax: plafonds.lignes, poidsMax: plafonds.poids, complet: plafonds.complet ?? false,
+      action: 'executer', acces, delai, instructions: instructions.map((i) => i.texte), ecriture, atomique: !gereSesTransactions,
+      lignesMax: plafonds.lignes, poidsMax: plafonds.poids, complet: plafonds.complet ?? false, enJson: plafonds.enJson ?? false,
     }, arret);
-    return { resultats, ecrit: ecrit && c.ecriture, annulables: 0 };
+    return { resultats, ecrit: ecrit && ecriture, annulables: 0 };
   }
 }

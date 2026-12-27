@@ -54,6 +54,8 @@ const GROUPES = [
   { name: 'blockly', test: /node_modules\/blockly\// },
   { name: 'editeur', test: /node_modules\/(@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)\// },
   { name: 'panneaux', test: /node_modules\/(dockview|@xyflow|d3-)/ },
+  { name: 'graphiques', test: /node_modules\/(echarts|zrender)\// },
+  { name: 'cartes', test: /node_modules\/maplibre-gl\// },
   { name: 'react', test: /node_modules\/(react|react-dom|scheduler|zustand)\// },
 ];
 

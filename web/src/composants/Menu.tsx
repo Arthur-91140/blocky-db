@@ -1,7 +1,8 @@
 /** Menu déroulant, utilisable au clavier. */
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { usePreferences } from '../etat/preferences.ts';
 import { Chevron, Cocher } from './Icones.tsx';
 
 export type Entree =
@@ -18,10 +19,26 @@ interface Props {
   cote?: 'gauche' | 'droite';
   classe?: string;
   fleche?: boolean;
+  /** Dans un cadre qui défile, la liste se pose par-dessus au lieu d'y être coupée. */
+  flottant?: boolean;
 }
 
-export function Menu({ children, entrees, etiquette, cote = 'gauche', classe = 'bouton', fleche = true }: Props) {
+/** Place d'une liste flottante, sous son bouton ou au-dessus s'il est trop bas. */
+function placer(bouton: HTMLElement, cote: 'gauche' | 'droite', zoom: number): CSSProperties {
+  const r = bouton.getBoundingClientRect();
+  const [dessous, dessus] = [innerHeight - r.bottom, r.top];
+  const enBas = dessous > 240 || dessous >= dessus;
+  return {
+    position: 'fixed', maxHeight: (Math.min(440, (enBas ? dessous : dessus) - 14)) / zoom,
+    ...(enBas ? { top: r.bottom / zoom + 3, bottom: 'auto' } : { bottom: (innerHeight - r.top) / zoom + 3, top: 'auto' }),
+    ...(cote === 'droite' ? { right: (document.documentElement.clientWidth - r.right) / zoom, left: 'auto' } : { left: r.left / zoom, right: 'auto' }),
+  };
+}
+
+export function Menu({ children, entrees, etiquette, cote = 'gauche', classe = 'bouton', fleche = true, flottant = false }: Props) {
   const [ouvert, setOuvert] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>();
+  const zoom = usePreferences((p) => p.zoom);
   const cadre = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -33,8 +50,14 @@ export function Menu({ children, entrees, etiquette, cote = 'gauche', classe = '
     };
     document.addEventListener('pointerdown', dehors, true);
     cadre.current?.querySelector<HTMLElement>('[role^=menuitem]:not(:disabled)')?.focus();
-    return () => document.removeEventListener('pointerdown', dehors, true);
-  }, [ouvert]);
+    // Une liste flottante ne suit pas son bouton : elle se referme si la page bouge
+    const bouge = (e: Event) => cadre.current?.contains(e.target as Node) || setOuvert(false);
+    if (flottant) document.addEventListener('scroll', bouge, true);
+    return () => {
+      document.removeEventListener('pointerdown', dehors, true);
+      document.removeEventListener('scroll', bouge, true);
+    };
+  }, [ouvert, flottant]);
 
   const fermer = () => {
     setOuvert(false);
@@ -68,13 +91,16 @@ export function Menu({ children, entrees, etiquette, cote = 'gauche', classe = '
         aria-haspopup="menu"
         aria-expanded={ouvert}
         aria-controls={ouvert ? id : undefined}
-        onClick={() => setOuvert(!ouvert)}
+        onClick={() => {
+          if (flottant) setPlace(placer(bouton.current!, cote, zoom));
+          setOuvert(!ouvert);
+        }}
       >
         {children}
         {fleche && <Chevron />}
       </button>
       {ouvert && (
-        <div className="menu-liste" data-cote={cote} role="menu" id={id} aria-label={etiquette}>
+        <div className="menu-liste" style={place} data-cote={cote} role="menu" id={id} aria-label={etiquette}>
           {liste.map((e, k) => {
             if (e.genre === 'filet') return <hr key={k} />;
             if (e.genre === 'titre') return <div key={k} className="menu-titre">{e.texte}</div>;

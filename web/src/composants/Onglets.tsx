@@ -1,10 +1,11 @@
 /** Requêtes ouvertes, et le bouton qui lance celle qu'on regarde. */
 
 import { useEffect, useState } from 'react';
-import { useDocuments } from '../etat/documents.ts';
+import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { effacerLesFermees, fermerLaRequete } from '../etat/fermeture.ts';
 import { useTextes } from '../etat/preferences.ts';
+import { aller } from '../etat/route.ts';
 import { useSources } from '../etat/sources.ts';
 import { Arret, Croix, Horloge, Lecture, Plus } from './Icones.tsx';
 import { Menu } from './Menu.tsx';
@@ -76,6 +77,25 @@ function MenuFermees() {
   );
 }
 
+/** Une requête venue d'une tuile y retourne d'un clic. */
+function RetourALaTuile() {
+  const t = useTextes().dashboards;
+  const o = useOnglet();
+  const [enCours, setEnCours] = useState(false);
+  if (!o.tuile) return null;
+  const rendre = async () => {
+    setEnCours(true);
+    const { rendreALaTuile } = await import('../dashboards/editeur.ts');
+    await rendreALaTuile(o).finally(() => setEnCours(false));
+  };
+  return (
+    <>
+      <button type="button" className="bouton" onClick={() => aller({ page: 'dashboards', id: o.tuile!.dashboard })}>{t.retour}</button>
+      <button type="button" className="bouton cadre" disabled={enCours} onClick={() => void rendre()}>{t.mettreAJour}</button>
+    </>
+  );
+}
+
 export function Onglets() {
   const t = useTextes();
   const { onglets, actif, lecture, activer, ajouter, renommer } = useDocuments();
@@ -137,6 +157,7 @@ export function Onglets() {
           </button>
         )}
       </div>
+      {!lecture && <RetourALaTuile />}
       {!lecture && <MenuFermees />}
       <span className="doux onglets-raccourci">{MAC ? t.execution.raccourciMac : t.execution.raccourci}</span>
       <BoutonExecuter />

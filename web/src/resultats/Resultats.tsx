@@ -1,12 +1,16 @@
 /** Tableau du résultat. Seules les lignes visibles sont dessinées. */
 
-import type { Cellule, Resultat } from '@blocky-db/serveur/api';
+import type { Cellule, Resultat as ResultatApi } from '@blocky-db/serveur/api';
+import { variablesDe } from '@blocky-db/sql';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { corrigerAvecLIa } from '../etat/ia.ts';
+import { usePartage } from '../etat/partage.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
+import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { useSources } from '../etat/sources.ts';
+import { VuePanneauGraphique } from '../graphiques/Paresseux.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 const HAUTEUR = 27;
@@ -32,7 +36,7 @@ export function Valeur({ cellule }: { cellule: Cellule }) {
   return <span className="doux">{t.octets(nombre(cellule.octets))}</span>;
 }
 
-export function Tableau({ resultat, serre = false }: { resultat: Resultat; serre?: boolean }) {
+export function Tableau({ resultat, serre = false }: { resultat: ResultatApi; serre?: boolean }) {
   const { colonnes, lignes } = resultat;
   const cadre = useRef<HTMLDivElement>(null);
   const [vue, setVue] = useState({ haut: 0, hauteur: 600 });
@@ -135,18 +139,50 @@ function Faute({ sql }: { sql: string }) {
 }
 
 /** Ce qu'a fait une instruction sans tableau. */
-function Bilan({ resultat }: { resultat: Resultat }) {
+function Bilan({ resultat }: { resultat: ResultatApi }) {
   const t = useTextes().resultat;
   return <p className="resultat-vide">{resultat.modifiees === null ? `${t.fait}.` : `${t.modifiees(nombre(resultat.modifiees), resultat.modifiees)}.`}</p>;
 }
 
+/** Une requête qui cite :pays demande quelle valeur lui donner. */
+function VariablesDeLaRequete() {
+  const t = useTextes().dashboards;
+  const { id, sql } = useOnglet();
+  const dialecte = useDocuments((d) => d.dialecte);
+  const { variables, donner, lancer } = useExecutions();
+  const noms = useMemo(() => variablesDe(sql, dialecte), [sql, dialecte]);
+  if (noms.length === 0) return null;
+  return (
+    <div className="filtres" role="group" aria-label={t.variablesRequete}>
+      {noms.map((nom) => (
+        <label key={`${id}:${nom}`} className="variable-saisie">
+          <span className="doux">:{nom}</span>
+          <input className="champ" value={variables[id]?.[nom] ?? ''} placeholder={t.sansValeur} onChange={(e) => donner(nom, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && void lancer()} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function Resultats() {
+  return (
+    <div className="resultat-cadre">
+      <VariablesDeLaRequete />
+      <Resultat />
+    </div>
+  );
+}
+
+function Resultat() {
   const textes = useTextes();
   const t = textes.resultat;
   const execution = useExecution();
   const montrer = useExecutions((e) => e.montrer);
   const { sql } = useOnglet();
+  const graphique = useGraphiqueMontre();
+  const photo = usePartage((p) => p.ouvert?.photo?.contenu);
 
+  if (photo && 'donnees' in photo) return <div className="resultats" data-graphique="true"><VuePanneauGraphique /></div>;
   if (!execution) return <p className="resultat-vide doux">{t.vide}</p>;
   if (execution.etat === 'erreur' && execution.erreur.code === 'moteur_arret') return <p className="resultat-vide doux" role="status">{textes.erreurs.arret}</p>;
   if (execution.etat === 'erreur') return <Faute sql={execution.sql ?? sql} />;
@@ -154,8 +190,9 @@ export function Resultats() {
   if (!bilan || bilan.resultats.length === 0) return <p className="resultat-vide doux">{execution.etat === 'encours' ? '' : t.vide}</p>;
   const rang = execution.etat === 'fait' ? execution.rang : 0;
   const r = bilan.resultats[rang] ?? bilan.resultats[0]!;
+  const dessiner = graphique && r.colonnes.length > 0;
   return (
-    <div className="resultats" data-ancien={execution.etat === 'encours'}>
+    <div className="resultats" data-ancien={execution.etat === 'encours'} data-graphique={dessiner}>
       {bilan.resultats.length > 1 && (
         <div className="resultats-choix" role="tablist">
           {bilan.resultats.map((x, k) => (
@@ -168,8 +205,8 @@ export function Resultats() {
           ))}
         </div>
       )}
-      {r.colonnes.length === 0 ? <Bilan resultat={r} /> : <Tableau resultat={r} />}
-      {r.colonnes.length > 0 && r.lignes.length === 0 && <p className="resultat-vide doux">{t.aucuneLigne}</p>}
+      {r.colonnes.length === 0 ? <Bilan resultat={r} /> : dessiner ? <VuePanneauGraphique /> : <Tableau resultat={r} />}
+      {r.colonnes.length > 0 && r.lignes.length === 0 && !dessiner && <p className="resultat-vide doux">{t.aucuneLigne}</p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Navigateur, demarrer } from './outils.ts';
 import type { Serveur } from './outils.ts';
@@ -144,5 +145,33 @@ describe('arrêt d’une requête', () => {
     } finally {
       await s.fermer();
     }
+  });
+});
+
+describe('valeurs d’un graphique', () => {
+  const lire = async (v: Navigateur, sql: string, entetes?: Record<string, string>) => v.envoyer(`${EXEMPLE}/valeurs`, { sql }, entetes);
+  const SUITE = 'WITH RECURSIVE n (k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM n WHERE k < 250000) SELECT k FROM n';
+
+  it('en donne bien plus que le tableau, et dit quand il en manque', async () => {
+    const r = (await lire(visiteur(), SUITE)).json();
+    expect([r.lignes.length, r.tronque, r.lignes.at(-1)]).toEqual([200_000, true, [200_000]]);
+  });
+
+  it('les donne comme le tableau, comprimées si le navigateur le permet', async () => {
+    const r = await lire(visiteur(), `${SUITE} LIMIT 20000`, { 'accept-encoding': 'gzip, deflate' });
+    expect(r.headers['content-encoding']).toBe('gzip');
+    expect(JSON.parse(gunzipSync(r.rawPayload).toString()).lignes).toHaveLength(20_000);
+    const sql = "SELECT 1 AS un, NULL AS rien, 'é\"\n' AS texte, 9007199254740993 AS grand, x'00ff' AS brut, 1e999 AS infini, count(*) FROM amis";
+    const [v, sans] = [visiteur(), await lire(visiteur(), sql)];
+    expect(sans.headers['content-encoding']).toBeUndefined();
+    const { duree: _, ...tableau } = (await v.envoyer(`${EXEMPLE}/executer`, { sql })).json().resultats[0];
+    expect(sans.json()).toMatchObject(tableau);
+  });
+
+  it.each(['DELETE FROM amis', 'BEGIN; DELETE FROM amis; COMMIT', 'INSERT INTO amis SELECT * FROM amis RETURNING *', 'WITH a AS (SELECT 1) DELETE FROM amis'])('n’écrit jamais : %s', async (sql) => {
+    const v = visiteur();
+    const r = await lire(v, sql);
+    expect([r.statusCode, r.json().erreur.code]).toEqual([422, 'moteur_lecture_seule']);
+    expect((await v.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT COUNT(*) FROM amis' })).json()).toMatchObject({ annulables: 0, resultats: [{ lignes: [[412]] }] });
   });
 });

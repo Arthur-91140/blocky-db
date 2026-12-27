@@ -7,6 +7,9 @@
  * le jaune, adouci pour ne pas être deux fois plus vif que ses voisins. Ils sont
  * les mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
  * écrire sur le fond du site, ils ont une version pour le texte (--code-*).
+ * Les graphiques ont leur palette (--donnee-*), prise dans le thème redux-color de
+ * Mermaid : une série n'y passe jamais pour une clause. Les huit premières teintes
+ * se distinguent deux à deux, même pour un daltonien, dans cet ordre.
  * --zoom suit le choix fait dans l'en-tête : preferences.ts le change, et
  * interface.css dit qui le suit.
  */
@@ -57,6 +60,21 @@
   --code-calcul: #6d4c41;
   --code-ecrit: #b71c1c;
 
+  --donnee-1: #d946ef;
+  --donnee-2: #0d9488;
+  --donnee-3: #ea580c;
+  --donnee-4: #0891b2;
+  --donnee-5: #ef4444;
+  --donnee-6: #8b5cf6;
+  --donnee-7: #16a34a;
+  --donnee-8: #6366f1;
+  --donnee-9: #a16207;
+  --donnee-10: #0284c7;
+  --donnee-11: #e11d48;
+  --donnee-12: #65a30d;
+  --bien: #15803d;
+  --mal: #c62828;
+
   color-scheme: light;
 }
 
@@ -84,6 +102,17 @@
   --code-tri: #63c5bb;
   --code-calcul: #cdbdb6;
   --code-ecrit: #ef9a9a;
+
+  --donnee-2: #14b6a4;
+  --donnee-3: #f67116;
+  --donnee-4: #06b0cd;
+  --donnee-7: #20bc59;
+  --donnee-9: #c59605;
+  --donnee-10: #0ea5e9;
+  --donnee-11: #f43f5e;
+  --donnee-12: #74b312;
+  --bien: #4ade80;
+  --mal: #f58d86;
 
   color-scheme: dark;
 }
