@@ -215,6 +215,107 @@
   line-height: 28px;
 }
 
+/* Graphique proposé, et tuiles d'un dashboard */
+
+.ia-graphique {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+.ia-proposition > .ia-code + .ia-graphique {
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.ia-graphique p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ia-graphique dl {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.ia-graphique dl > div {
+  display: flex;
+  gap: 10px;
+}
+
+.ia-graphique dt {
+  flex: none;
+  width: 108px;
+}
+
+.ia-graphique dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ia-tuile {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+.ia-tuile + .ia-tuile {
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.ia-tuile > header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.ia-tuile > header > :last-child,
+.ia-suite > :first-child {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ia-tuile :is(.ia-graphique, .prose) {
+  padding: 0;
+  zoom: 1;
+}
+
+.ia-tuile pre {
+  max-height: 180px;
+  margin-top: 4px;
+  overflow: auto;
+  font: 12.5px/1.5 var(--police-code);
+  white-space: pre-wrap;
+}
+
+.ia-suite {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.panneau-ia {
+  width: calc(340px * var(--zoom));
+  overflow: hidden;
+}
+
+.panneau-ia > .reglages-tete {
+  flex: none;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
+.panneau-ia > .ia {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
 /* Saisie. Ses menus s'ouvrent vers le haut, sur toute la largeur du panneau */
 
 .ia-saisie {

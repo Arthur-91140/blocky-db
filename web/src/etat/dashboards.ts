@@ -34,6 +34,8 @@ interface EtatDashboards {
   edition: boolean;
   /** Tuile dont les réglages sont ouverts. */
   reglee: string | null;
+  /** Panneau de l'IA ouvert. Les réglages d'une tuile prennent sa place. */
+  ia: boolean;
   /** Valeurs données aux variables, par leur nom. */
   valeurs: Record<string, Valeur[]>;
   choix: Choix[];
@@ -47,7 +49,7 @@ interface EtatDashboards {
 }
 
 export const useDashboards = create<EtatDashboards>(() => ({
-  liste: null, ouvert: null, etat: 'chargement', lecture: false, vu: 0, passe: [], futur: [], edition: false, reglee: null, valeurs: {}, choix: [], fraicheur: 1, luLe: Date.now(), presente: false,
+  liste: null, ouvert: null, etat: 'chargement', lecture: false, vu: 0, passe: [], futur: [], edition: false, reglee: null, ia: false, valeurs: {}, choix: [], fraicheur: 1, luLe: Date.now(), presente: false,
   aRelier: null,
 }));
 
@@ -135,9 +137,9 @@ let minuterie: ReturnType<typeof setTimeout> | undefined;
 /** Un enregistrement à la fois : le suivant part de la version que le précédent a rendue. */
 let file: Promise<void> = Promise.resolve();
 
-async function enregistrer(d: Dashboard): Promise<void> {
+async function enregistrer(d: Dashboard, neuf: boolean): Promise<void> {
   if (!connecte()) return garderIci({ ...gardesIci(), [d.id]: d });
-  const vu = lire().ouvert?.id === d.id ? lire().vu : ((await chercher(d.id).catch(() => null))?.vu ?? 0);
+  const vu = neuf ? 0 : lire().ouvert?.id === d.id ? lire().vu : ((await chercher(d.id).catch(() => null))?.vu ?? 0);
   try {
     const r = await demander<{ vu: number }>('PUT', `/api/dashboards/${d.id}`, { dashboard: d, vu });
     if (lire().ouvert?.id === d.id) poser({ vu: r.vu });
@@ -159,7 +161,7 @@ async function enregistrer(d: Dashboard): Promise<void> {
   }
 }
 
-const ensuite = (d: Dashboard) => (file = file.then(() => enregistrer(d)).catch(() => useCompte.getState().annoncer(textes().dashboards.pasEnregistre)));
+const ensuite = (d: Dashboard, neuf = false) => (file = file.then(() => enregistrer(d, neuf)).catch(() => useCompte.getState().annoncer(textes().dashboards.pasEnregistre)));
 
 /** Enregistre sans attendre la fin de la pause, par exemple en quittant la page. */
 export function enregistrerMaintenant(): Promise<void> {
@@ -205,7 +207,7 @@ const vierge = (nom: string): Dashboard => ({ id: nouvelId(), nom, tuiles: [], v
 /** Crée un dashboard, l'enregistre et rend son repère. */
 export async function creerUnDashboard(nom: string, depart: Partial<Dashboard> = {}): Promise<string> {
   const d: Dashboard = { ...vierge(nom), ...depart, nom, id: nouvelId(), quand: Date.now() };
-  await ensuite(d);
+  await ensuite(d, true);
   nommer(d.id, d.nom);
   return d.id;
 }
