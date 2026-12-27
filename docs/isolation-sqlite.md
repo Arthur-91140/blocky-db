@@ -31,6 +31,14 @@ secrets du serveur ne lui sont pas transmis.
 | Taille de la base | `max_page_count`, selon le profil choisi |
 | Lignes renvoyées | La lecture s'arrête au plafond, sans calculer la suite |
 
+## Le partage
+
+Les processus servent les visiteurs à tour de rôle. Une même personne n'en
+occupe jamais autant qu'il y en a : avec deux processus ou plus, il en reste
+toujours un pour les autres. Vingt de ses demandes peuvent attendre, les
+suivantes sont refusées. Sans compte, une personne se reconnaît à son adresse IP,
+gardée en mémoire le temps de la servir.
+
 ## Les écritures
 
 Un script s'applique en entier ou pas du tout, sauf s'il gère lui-même ses
