@@ -26,6 +26,7 @@ const rouvrir = async (id: string) => {
 
 beforeEach(() => {
   localStorage.removeItem('dashboards');
+  localStorage.removeItem('dashboards:attente');
   useDashboards.setState({ liste: null, ouvert: null, vu: 0, passe: [], futur: [], valeurs: {}, choix: [], lecture: false });
 });
 
@@ -78,18 +79,22 @@ describe('sans compte', () => {
 
   it('efface aussi les dashboards en quittant le compte', async () => {
     await creerUnDashboard('Secret');
+    localStorage.setItem('dashboards:attente', '{}');
     toutOublier();
-    expect(localStorage.getItem('dashboards')).toBeNull();
+    expect(Object.keys(localStorage).filter((c) => c.startsWith('dashboards'))).toEqual([]);
   });
 });
 
 describe('avec le compte', () => {
   let serveur: Map<string, { dashboard: Dashboard; vu: number }>;
+  let panne = false;
   const compte = { email: 'a@exemple.fr', langue: 'fr', profil: 'courant', motDePasse: true } as const;
 
   beforeEach(() => {
     serveur = new Map();
+    panne = false;
     vi.stubGlobal('fetch', async (adresse: string, r: RequestInit = {}) => {
+      if (panne) throw new TypeError('fetch failed');
       const rendre = (corps: object, status = 200) => new Response(JSON.stringify(corps), { status });
       const id = /\/api\/dashboards\/(.+)$/.exec(adresse)?.[1];
       if (!id) return rendre({ dashboards: [...serveur.values()].map(({ dashboard: d, vu }) => ({ id: d.id, nom: d.nom, vu })) });
@@ -138,6 +143,7 @@ describe('avec le compte', () => {
     await connecter();
     const id = await creerUnDashboard('Partagé');
     await ouvrirLeDashboard(id);
+    aller({ page: 'dashboards', id });
     serveur.set(id, { dashboard: { ...serveur.get(id)!.dashboard, nom: 'Venu d’ailleurs' }, vu: 7 });
     ajouterUneTuile(texte('Mienne'));
     await enregistrerMaintenant();
@@ -146,6 +152,45 @@ describe('avec le compte', () => {
     expect([copie.id === id, copie.nom, titres()]).toEqual([false, 'Partagé (copie)', ['Mienne']]);
     expect(serveur.get(copie.id)!.dashboard.tuiles).toHaveLength(1);
     expect(useRoute.getState().route).toEqual({ page: 'dashboards', id: copie.id });
+  });
+
+  it('ne ramène pas de l’éditeur pour montrer une copie', async () => {
+    await connecter();
+    const id = await creerUnDashboard('Loin des yeux');
+    await ouvrirLeDashboard(id);
+    aller({ page: 'editeur' });
+    serveur.set(id, { ...serveur.get(id)!, vu: 7 });
+    ajouterUneTuile(texte('Mienne'));
+    await enregistrerMaintenant();
+    expect([serveur.size, useRoute.getState().route.page]).toEqual([2, 'editeur']);
+  });
+
+  it('garde dans le navigateur ce que le compte n’a pas reçu, et le renvoie', async () => {
+    await connecter();
+    const id = await creerUnDashboard('Fragile');
+    await ouvrirLeDashboard(id);
+    panne = true;
+    ajouterUneTuile(texte('Pendant la panne'));
+    await enregistrerMaintenant();
+    expect(useCompte.getState().annonce?.texte).toContain('Vos changements attendent dans ce navigateur');
+    expect(serveur.get(id)!.dashboard.tuiles).toEqual([]);
+
+    // La page se ferme, puis se rouvre plus tard : le dashboard demandé attend que tout soit arrivé
+    panne = false;
+    useCompte.setState({ compte: null });
+    useCompte.setState({ compte });
+    await ouvrirLeDashboard(id);
+    expect([titres(), e().vu, serveur.size]).toEqual([['Pendant la panne'], 2, 1]);
+    expect(localStorage.getItem('dashboards:attente')).toBeNull();
+  });
+
+  it('finit d’enregistrer avant de fermer la session', async () => {
+    await connecter();
+    const id = await creerUnDashboard('Dernier geste');
+    await ouvrirLeDashboard(id);
+    ajouterUneTuile(texte('Juste avant'));
+    await useCompte.getState().sortir();
+    expect(serveur.get(id)!.dashboard.tuiles).toHaveLength(1);
   });
 });
 
