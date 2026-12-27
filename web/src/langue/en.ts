@@ -79,6 +79,17 @@ export const en: Textes = {
     aucun: 'All panels are hidden.',
   },
 
+  panne: {
+    panneau: 'This panel ran into a problem.',
+    panneauAide: 'Your query is intact and the other panels still work. This one comes back by itself when you change the query.',
+    page: 'The display has stopped',
+    pageAide: 'An error on our side prevents the page from showing. Your queries are still in this browser.',
+    recharger: 'Reload the page',
+    enregistrer: 'Save my queries',
+    sinon: 'If the problem comes back, start from a fresh page. Your queries will be saved to a file, then erased from this browser, along with the panel layout.',
+    repartir: 'Start afresh',
+  },
+
   sql: {
     formater: 'Format',
     copier: 'Copy',

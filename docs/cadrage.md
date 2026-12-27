@@ -60,6 +60,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Requêtes fermées | Les vingt dernières de chaque base se rouvrent, avec leur discussion. On peut effacer la liste |
 | Arrêt | Une requête qui dure s'arrête d'un clic, en quittant la page ou en fermant son onglet. Une écriture arrêtée ne laisse rien à moitié fait, sauf si le script gère lui-même ses transactions |
 | Erreurs | Expliquées dans la langue de l'interface et montrées à l'endroit fautif, message d'origine dépliable |
+| Pannes d'affichage | Un panneau en panne le dit et laisse les autres en place. Si toute la page s'arrête, on peut recharger, enregistrer ses requêtes ou repartir de zéro |
 | Requêtes destructrices | Confirmation avec le nombre de lignes touchées, et retour en arrière sur SQLite |
 
 ## Les comptes

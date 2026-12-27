@@ -30,13 +30,18 @@ export function ecrireLocal(cle: string, valeur: string | null): void {
   }
 }
 
+/** Ce qui est gardé sous ce préfixe. */
+export function clesLocales(prefixe: string): string[] {
+  try {
+    return Object.keys(localStorage).filter((cle) => cle.startsWith(prefixe));
+  } catch {
+    return [];
+  }
+}
+
 /** Efface tout ce qui commence par ce préfixe. */
 export function oublierLocal(prefixe: string): void {
-  try {
-    for (const cle of Object.keys(localStorage)) if (cle.startsWith(prefixe)) localStorage.removeItem(cle);
-  } catch {
-    // Rien n'a pu être gardé : rien à effacer
-  }
+  for (const cle of clesLocales(prefixe)) ecrireLocal(cle, null);
 }
 
 const systeme = matchMedia('(prefers-color-scheme: dark)');

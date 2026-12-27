@@ -79,6 +79,17 @@ export const fr = {
     aucun: 'Tous les panneaux sont masqués.',
   },
 
+  panne: {
+    panneau: 'Ce panneau a rencontré un problème.',
+    panneauAide: 'Votre requête est intacte et les autres panneaux marchent toujours. Celui-ci revient de lui-même si vous modifiez la requête.',
+    page: 'L’affichage s’est arrêté',
+    pageAide: 'Une erreur de notre côté empêche d’afficher la page. Vos requêtes sont toujours dans ce navigateur.',
+    recharger: 'Recharger la page',
+    enregistrer: 'Enregistrer mes requêtes',
+    sinon: 'Si le problème revient, repartez d’une page neuve. Vos requêtes seront enregistrées dans un fichier, puis effacées de ce navigateur, avec la disposition des panneaux.',
+    repartir: 'Repartir de zéro',
+  },
+
   sql: {
     formater: 'Mettre en forme',
     copier: 'Copier',
