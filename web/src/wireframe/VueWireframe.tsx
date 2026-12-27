@@ -268,7 +268,6 @@ function Niveaux() {
   const instructions = useDocuments((d) => d.lu.instructions);
   const { niveau, ouvrir } = useWireframeOuvert();
   if (!niveau) return null;
-  const rang = Number(niveau.split('.')[0]);
   const racines = instructions.map((_, k) => racineDe(instructions, k)).filter((n) => n !== null);
   const etapes = niveau.split('.').flatMap((p, k, pas) => (p === 'requete' ? [pas.slice(0, k + 1).join('.')] : []));
   if (etapes.length < 2 && racines.length < 2) return null;
@@ -290,7 +289,6 @@ function Niveaux() {
           {k < etapes.length - 1 ? <button type="button" className="lien" onClick={() => ouvrir(e)}>{nomDe(e)}</button> : <strong>{nomDe(e)}</strong>}
         </span>
       ))}
-      <span className="cache">{rang}</span>
     </nav>
   );
 }
