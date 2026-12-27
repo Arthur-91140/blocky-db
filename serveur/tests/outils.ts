@@ -8,6 +8,8 @@ import type { Reglages } from '../src/reglages.ts';
 
 export interface Serveur {
   app: FastifyInstance;
+  /** Dossier temporaire où le serveur range ses fichiers. */
+  donnees: string;
   /** E-mails qui seraient partis, du plus ancien au plus récent. */
   courriels: Courriel[];
   fermer: () => Promise<void>;
@@ -25,6 +27,7 @@ export async function demarrer(reglages: Partial<Reglages> = {}): Promise<Serveu
   );
   return {
     app,
+    donnees,
     courriels,
     fermer: async () => {
       await app.close();
@@ -64,6 +67,17 @@ export class Navigateur {
 
   envoyer(url: string, corps?: object, entetes?: Record<string, string>) {
     return this.demander('POST', url, corps, entetes);
+  }
+
+  /** Dépose un fichier comme le ferait un formulaire. */
+  deposer(nom: string, contenu: string | Uint8Array) {
+    const bord = 'limite-de-test';
+    const corps = Buffer.concat([
+      Buffer.from(`--${bord}\r\nContent-Disposition: form-data; name="fichier"; filename="${nom}"\r\nContent-Type: application/octet-stream\r\n\r\n`),
+      Buffer.from(contenu as Uint8Array),
+      Buffer.from(`\r\n--${bord}--\r\n`),
+    ]);
+    return this.demander('POST', '/api/bases', corps, { 'content-type': `multipart/form-data; boundary=${bord}` });
   }
 }
 
