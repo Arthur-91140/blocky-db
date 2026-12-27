@@ -109,6 +109,12 @@
   font-size: 13px;
 }
 
+.entete-compte {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pousse {
   flex: 1;
 }
@@ -459,4 +465,133 @@
 
 .danger-bouton:hover {
   background: color-mix(in srgb, var(--bloc-ecrit) 86%, black);
+}
+
+.bouton.cadre,
+.formulaire-externes .bouton {
+  justify-self: start;
+  padding: 0 14px;
+  border: 1px solid var(--ligne);
+}
+
+/* Formulaires */
+
+.formulaire,
+.formulaire-partie {
+  display: grid;
+  gap: 12px;
+}
+
+.formulaire-partie {
+  padding-top: 14px;
+  border-top: 1px solid var(--ligne-douce);
+}
+
+.formulaire-partie h3 {
+  font-size: 15px;
+}
+
+.formulaire-partie .bouton {
+  justify-self: start;
+  height: 32px;
+  padding: 0 14px;
+}
+
+.formulaire-champ {
+  display: grid;
+  gap: 4px;
+}
+
+.formulaire-champ > span {
+  font-weight: 600;
+}
+
+.formulaire-champ .champ {
+  width: 100%;
+  height: 34px;
+}
+
+.formulaire-envoi {
+  justify-content: center;
+  height: 36px;
+}
+
+.formulaire-externes {
+  display: grid;
+  gap: 8px;
+}
+
+.formulaire-externes .bouton {
+  justify-content: center;
+  justify-self: stretch;
+  height: 36px;
+  text-decoration: none;
+}
+
+.formulaire-ou {
+  text-align: center;
+}
+
+.formulaire-suite {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.formulaire-suite .lien:disabled {
+  color: var(--texte-doux);
+  cursor: default;
+}
+
+.formulaire-faute {
+  color: var(--erreur);
+}
+
+.profils {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profils legend {
+  padding: 0 0 4px;
+  font-weight: 600;
+}
+
+.profils label {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.profils input {
+  margin: 0;
+  accent-color: var(--texte);
+}
+
+.profils label > span {
+  display: grid;
+}
+
+.profils strong {
+  font-weight: 600;
+}
+
+/* Message bref */
+
+.annonce {
+  position: fixed;
+  z-index: 2000;
+  bottom: 18px;
+  left: 50%;
+  max-width: 560px;
+  padding: 9px 16px;
+  border-radius: var(--rayon);
+  background: var(--action);
+  color: var(--action-encre);
+  transform: translateX(-50%);
 }
