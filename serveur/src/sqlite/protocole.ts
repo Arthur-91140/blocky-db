@@ -12,6 +12,8 @@ export interface CommandeExecuter {
   atomique: boolean;
   lignesMax: number;
   poidsMax: number;
+  /** Garde les textes longs en entier, pour un export. */
+  complet: boolean;
   /** Taille que la base ne peut pas dépasser, en octets. */
   tailleMax: number;
 }

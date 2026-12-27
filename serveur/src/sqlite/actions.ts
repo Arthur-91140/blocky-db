@@ -9,7 +9,7 @@ import type { Commande, CommandeExecuter, Reponses } from './protocole.ts';
 
 const enNom = (nom: string) => `"${nom.replaceAll('"', '""')}"`;
 
-function lancer(db: DatabaseSync, sql: string, lignesMax: number, poidsMax: number): Resultat {
+function lancer(db: DatabaseSync, sql: string, { lignesMax, poidsMax, complet }: CommandeExecuter): Resultat {
   const debut = performance.now();
   const s = db.prepare(sql);
   const colonnes = s.columns().map((c) => ({ nom: c.name, table: c.table, type: c.type ?? '' }));
@@ -29,7 +29,7 @@ function lancer(db: DatabaseSync, sql: string, lignesMax: number, poidsMax: numb
       }
       lignes.push(
         (brute as unknown[]).map((v) => {
-          const c = enCellule(v);
+          const c = enCellule(v, complet ? Infinity : undefined);
           poids += c.poids;
           return c.cellule;
         }),
@@ -47,7 +47,7 @@ function executer(c: CommandeExecuter): Reponses['executer'] {
   let rang = 0;
   try {
     if (c.atomique) db.exec('BEGIN');
-    for (; rang < c.instructions.length; rang++) resultats.push(lancer(db, c.instructions[rang]!, c.lignesMax, c.poidsMax));
+    for (; rang < c.instructions.length; rang++) resultats.push(lancer(db, c.instructions[rang]!, c));
     if (c.atomique) db.exec('COMMIT');
     else if (db.isTransaction) throw new ErreurMoteur('transaction_ouverte', 'transaction left open');
     return { resultats };
