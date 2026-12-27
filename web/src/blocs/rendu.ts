@@ -135,7 +135,7 @@ class Calcul extends zelos.RenderInfo {
   override getInRowSpacing_(avant: Blockly.blockRendering.Measurable | null, apres: Blockly.blockRendering.Measurable | null): number {
     // Une action rangée ne laisse pas de trou
     if (apres && Types.isField(apres) && apres.width === 0) return 0;
-    if (avant && Types.isField(avant) && avant.width === 0 && apres) return this.constants_.MEDIUM_PADDING;
+    if (avant && Types.isField(avant) && avant.width === 0 && (apres || !this.outputConnection)) return this.constants_.MEDIUM_PADDING;
     if (this.outputConnection && this.inputRows.length > 1 && !this.hasStatementInput && (!avant || !apres)) return 5;
     if (!avant && apres && !this.outputConnection && !Types.isStatementInput(apres)) return 13;
     return super.getInRowSpacing_(avant, apres);
@@ -154,7 +154,8 @@ class Rendu extends zelos.Renderer {
 
 export const NOM_RENDU = 'etabli';
 Blockly.Scrollbar.scrollbarThickness = 9;
-Blockly.blockRendering.register(NOM_RENDU, Rendu);
+// Le rechargement à chaud repasse par ici : Blockly refuse un nom déjà pris
+if (!Blockly.registry.hasItem(Blockly.registry.Type.RENDERER, NOM_RENDU)) Blockly.blockRendering.register(NOM_RENDU, Rendu);
 
 // ------------------------------------------------------------------ couleurs
 
