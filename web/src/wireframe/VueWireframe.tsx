@@ -203,9 +203,9 @@ function Plan() {
         requestAnimationFrame(() => void flux.fitView({ padding: 0.08, maxZoom: 1, duration: 200 }));
       },
       toutVoir: () => void flux.fitView({ padding: 0.08, maxZoom: 1, duration: 200 }),
-      normal: () => void flux.zoomTo(1, { duration: 150 }),
+      choisir: choisirEtape,
     });
-  }, [brancher, placer, flux, onglet.places, niveau]);
+  }, [brancher, placer, flux, onglet.places, niveau, choisirEtape]);
 
   // Recadre à l'ouverture d'une requête ou d'un niveau, quand les tailles sont connues
   const cadrage = `${onglet.id}|${niveau}`;

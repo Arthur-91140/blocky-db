@@ -5,7 +5,8 @@ import { create } from 'zustand';
 export interface Commandes {
   ranger: () => void;
   toutVoir: () => void;
-  normal: () => void;
+  /** Choisit une étape par son identifiant ; une chaîne vide n'en choisit aucune. */
+  choisir: (etape: string) => void;
 }
 
 interface Ouvert {

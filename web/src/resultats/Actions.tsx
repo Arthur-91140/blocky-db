@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { enregistrerFichier, telecharger } from '../api.ts';
 import { Menu } from '../composants/Menu.tsx';
-import { useDocuments, useOnglet } from '../etat/documents.ts';
+import { nomDeFichier, useOnglet } from '../etat/documents.ts';
 import { enErreurApi, useExecution, useExecutions } from '../etat/execution.ts';
 import { duree, nombre, useTextes } from '../etat/preferences.ts';
 import { adresse, schemaActuel, useSources } from '../etat/sources.ts';
@@ -25,7 +25,7 @@ export function ActionsResultat() {
   const t = useTextes().resultat;
   const execution = useExecution();
   const { annulables, revenirEnArriere, lancer } = useExecutions();
-  const { nom, sql } = useOnglet();
+  const { sql } = useOnglet();
   const { cle, dialecte } = useSources();
   const [note, setNote] = useState<string | null>(null);
 
@@ -33,7 +33,6 @@ export function ActionsResultat() {
     setNote(texte);
     setTimeout(() => setNote(null), 5000);
   };
-  const fichier = (nom || 'requete').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').toLowerCase();
 
   const exporter = async (format: string) => {
     if (execution?.etat !== 'fait') return;
@@ -74,7 +73,7 @@ export function ActionsResultat() {
           { genre: 'filet' },
           {
             texte: t.fichierSql, inactive: !sql.trim(),
-            faire: () => enregistrerFichier(`${useDocuments.getState().onglets.find((o) => o.id === useDocuments.getState().actif)!.sql}\n`, `${fichier}.sql`, 'application/sql'),
+            faire: () => enregistrerFichier(`${sql}\n`, `${nomDeFichier()}.sql`, 'application/sql'),
           },
         ]}
       >

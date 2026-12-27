@@ -245,6 +245,13 @@ export const useDocuments = create<Documents>((set, get) => {
   };
 });
 
+/** Nom de la requête en cours, sous une forme sûre pour un fichier. */
+export function nomDeFichier(): string {
+  const { onglets, actif } = useDocuments.getState();
+  const nom = onglets.find((o) => o.id === actif)?.nom ?? '';
+  return (nom || 'requete').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').toLowerCase();
+}
+
 export const useOnglet = (): Onglet => useDocuments((d) => d.onglets.find((o) => o.id === d.actif)!);
 export const peutRevenir = (id: string): boolean => (histoires.get(id)?.passe.length ?? 0) > 0;
 export const peutRetablir = (id: string): boolean => (histoires.get(id)?.futur.length ?? 0) > 0;

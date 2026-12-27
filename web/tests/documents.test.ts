@@ -1,7 +1,7 @@
 import { copier } from '@blocky-db/sql';
 import type { InstructionRequete } from '@blocky-db/sql';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { peutRevenir, useDocuments } from '../src/etat/documents.ts';
+import { nomDeFichier, peutRevenir, useDocuments } from '../src/etat/documents.ts';
 import { cheminAuCurseur, positionDuChemin } from '../src/etat/liens.ts';
 
 const d = () => useDocuments.getState();
@@ -69,6 +69,11 @@ describe('onglets', () => {
     d().ouvrir(cle, 'sqlite', []);
     expect(d().onglets.map((o) => o.sql)).toEqual(['SELECT 42', 'SELECT 2']);
     expect(texte()).toBe('SELECT 2');
+  });
+
+  it.each([['Ventes d’été 2025', 'ventes-d-ete-2025'], ['../../etc', '-etc'], ['', 'requete']])('tire un nom de fichier sûr de « %s »', (nom, attendu) => {
+    d().renommer(d().actif, nom);
+    expect(nomDeFichier()).toBe(attendu);
   });
 
   it('garde toujours un onglet ouvert', () => {
