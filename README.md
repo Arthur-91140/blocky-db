@@ -34,14 +34,22 @@ Le site : [blocky-db.pruvost-rivière.fr](https://blocky-db.xn--pruvost-rivire-6
 - Importer une base SQLite, un script `.sql`, un CSV ou un classeur Excel.
 - Se connecter à une base PostgreSQL distante, en lecture seule par défaut.
 - Montrer les données à chaque étape de la requête, dans le wireframe.
+- Dessiner un résultat : 21 types de graphiques, des barres aux cartes, calculés par la base sur toutes les lignes.
+- Réunir des graphiques sur un dashboard, avec des variables et des filtres par clic.
 - Garder en bloc libre le SQL qu'il ne connaît pas, sans le modifier.
 - Demander confirmation avant d'effacer une table, et revenir en arrière sur SQLite.
-- Demander à une IA d'écrire, d'expliquer ou de corriger une requête, avec sa propre clé.
-- Partager une requête par un lien, ou l'exporter en image, en `.sql`, en CSV et en JSON.
+- Demander à une IA d'écrire ou de corriger une requête, de proposer un graphique ou de composer un dashboard, avec sa propre clé.
+- Partager une requête ou un dashboard par un lien, sans ses données sauf si l'on en joint une photo.
+- Exporter en image, en PDF, en `.sql`, en CSV et en JSON.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/wireframe-sombre.webp">
   <img src="docs/images/wireframe-clair.webp" alt="La même requête en wireframe : deux tables reliées, puis chaque étape jusqu'au résultat">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-sombre.webp">
+  <img src="docs/images/dashboard-clair.webp" alt="Un dashboard : chiffres clés, barres, carte de chaleur et treemap sur la base d'exemple">
 </picture>
 
 ## Lancer le projet
@@ -72,8 +80,9 @@ Le site écoute sur le port 3010 de la machine. [`deploiement/activer-site.sh`](
 | Dossier | Contenu |
 | --- | --- |
 | [`sql`](sql) | Lecture et écriture du SQL, commun au serveur et à l'interface |
+| [`graphiques`](graphiques) | Description des graphiques et des dashboards, et requêtes qui calculent leurs valeurs |
 | [`serveur`](serveur) | API, comptes, import, exécution isolée de SQLite et de PostgreSQL |
-| [`web`](web) | Interface : blocs, wireframe, éditeur de code |
+| [`web`](web) | Interface : blocs, wireframe, éditeur de code, graphiques et dashboards |
 | [`deploiement`](deploiement) | Conteneur, nginx et scripts d'envoi |
 | [`docs`](docs) | [Cadrage du projet](docs/cadrage.md), [isolation de SQLite](docs/isolation-sqlite.md) |
 
