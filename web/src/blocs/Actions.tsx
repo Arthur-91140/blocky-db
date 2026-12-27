@@ -36,6 +36,12 @@ async function dessinerBlocs(): Promise<Dessin | null> {
   return { contenu: [contenu], cadre: { x: left, y: top, largeur: right - left, hauteur: bottom - top }, fond: '--fond' };
 }
 
+/** Revient à 100 % autour du centre de la vue. `setScale` la décalerait en plus de la largeur de la palette. */
+function reprendreLaTaille(): void {
+  const espace = espaceCourant.valeur;
+  if (espace) espace.zoomCenter(Math.log(1 / espace.getScale()) / Math.log(espace.options.zoomOptions.scaleSpeed));
+}
+
 export function ActionsBlocs() {
   const t = useTextes().blocs;
   const [echelle, setEchelle] = useState(1);
@@ -47,7 +53,7 @@ export function ActionsBlocs() {
   return (
     <>
       <Historique />
-      <button type="button" className="bouton nombre" title={t.zoom} onClick={() => espaceCourant.valeur?.setScale(1)}>
+      <button type="button" className="bouton nombre" title={t.zoom} onClick={reprendreLaTaille}>
         {nombre(echelle, { style: 'percent' })}
       </button>
       <MenuImage vue="blocs" inactif={vide} dessiner={dessinerBlocs} />
