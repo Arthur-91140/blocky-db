@@ -4,6 +4,7 @@ import type { TableSchema } from '@blocky-db/sql';
 import { ajouterTable, copier, ecrireNom, requete } from '@blocky-db/sql';
 import { useMemo, useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
+import { useExecutions } from '../etat/execution.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { expliquer } from '../langue/erreurs.ts';
@@ -24,7 +25,7 @@ function voirLeContenu(table: TableSchema): void {
   const { dialecte } = useSources.getState();
   const nom = [table.schema, table.nom].filter((p) => p !== null).map((p) => ecrireNom(p, dialecte)).join('.');
   useDocuments.getState().ajouter(table.nom, `SELECT *\nFROM ${nom}\nLIMIT 100;`);
-  void import('../etat/execution.ts').then((m) => m.useExecutions.getState().lancer());
+  void useExecutions.getState().lancer();
 }
 
 /** Type court et lisible, dans les minuscules de la maquette. */

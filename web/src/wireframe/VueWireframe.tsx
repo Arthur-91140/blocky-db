@@ -6,6 +6,7 @@ import { Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/
 import type { Connection, Edge, OnNodesChange } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
+import { ajouterALaRequete } from '../composants/Tables.tsx';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
@@ -191,7 +192,7 @@ function Plan() {
     if (!table) return;
     e.preventDefault();
     if (niveau && requete) modifier(niveau, (r) => ajouterTable(r, 0, table, schemaActuel()));
-    else void import('../composants/Tables.tsx').then((m) => m.ajouterALaRequete(table));
+    else ajouterALaRequete(table);
   };
 
   useEffect(() => {
