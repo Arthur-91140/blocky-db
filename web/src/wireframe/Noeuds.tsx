@@ -228,6 +228,8 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
   const t = useTextes();
   const { niveau, requete, sources } = useWireframe();
   const choisi = selected ?? false;
+  /** Une étape choisie s'ouvre à la modification, sauf dans une requête partagée. */
+  const edite = useDocuments((d) => !d.lecture) && choisi;
   const s = selectionDe(requete, etape);
   if (!s) return null;
   const suggestions = suggestionsDe(sources[etape.selection] ?? []);
@@ -255,8 +257,8 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
           }
         >
           {j.communes.length > 0 && <code>USING ({j.communes.join(', ')})</code>}
-          {j.condition && !choisi && lignesDe(j.condition).map((e, k) => <div key={k} className="etape-ligne"><Texte e={e} /></div>)}
-          {choisi && j.communes.length === 0 && !j.naturelle && (
+          {j.condition && !edite && lignesDe(j.condition).map((e, k) => <div key={k} className="etape-ligne"><Texte e={e} /></div>)}
+          {edite && j.communes.length === 0 && !j.naturelle && (
             <ListeExpressions
               elements={lignesDe(j.condition)} choisi suggestions={suggestions} ajout={t.blocs.condition}
               poser={(r, l) => {
@@ -267,7 +269,7 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
               }}
             />
           )}
-          {!j.condition && j.communes.length === 0 && !choisi && <span className="doux">{t.wireframe.sansCondition}</span>}
+          {!j.condition && j.communes.length === 0 && !edite && <span className="doux">{t.wireframe.sansCondition}</span>}
           <Ouvertures chemin={`${cheminS}.jointures.${etape.jointure}.condition`} />
         </CadreEtape>
       );
@@ -278,7 +280,7 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
       const cle = etape.genre;
       return (
         <CadreEtape etape={etape} teinte="filtre" choisi={choisi} titre={cle === 'filtre' ? 'WHERE' : 'HAVING'} retirer={dansSelection((x) => (x[cle] = null))}>
-          <ListeExpressions elements={lignesDe(s[cle])} choisi={choisi} suggestions={suggestions} ajout={t.blocs.condition} poser={(r, l) => (selectionDe(r, etape)[cle] = assembler(l))} />
+          <ListeExpressions elements={lignesDe(s[cle])} choisi={edite} suggestions={suggestions} ajout={t.blocs.condition} poser={(r, l) => (selectionDe(r, etape)[cle] = assembler(l))} />
           <Ouvertures chemin={`${cheminS}.${cle}`} />
         </CadreEtape>
       );
@@ -287,14 +289,14 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
     case 'groupes':
       return (
         <CadreEtape etape={etape} teinte="groupe" choisi={choisi} titre="GROUP BY" retirer={dansSelection((x) => (x.groupes = []))}>
-          <ListeExpressions elements={s.groupes} choisi={choisi} suggestions={suggestions} ajout={t.blocs.groupe} poser={(r, l) => (selectionDe(r, etape).groupes = l)} />
+          <ListeExpressions elements={s.groupes} choisi={edite} suggestions={suggestions} ajout={t.blocs.groupe} poser={(r, l) => (selectionDe(r, etape).groupes = l)} />
         </CadreEtape>
       );
 
     case 'colonnes':
       return (
         <CadreEtape etape={etape} teinte="select" choisi={choisi} titre={s.distinct ? 'SELECT DISTINCT' : 'SELECT'}>
-          {choisi ? (
+          {edite ? (
             <>
               <ListeExpressions
                 elements={s.colonnes.map((c) => c.expression)} choisi suggestions={['*', ...suggestions]} ajout={t.blocs.colonne}
@@ -323,7 +325,7 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
           ) : (
             s.colonnes.slice(0, 7).map((c, k) => <div key={k} className="etape-ligne">{c.alias ? <code>{c.alias}</code> : <Texte e={c.expression} />}</div>)
           )}
-          {!choisi && s.colonnes.length > 7 && <span className="doux">{t.wireframe.autresColonnes(s.colonnes.length - 7)}</span>}
+          {!edite && s.colonnes.length > 7 && <span className="doux">{t.wireframe.autresColonnes(s.colonnes.length - 7)}</span>}
           <Ouvertures chemin={`${cheminS}.colonnes`} />
         </CadreEtape>
       );
@@ -349,7 +351,7 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
       return (
         <CadreEtape etape={etape} teinte="tri" choisi={choisi} titre="ORDER BY" retirer={(r) => (r.tri = [])}>
           <ListeExpressions
-            elements={requete.tri.map((x) => x.expression)} choisi={choisi} ajout={t.blocs.colonne}
+            elements={requete.tri.map((x) => x.expression)} choisi={edite} ajout={t.blocs.colonne}
             suggestions={[...requete.selections[0]!.colonnes.map((c) => c.alias).filter((a) => a !== null), ...suggestions]}
             poser={(r, l) => (r.tri = l.map((e, k): ElementTri => ({ type: 'tri', sens: r.tri[k]?.sens ?? null, nuls: r.tri[k]?.nuls ?? null, expression: e })))}
             apres={(k) => {
@@ -376,7 +378,7 @@ export const NoeudOperation = memo(function NoeudOperation({ data: { etape }, se
             r.decalage = null;
           }}
         >
-          {choisi && requete.limite ? (
+          {edite && requete.limite ? (
             <ChampExpression valeur={requete.limite} suggestions={[]} etiquette="LIMIT" changer={(e) => modifier(niveau, (r) => (r.limite = e))} />
           ) : (
             <code>{[requete.limite && ecrire(requete.limite), requete.decalage && `OFFSET ${ecrire(requete.decalage)}`].filter((x) => x).join(' ')}</code>

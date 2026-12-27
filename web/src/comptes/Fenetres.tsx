@@ -9,6 +9,7 @@ import { useCompte } from '../etat/compte.ts';
 import type { Compte } from '../etat/compte.ts';
 import { enErreurApi } from '../etat/execution.ts';
 import { nombre, textes, usePreferences, useTextes } from '../etat/preferences.ts';
+import { MesLiens } from '../partage/Fenetre.tsx';
 
 const NOMS: Record<string, string> = { github: 'GitHub', google: 'Google' };
 
@@ -220,6 +221,7 @@ function Parametres({ compte }: { compte: Compte }) {
         <Faute>{motDePasse.faute}</Faute>
         <button type="submit" className="bouton cadre" disabled={motDePasse.enCours}>{t.commun.enregistrer}</button>
       </form>
+      <MesLiens />
       <form
         className="formulaire-partie"
         onSubmit={(e) =>

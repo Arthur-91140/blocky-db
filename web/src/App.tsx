@@ -10,32 +10,32 @@ import { traiterLArrivee } from './comptes/arrivee.ts';
 import { synchroniserLesRequetes } from './etat/classeurs.ts';
 import { avecCompte, useCompte } from './etat/compte.ts';
 import { useDocuments } from './etat/documents.ts';
-import { REQUETES_EXEMPLE } from './etat/exemples.ts';
 import { useExecutions } from './etat/execution.ts';
+import { ouvrirLesRequetes, usePartage } from './etat/partage.ts';
 import { textes, usePreferences } from './etat/preferences.ts';
 import { useSources } from './etat/sources.ts';
 import { surveillerLaSaisie } from './etat/validation.ts';
 import { FenetreImport } from './import/Fenetre.tsx';
+import { FenetrePartage } from './partage/Fenetre.tsx';
 
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
   const langue = usePreferences((p) => p.langue);
   const { annonce, fenetre } = useCompte();
+  const { attendu, ouvert } = usePartage();
+  const lecture = useDocuments((d) => d.lecture);
 
   useEffect(() => {
+    void usePartage.getState().arriver();
     void useCompte.getState().charger().then(traiterLArrivee);
   }, []);
 
   // La base d'exemple existe dans chaque langue, avec ses propres noms de tables
   useEffect(() => {
-    void relire();
-  }, [relire, langue]);
+    if (!attendu) void relire();
+  }, [relire, langue, attendu]);
 
-  useEffect(() => {
-    if (etat !== 'pret') return;
-    const exemple = cle === 'exemple';
-    useDocuments.getState().ouvrir(exemple ? `exemple:${langue}` : cle, dialecte, exemple ? REQUETES_EXEMPLE[langue] : []);
-  }, [cle, dialecte, etat, langue]);
+  useEffect(ouvrirLesRequetes, [cle, dialecte, etat, langue, ouvert]);
 
   useEffect(surveillerLaSaisie, []);
   useEffect(synchroniserLesRequetes, []);
@@ -71,7 +71,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="application">
+    <div className="application" data-lecture={lecture}>
       <Entete />
       <Tables />
       <main>
@@ -82,6 +82,7 @@ export function App() {
       <FenetresCompte />
       <FenetresBases />
       {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
+      {fenetre?.genre === 'partage' && <FenetrePartage />}
       {annonce && <p className="annonce" role="status">{annonce}</p>}
     </div>
   );

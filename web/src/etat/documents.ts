@@ -23,6 +23,13 @@ export interface Lu {
   erreur: ErreurSql | null;
 }
 
+/** Requête proposée à la première ouverture d'une base. */
+export interface Depart {
+  nom: string;
+  sql: string;
+  places?: Onglet['places'];
+}
+
 interface Documents {
   /** Base à laquelle ces requêtes appartiennent. */
   cle: string;
@@ -32,13 +39,15 @@ interface Documents {
   /** Version du compte dont ces onglets viennent, et s'ils ont changé depuis. */
   vu: number;
   change: boolean;
+  /** Requête venue d'un lien : rien ne s'y modifie, rien ne s'en garde. */
+  lecture: boolean;
   lu: Lu;
   version: number;
   origine: Origine;
   /** Chemin du nœud choisi, commun aux trois vues. */
   choisi: { chemin: string; par: Origine } | null;
 
-  ouvrir: (cle: string, dialecte: Dialecte, defaut: { nom: string; sql: string }[]) => void;
+  ouvrir: (cle: string, dialecte: Dialecte, defaut: Depart[], lecture?: boolean) => void;
   taper: (sql: string) => void;
   poser: (instructions: Instruction[], origine: 'blocs' | 'wireframe') => void;
   formater: () => void;
@@ -48,7 +57,7 @@ interface Documents {
   accepter: (sql: string) => void;
 
   activer: (id: string) => void;
-  ajouter: (nom?: string, sql?: string) => void;
+  ajouter: (nom?: string, sql?: string, places?: Onglet['places']) => void;
   fermer: (id: string) => void;
   renommer: (id: string, nom: string) => void;
   placer: (places: Onglet['places']) => void;
@@ -58,7 +67,7 @@ interface Documents {
   accuser: (envoyes: Onglet[], vu: number) => void;
 }
 
-const nouvelOnglet = (nom = '', sql = ''): Onglet => ({ id: crypto.randomUUID(), nom, sql, places: {}, quand: 0 });
+const nouvelOnglet = (nom = '', sql = '', places: Onglet['places'] = {}): Onglet => ({ id: crypto.randomUUID(), nom, sql, places, quand: 0 });
 
 function lireTexte(sql: string, dialecte: Dialecte, avant: Instruction[], tolerant = false): Lu {
   try {
@@ -118,9 +127,9 @@ export function toutOublier(): void {
 }
 let ferme = false;
 
-function garder({ cle, onglets, actif, vu, change }: Documents): void {
+function garder({ cle, onglets, actif, vu, change, lecture }: Documents): void {
   clearTimeout(minuterie);
-  if (ferme) return;
+  if (ferme || lecture) return;
   minuterie = setTimeout(() => ecrireLocal(`requetes:${cle}`, JSON.stringify({ onglets, actif, vu, change } satisfies Garde)), 250);
 }
 
@@ -173,20 +182,23 @@ export const useDocuments = create<Documents>((set, get) => {
     actif: vide.id,
     vu: 0,
     change: false,
+    lecture: false,
     lu: { instructions: [], erreur: null },
     version: 0,
     origine: 'ouverture',
     choisi: null,
 
-    ouvrir: (cle, dialecte, defaut) => {
+    ouvrir: (cle, dialecte, defaut, lecture = false) => {
       if (get().cle === cle && get().dialecte === dialecte) return;
-      const lus = gardes(cle);
-      const onglets = lus?.onglets ?? (defaut.length ? defaut : [{ nom: '', sql: '' }]).map((d) => nouvelOnglet(d.nom, d.sql));
-      set({ cle, dialecte, onglets, actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false });
+      const lus = lecture ? null : gardes(cle);
+      const depart: Depart[] = defaut.length ? defaut : [{ nom: '', sql: '' }];
+      const onglets = lus?.onglets ?? depart.map((d) => nouvelOnglet(d.nom, d.sql, d.places));
+      set({ cle, dialecte, onglets, actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false, lecture });
       montrer(get().actif);
     },
 
     taper: (sql) => {
+      if (get().lecture) return;
       const o = enCours();
       if (sql === o.sql) return;
       noter(o.id, o.sql, 'sql');
@@ -194,6 +206,7 @@ export const useDocuments = create<Documents>((set, get) => {
     },
 
     poser: (instructions, origine) => {
+      if (get().lecture) return;
       const o = enCours();
       const sql = ecrire(instructions, get().dialecte);
       const lu = { instructions, erreur: null };
@@ -206,9 +219,9 @@ export const useDocuments = create<Documents>((set, get) => {
     },
 
     formater: () => {
-      const { lu, dialecte } = get();
+      const { lu, dialecte, lecture } = get();
       const o = enCours();
-      if (lu.erreur || lu.instructions.length === 0) return;
+      if (lecture || lu.erreur || lu.instructions.length === 0) return;
       const instructions = lire(o.sql, { dialecte, tolerant: true });
       const sql = ecrire(instructions, dialecte);
       if (sql === o.sql) return;
@@ -236,8 +249,9 @@ export const useDocuments = create<Documents>((set, get) => {
       if (id !== get().actif) montrer(id);
     },
 
-    ajouter: (nom = '', sql = '') => {
-      const o = nouvelOnglet(nom, sql);
+    ajouter: (nom = '', sql = '', places = {}) => {
+      if (get().lecture) return;
+      const o = { ...nouvelOnglet(nom, sql, places), quand: sql ? Date.now() : 0 };
       set({ onglets: [...get().onglets, o], change: true });
       montrer(o.id);
     },
@@ -260,6 +274,7 @@ export const useDocuments = create<Documents>((set, get) => {
     },
 
     placer: (places) => {
+      if (get().lecture) return;
       set(avec(get().actif, { places }));
       garder(get());
     },

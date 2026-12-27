@@ -741,6 +741,52 @@
   gap: 8px;
 }
 
+/* Partage */
+
+.partage-lien {
+  display: flex;
+  gap: 8px;
+}
+
+.partage-lien .champ {
+  flex: 1;
+  height: 34px;
+  font-family: var(--police-code);
+  font-size: 13px;
+}
+
+.partage-lien .bouton {
+  height: 34px;
+}
+
+.partage-liens li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 3px 0;
+}
+
+.partage-liens a {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entete-copie {
+  margin-left: 8px;
+}
+
+/* Requête partagée : on regarde, on ne modifie pas */
+
+[data-lecture='true'] :is(.etape-retirer, .bloc-bouton) {
+  display: none !important;
+}
+
+[data-lecture='true'] :is(.etape-menu, .etape input) {
+  pointer-events: none;
+}
+
 /* Message bref */
 
 .annonce {

@@ -7,12 +7,12 @@ import { useTextes } from '../etat/preferences.ts';
 export function ActionsSql() {
   const t = useTextes().sql;
   const { sql } = useOnglet();
-  const { formater, lu } = useDocuments();
+  const { formater, lu, lecture } = useDocuments();
   const [copie, setCopie] = useState(false);
   const vide = !sql.trim();
   return (
     <>
-      <button type="button" className="bouton" disabled={vide || lu.erreur !== null} onClick={formater}>{t.formater}</button>
+      {!lecture && <button type="button" className="bouton" disabled={vide || lu.erreur !== null} onClick={formater}>{t.formater}</button>}
       <button
         type="button"
         className="bouton"

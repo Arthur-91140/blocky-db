@@ -8,6 +8,7 @@ export type { BaseImportee } from './comptes/magasin.ts';
 export type { Feuille, TableACreer } from './import/tableaux.ts';
 export type { NomProfil } from './reglages.ts';
 export type { OngletGarde } from './routes/classeurs.ts';
+export type { Partage } from './routes/partages.ts';
 
 export interface Refus {
   code: string;

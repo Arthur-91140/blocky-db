@@ -28,7 +28,7 @@ function Plan() {
   const surface = useRef<HTMLDivElement>(null);
   const { lu, version, choisi, choisir } = useDocuments();
   const onglet = useOnglet();
-  const tables = useSources((s) => s.tables);
+  const { tables, donnees } = useSources();
   const { niveau, ouvrir, brancher } = useWireframeOuvert();
   const [nodes, setNodes] = useState<NoeudEtape[]>([]);
   const [etapeChoisie, setEtapeChoisie] = useState('');
@@ -136,7 +136,7 @@ function Plan() {
 
   const etape = plan?.etapes.find((e) => e.id === etapeChoisie);
   const sql = etape && niveau ? sqlDeLEtape(requeteAutonome(instructions, niveau), etape) : null;
-  const parClic = choisi?.par === 'wireframe';
+  const parClic = choisi?.par === 'wireframe' && donnees;
   useEffect(() => {
     if (!sql || !parClic) return;
     // Le temps de finir une frappe ou un geste

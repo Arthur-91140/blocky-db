@@ -331,6 +331,24 @@ export const en: Textes = {
     svg: 'SVG image',
   },
 
+  partage: {
+    partager: 'Share',
+    titre: 'Share this query',
+    visible: 'Anyone with the link will see the query, its blocks and its wireframe, with the names and columns of the tables it mentions. Your data is not shared.',
+    visibleExemple: 'Anyone with the link will see the query, its blocks and its wireframe. They can run it on the sample database.',
+    fige: 'The link shows the query as it is now: later changes will not appear in it.',
+    sansCompte: 'Without an account, it is erased after 90 days.',
+    creer: 'Create the link',
+    lien: 'Shared link',
+    copier: 'Copy',
+    copie: 'Copied',
+    absent: 'This link no longer exists.',
+    lectureSeule: 'Shared query, read-only',
+    enCopie: 'Make a copy',
+    sansDonnees: 'This query is about a private database: only its structure is shared.',
+    liens: 'Shared links',
+  },
+
   bases: {
     importees: 'Your databases',
     importer: 'Import a file…',

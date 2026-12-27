@@ -333,6 +333,24 @@ export const fr = {
     svg: 'Image SVG',
   },
 
+  partage: {
+    partager: 'Partager',
+    titre: 'Partager cette requête',
+    visible: 'Ceux qui ont le lien verront la requête, ses blocs et son wireframe, avec le nom et les colonnes des tables citées. Vos données ne sont pas partagées.',
+    visibleExemple: 'Ceux qui ont le lien verront la requête, ses blocs et son wireframe. Ils pourront la lancer sur la base d’exemple.',
+    fige: 'Le lien montre la requête telle qu’elle est maintenant : vos changements suivants n’y apparaîtront pas.',
+    sansCompte: 'Sans compte, il s’efface au bout de 90 jours.',
+    creer: 'Créer le lien',
+    lien: 'Lien partagé',
+    copier: 'Copier',
+    copie: 'Copié',
+    absent: 'Ce lien n’existe plus.',
+    lectureSeule: 'Requête partagée, en lecture seule',
+    enCopie: 'En faire une copie',
+    sansDonnees: 'Cette requête porte sur une base privée : seule sa structure est partagée.',
+    liens: 'Liens partagés',
+  },
+
   bases: {
     importees: 'Vos bases',
     importer: 'Importer un fichier…',

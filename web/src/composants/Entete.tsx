@@ -2,6 +2,8 @@ import { usePreferences, useTextes } from '../etat/preferences.ts';
 import type { Langue, Theme } from '../etat/preferences.ts';
 import { useCompte } from '../etat/compte.ts';
 import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
+import { useOnglet } from '../etat/documents.ts';
+import { usePartage } from '../etat/partage.ts';
 import { Lune, Marque, Soleil } from './Icones.tsx';
 import { Menu } from './Menu.tsx';
 import { MenuBases } from './MenuBases.tsx';
@@ -11,6 +13,8 @@ export function Entete() {
   const { langue, theme, sombre, changerLangue, changerTheme } = usePreferences();
   const { visibles, basculer, reinitialiser } = useDisposition();
   const { compte, pret, ouvrir, sortir } = useCompte();
+  const { ouvert, copier } = usePartage();
+  const vide = !useOnglet().sql.trim();
 
   const themes: [Theme, string][] = [['auto', t.entete.themeAuto], ['clair', t.entete.themeClair], ['sombre', t.entete.themeSombre]];
   const langues: [Langue, string][] = [['fr', 'Français'], ['en', 'English']];
@@ -21,7 +25,14 @@ export function Entete() {
         <Marque />
         blocky-db
       </a>
-      <MenuBases />
+      {ouvert ? (
+        <>
+          <span className="doux entete-note">{t.partage.lectureSeule}</span>
+          <button type="button" className="bouton cadre entete-copie" onClick={() => void copier()}>{t.partage.enCopie}</button>
+        </>
+      ) : (
+        <MenuBases />
+      )}
       <span className="pousse" />
       <Menu
         cote="droite"
@@ -49,6 +60,7 @@ export function Entete() {
       >
         {sombre ? <Soleil /> : <Lune />}
       </Menu>
+      {!ouvert && <button type="button" className="bouton" disabled={vide} onClick={() => ouvrir({ genre: 'partage' })}>{t.partage.partager}</button>}
       {pret && !compte && <button type="button" className="bouton" onClick={() => ouvrir({ genre: 'connexion' })}>{t.compte.connexion}</button>}
       {compte && (
         <Menu

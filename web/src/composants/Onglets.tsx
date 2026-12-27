@@ -4,13 +4,15 @@ import { useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { useTextes } from '../etat/preferences.ts';
+import { useSources } from '../etat/sources.ts';
 import { Croix, Lecture, Plus } from './Icones.tsx';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export function Onglets() {
   const t = useTextes();
-  const { onglets, actif, activer, ajouter, fermer, renommer } = useDocuments();
+  const { onglets, actif, lecture, activer, ajouter, fermer, renommer } = useDocuments();
+  const donnees = useSources((s) => s.donnees);
   const [renomme, setRenomme] = useState<string | null>(null);
   const execution = useExecution();
   const lancer = useExecutions((e) => e.lancer);
@@ -21,7 +23,7 @@ export function Onglets() {
       <div className="onglets-liste" role="tablist">
         {onglets.map((o) => {
           const nom = o.nom || t.onglets.sansTitre;
-          if (renomme === o.id) {
+          if (renomme === o.id && !lecture) {
             const valider = (valeur: string) => {
               renommer(o.id, valeur);
               setRenomme(null);
@@ -50,26 +52,30 @@ export function Onglets() {
                 type="button"
                 role="tab"
                 aria-selected={o.id === actif}
-                title={t.onglets.renommer}
+                title={lecture ? undefined : t.onglets.renommer}
                 onClick={() => activer(o.id)}
                 onDoubleClick={() => setRenomme(o.id)}
                 onKeyDown={(e) => e.key === 'F2' && setRenomme(o.id)}
-                onAuxClick={(e) => e.button === 1 && fermer(o.id)}
+                onAuxClick={(e) => e.button === 1 && !lecture && fermer(o.id)}
               >
                 {nom}
               </button>
-              <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermer(o.id)}>
-                <Croix />
-              </button>
+              {!lecture && (
+                <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermer(o.id)}>
+                  <Croix />
+                </button>
+              )}
             </div>
           );
         })}
-        <button type="button" className="bouton icone" aria-label={t.onglets.nouveau} title={t.onglets.nouveau} onClick={() => ajouter()}>
-          <Plus />
-        </button>
+        {!lecture && (
+          <button type="button" className="bouton icone" aria-label={t.onglets.nouveau} title={t.onglets.nouveau} onClick={() => ajouter()}>
+            <Plus />
+          </button>
+        )}
       </div>
       <span className="doux onglets-raccourci">{MAC ? t.execution.raccourciMac : t.execution.raccourci}</span>
-      <button type="button" className="bouton fort" disabled={enCours} onClick={() => void lancer()}>
+      <button type="button" className="bouton fort" disabled={enCours || !donnees} title={donnees ? undefined : t.partage.sansDonnees} onClick={() => void lancer()}>
         <Lecture />
         {enCours ? t.execution.enCours : t.execution.executer}
       </button>

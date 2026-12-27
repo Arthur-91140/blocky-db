@@ -115,8 +115,8 @@
 }
 
 /* Un bloc dans un autre se pose à plat, sans liseré */
-.blocklyDraggable .blocklyDraggable:not(.blocklyStatementBlock) > .blocklyPath,
-.blocklyDraggable .bloc-puce > .blocklyPath {
+.blocklyBlock .blocklyBlock:not(.blocklyStatementBlock) > .blocklyPath,
+.blocklyBlock .bloc-puce > .blocklyPath {
   stroke: none;
 }
 
@@ -125,7 +125,7 @@
   stroke: none;
 }
 
-.blocklyDraggable .bloc-cadre.bloc-cadre > .blocklyPath {
+.blocklyBlock .bloc-cadre.bloc-cadre > .blocklyPath {
   stroke: rgb(255 255 255 / 0.5);
   stroke-width: 1px;
 }
@@ -235,7 +235,7 @@
 
 .blocklySelected > .blocklyPath,
 .bloc-choisi > .blocklyPath,
-.blocklyDraggable .blocklySelected.blocklySelected > .blocklyPath {
+.blocklyBlock .blocklySelected.blocklySelected > .blocklyPath {
   stroke: var(--texte) !important;
   stroke-width: 2px !important;
 }

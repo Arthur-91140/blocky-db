@@ -293,6 +293,26 @@ export class Magasin {
     this.db.prepare('DELETE FROM classeurs WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
   }
 
+  // ---------------------------------------------------------------- liens partagés
+
+  partager(cle: string, utilisateur: string | null, contenu: string): void {
+    this.db.prepare('INSERT INTO partages (cle, utilisateur, contenu, cree_le) VALUES (?, ?, ?, ?)').run(cle, utilisateur, contenu, Date.now());
+  }
+
+  partage(cle: string): string | null {
+    return (this.db.prepare('SELECT contenu FROM partages WHERE cle = ?').get(cle) as { contenu: string } | undefined)?.contenu ?? null;
+  }
+
+  partagesDe(utilisateur: string): { cle: string; contenu: string; creeLe: number }[] {
+    return (this.db.prepare('SELECT cle, contenu, cree_le FROM partages WHERE utilisateur = ? ORDER BY cree_le DESC').all(utilisateur) as {
+      cle: string; contenu: string; cree_le: number;
+    }[]).map((l) => ({ cle: l.cle, contenu: l.contenu, creeLe: l.cree_le }));
+  }
+
+  oublierPartage(cle: string, utilisateur: string): boolean {
+    return this.db.prepare('DELETE FROM partages WHERE cle = ? AND utilisateur = ?').run(cle, utilisateur).changes > 0;
+  }
+
   /** Place prise par toutes les bases du site. */
   poidsTotal(): number {
     return (this.db.prepare('SELECT COALESCE(SUM(octets), 0) AS n FROM bases').get() as { n: number }).n;
@@ -301,9 +321,10 @@ export class Magasin {
   // ---------------------------------------------------------------- ménage
 
   /** Oublie ce qui a expiré : sessions, liens et inscriptions jamais confirmées. */
-  nettoyer(): void {
+  nettoyer(dureeSansCompte: number): void {
     const maintenant = Date.now();
     this.db.prepare('DELETE FROM sessions WHERE expire_le < ?').run(maintenant);
     this.db.prepare('DELETE FROM jetons WHERE expire_le < ? AND cree_le < ?').run(maintenant, maintenant - 3_600_000);
+    this.db.prepare('DELETE FROM partages WHERE utilisateur IS NULL AND cree_le < ?').run(maintenant - dureeSansCompte);
   }
 }

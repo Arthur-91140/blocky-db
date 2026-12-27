@@ -28,7 +28,7 @@ async function dessinerWireframe(): Promise<Dessin | null> {
   for (const f of vue.querySelectorAll('.react-flow__edge-path')) fils.append(copierSvg(f) ?? '');
   const cadre = { gauche: Infinity, haut: Infinity, droite: -Infinity, bas: -Infinity };
   for (const e of vue.querySelectorAll('.etape')) {
-    dessinerHtml(e, repere, etapes, '.lien, .etape-retirer, .cache');
+    dessinerHtml(e, repere, etapes, '.lien:not(.etape-sens), .etape-retirer, .cache');
     const r = e.getBoundingClientRect();
     cadre.gauche = Math.min(cadre.gauche, (r.left - left) / echelle);
     cadre.haut = Math.min(cadre.haut, (r.top - top) / echelle);
@@ -42,7 +42,7 @@ async function dessinerWireframe(): Promise<Dessin | null> {
 export function ActionsWireframe() {
   const t = useTextes().wireframe;
   const { niveau, commandes } = useWireframeOuvert();
-  const instructions = useDocuments((d) => d.lu.instructions);
+  const { lecture, lu: { instructions } } = useDocuments();
   const tables = useSources((s) => s.tables);
   const r = niveau ? requeteAu(instructions, niveau) : null;
 
@@ -84,7 +84,7 @@ export function ActionsWireframe() {
 
   return (
     <>
-      <Menu cote="droite" entrees={entrees}>{t.ajouter}</Menu>
+      {!lecture && <Menu cote="droite" entrees={entrees}>{t.ajouter}</Menu>}
       <Historique />
       <button type="button" className="bouton" disabled={!r} onClick={() => commandes?.ranger()}>{t.ranger}</button>
       <button type="button" className="bouton" disabled={!r} onClick={() => commandes?.toutVoir()}>{t.toutVoir}</button>
