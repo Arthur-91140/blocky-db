@@ -26,7 +26,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Import | `.sqlite` ou `.db`, script `.sql`, CSV, Excel `.xlsx` |
 | Export | Résultats en CSV et JSON, base SQLite modifiée, requête `.sql`, image des blocs et du wireframe |
 | Base d'exemple | Jeux vidéo, disponible sans compte |
-| Limites | Plusieurs profils au choix à la création du compte, modifiables dans les paramètres |
+| Limites | Trois profils au choix à la création du compte, modifiables dans les paramètres : 20, 50 ou 200 Mo par base, 5, 10 ou 30 s par requête, 3, 5 ou 10 bases |
 
 ## Les blocs
 
@@ -67,6 +67,8 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Connexion | E-mail et mot de passe, lien reçu par e-mail, GitHub, Google |
 | Inscription | Ouverte, avec e-mail vérifié |
 | Partage | Un lien ouvre la requête en lecture, avec un bouton pour en faire une copie. Les données ne sont jamais partagées |
+| Durée des liens | Sans compte, 90 jours : personne ne pourrait les retirer. Avec un compte, jusqu'à ce qu'on les supprime |
+| Requêtes gardées | Dans le navigateur, et dans le compte quand on est connecté. Deux versions qui divergent sont réunies, aucune requête ne se perd |
 
 ## PostgreSQL distant
 
@@ -74,7 +76,8 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | --- | --- |
 | Mot de passe | Oublié à la fin de la session, sauf si l'on demande de l'enregistrer chiffré |
 | Écriture | Lecture seule par défaut, un interrupteur par connexion autorise l'écriture |
-| Adresses | Internet seulement. Les adresses privées et locales sont refusées |
+| Adresses | Internet seulement, en IPv4. Les adresses privées et locales sont refusées. En IPv6, rien ne distingue une machine du réseau local d'un serveur distant |
+| Isolation | Un processus à part, sans accès aux fichiers : un serveur mal intentionné ne peut pas faire tomber le site |
 | Chiffrement | TLS dès que possible, avertissement et confirmation sinon |
 
 ## La réalisation
