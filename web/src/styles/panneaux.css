@@ -26,6 +26,7 @@
   --dv-drag-over-border-color: var(--bloc-select);
   --dv-edge-dock-indicator-color: var(--bloc-select);
   --dv-icon-hover-background-color: var(--survol);
+  --dv-overlay-z-index: 999;
   --dv-floating-box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
   --dv-floating-border: 1px solid var(--ligne);
   --dv-border-radius: 0;
