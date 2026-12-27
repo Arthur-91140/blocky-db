@@ -106,7 +106,7 @@ describe('avec le compte', () => {
     });
   });
   afterEach(() => {
-    useCompte.setState({ compte: null, message: null });
+    useCompte.setState({ compte: null, annonce: null });
     vi.unstubAllGlobals();
   });
   const connecter = async () => {
