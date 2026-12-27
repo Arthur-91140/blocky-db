@@ -1,0 +1,23 @@
+# Dépendances et sorties de construction
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Données locales : bases, imports, journaux
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# Réglages et secrets
+.env
+.env.*
+!.env.example
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+.DS_Store
+.claude/
