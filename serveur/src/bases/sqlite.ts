@@ -1,0 +1,99 @@
+/** Exécution sur une base SQLite : choix du fichier, instantané avant écriture, retour en arrière. */
+
+import type { TableSchema } from '@blocky-db/sql';
+import { ErreurMoteur } from '../commun/resultat.ts';
+import type { Resultat } from '../commun/resultat.ts';
+import type { Ateliers } from '../sqlite/ateliers.ts';
+import type { Fichiers } from './fichiers.ts';
+import { preparer } from './script.ts';
+
+export interface Limites {
+  octets: number;
+  delai: number;
+}
+
+export interface CibleSqlite {
+  /** Fichier où lire. */
+  lecture: () => Promise<string>;
+  /** Fichier où écrire ; peut différer du premier tant que la base d'exemple n'a pas été copiée. */
+  ecriture: () => Promise<string>;
+}
+
+export interface Plafonds {
+  lignes: number;
+  poids: number;
+}
+
+export interface BilanExecution {
+  resultats: Resultat[];
+  ecrit: boolean;
+  /** Nombre d'écritures sur lesquelles on peut revenir. */
+  annulables: number;
+}
+
+export class MoteurSqlite {
+  private readonly ateliers: Ateliers;
+  private readonly fichiers: Fichiers;
+
+  constructor(ateliers: Ateliers, fichiers: Fichiers) {
+    this.ateliers = ateliers;
+    this.fichiers = fichiers;
+  }
+
+  async executer(cible: CibleSqlite, sql: string, limites: Limites, plafonds: Plafonds): Promise<BilanExecution> {
+    const script = preparer(sql, 'sqlite');
+    if (script.instructions.length === 0) return { resultats: [], ecrit: false, annulables: 0 };
+    const commande = {
+      action: 'executer' as const,
+      instructions: script.instructions.map((i) => i.texte),
+      lignesMax: plafonds.lignes,
+      poidsMax: plafonds.poids,
+      tailleMax: limites.octets,
+    };
+
+    if (!script.ecrit && !script.gereSesTransactions) {
+      const fichier = await cible.lecture();
+      try {
+        const { resultats } = await this.ateliers.lancer({ ...commande, fichier, ecriture: false, atomique: false }, limites.delai);
+        return { resultats, ecrit: false, annulables: await this.fichiers.combienDInstantanes(fichier) };
+      } catch (e) {
+        // Une écriture prise pour une lecture : on recommence avec les précautions d'usage
+        if (!(e instanceof ErreurMoteur) || e.code !== 'lecture_seule') throw e;
+      }
+    }
+
+    const fichier = await cible.ecriture();
+    return this.fichiers.exclusif(fichier, async () => {
+      const photo = await this.fichiers.photographier(fichier);
+      try {
+        const { resultats } = await this.ateliers.lancer(
+          { ...commande, fichier, ecriture: true, atomique: !script.gereSesTransactions },
+          limites.delai,
+        );
+        return { resultats, ecrit: true, annulables: await this.fichiers.combienDInstantanes(fichier) };
+      } catch (e) {
+        await this.reparer(fichier);
+        // Tout a été annulé, sauf si le script validait lui-même en cours de route
+        if (!script.gereSesTransactions) await photo.oublier();
+        throw e;
+      }
+    });
+  }
+
+  /** Remet d'aplomb une base dont l'écriture a été coupée. */
+  async reparer(fichier: string): Promise<void> {
+    if (await this.fichiers.existe(this.fichiers.journal(fichier))) await this.ateliers.lancer({ action: 'reparer', fichier }, 60_000);
+  }
+
+  async schema(cible: CibleSqlite, limites: Limites): Promise<TableSchema[]> {
+    return (await this.ateliers.lancer({ action: 'schema', fichier: await cible.lecture() }, limites.delai)).tables;
+  }
+
+  async annuler(cible: CibleSqlite): Promise<{ fait: boolean; annulables: number }> {
+    const fichier = await cible.lecture();
+    return this.fichiers.exclusif(fichier, async () => ({
+      fait: await this.fichiers.revenir(fichier),
+      annulables: await this.fichiers.combienDInstantanes(fichier),
+    }));
+  }
+}
