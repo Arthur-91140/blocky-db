@@ -20,7 +20,7 @@ const plafonds = { lignes: 100, poids: 1e6 };
 beforeAll(async () => {
   await fichiers.preparer();
   genererExemple(fichiers.exemple('fr'), 'fr');
-  ateliers = new Ateliers({ nombre: 2, dossiers: [dossier] });
+  ateliers = new Ateliers({ nombre: 2, ecriture: [dossier] });
   moteur = new MoteurSqlite(ateliers, fichiers);
 });
 afterAll(() => {
