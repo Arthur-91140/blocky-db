@@ -1,0 +1,128 @@
+/** Ce que sait faire un processus d'exécution. Tout ici est synchrone et peut être interrompu de l'extérieur. */
+
+import type { CleEtrangere, ColonneSchema, TableSchema } from '@blocky-db/sql';
+import type { DatabaseSync } from 'node:sqlite';
+import { ErreurMoteur, enCellule } from '../commun/resultat.ts';
+import type { Cellule, Resultat } from '../commun/resultat.ts';
+import { ouvrir, traduireErreur } from './gardien.ts';
+import type { Commande, CommandeExecuter, Reponses } from './protocole.ts';
+
+const enNom = (nom: string) => `"${nom.replaceAll('"', '""')}"`;
+
+function lancer(db: DatabaseSync, sql: string, lignesMax: number, poidsMax: number): Resultat {
+  const debut = performance.now();
+  const s = db.prepare(sql);
+  const colonnes = s.columns().map((c) => ({ nom: c.name, table: c.table, type: c.type ?? '' }));
+  const avant = Number(Object.values(db.prepare('SELECT total_changes()').get()!)[0]);
+  const lignes: Cellule[][] = [];
+  let tronque = false;
+
+  if (colonnes.length === 0) s.run();
+  else {
+    s.setReturnArrays(true);
+    s.setReadBigInts(true);
+    let poids = 0;
+    for (const brute of s.iterate() as Iterable<unknown>) {
+      if (lignes.length >= lignesMax || poids >= poidsMax) {
+        tronque = true;
+        break;
+      }
+      lignes.push(
+        (brute as unknown[]).map((v) => {
+          const c = enCellule(v);
+          poids += c.poids;
+          return c.cellule;
+        }),
+      );
+    }
+  }
+  const modifiees = Number(Object.values(db.prepare('SELECT total_changes()').get()!)[0]) - avant;
+  const lecture = /^\s*(?:select|with|values|explain|pragma)\b/i.test(sql) && modifiees === 0;
+  return { colonnes, lignes, tronque, modifiees: lecture ? null : modifiees, duree: performance.now() - debut };
+}
+
+function executer(c: CommandeExecuter): Reponses['executer'] {
+  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: c.ecriture, tailleMax: c.tailleMax });
+  const resultats: Resultat[] = [];
+  let rang = 0;
+  try {
+    if (c.atomique) db.exec('BEGIN');
+    for (; rang < c.instructions.length; rang++) resultats.push(lancer(db, c.instructions[rang]!, c.lignesMax, c.poidsMax));
+    if (c.atomique) db.exec('COMMIT');
+    else if (db.isTransaction) throw new ErreurMoteur('transaction_ouverte', 'transaction left open');
+    return { resultats };
+  } catch (e) {
+    throw traduireErreur(e, refus(), { instruction: Math.min(rang, c.instructions.length - 1) });
+  } finally {
+    // Fermer annule d'office ce qui n'a pas été validé
+    fermer();
+  }
+}
+
+export function lireSchema(db: DatabaseSync): TableSchema[] {
+  const liste = db.prepare('PRAGMA table_list').all() as { schema: string; name: string; type: string }[];
+  return liste
+    .filter((t) => t.schema === 'main' && t.type !== 'shadow' && !t.name.startsWith('sqlite_'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+    .map((t) => {
+      const infos = db.prepare(`PRAGMA table_xinfo(${enNom(t.name)})`).all() as {
+        name: string; type: string; notnull: number; pk: number; hidden: number;
+      }[];
+      const colonnes: ColonneSchema[] = infos
+        .filter((k) => k.hidden !== 1)
+        .map((k) => ({ nom: k.name, type: k.type, cle: k.pk > 0, obligatoire: k.notnull === 1 }));
+      const liens = db.prepare(`PRAGMA foreign_key_list(${enNom(t.name)})`).all() as {
+        id: number; seq: number; table: string; from: string; to: string | null;
+      }[];
+      const cles = new Map<number, CleEtrangere>();
+      for (const l of liens.sort((a, b) => a.id - b.id || a.seq - b.seq)) {
+        const cle = cles.get(l.id) ?? { colonnes: [], table: l.table, cibles: [] };
+        cle.colonnes.push(l.from);
+        if (l.to !== null) cle.cibles.push(l.to);
+        cles.set(l.id, cle);
+      }
+      let lignes: number | null = null;
+      if (t.type === 'table' && liste.length <= 200) {
+        lignes = Number(Object.values(db.prepare(`SELECT COUNT(*) FROM ${enNom(t.name)}`).get()!)[0]);
+      }
+      return { schema: null, nom: t.name, genre: t.type === 'view' ? 'vue' : 'table', colonnes, cles: [...cles.values()], lignes };
+    });
+}
+
+function schema(fichier: string): Reponses['schema'] {
+  const { db, refus, fermer } = ouvrir(fichier, { ecriture: false });
+  try {
+    return { tables: lireSchema(db) };
+  } catch (e) {
+    throw traduireErreur(e, refus());
+  } finally {
+    fermer();
+  }
+}
+
+function verifier(fichier: string): Reponses['verifier'] {
+  const { db, refus, fermer } = ouvrir(fichier, { ecriture: true });
+  try {
+    const bilan = Object.values(db.prepare('PRAGMA quick_check(1)').get()!)[0];
+    if (bilan !== 'ok') throw new ErreurMoteur('fichier', String(bilan));
+    db.setAuthorizer(null);
+    // Un seul fichier par base : pas de journal WAL à côté
+    db.exec('PRAGMA journal_mode = DELETE');
+    return { tables: lireSchema(db).length };
+  } catch (e) {
+    throw traduireErreur(e, refus());
+  } finally {
+    fermer();
+  }
+}
+
+export function repondre(c: Commande): Reponses[keyof Reponses] {
+  switch (c.action) {
+    case 'executer':
+      return executer(c);
+    case 'schema':
+      return schema(c.fichier);
+    case 'verifier':
+      return verifier(c.fichier);
+  }
+}
