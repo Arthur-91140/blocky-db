@@ -60,6 +60,10 @@
   padding: 0;
 }
 
+.bouton.icone > span {
+  display: grid;
+}
+
 .bouton.fort {
   padding: 0 14px;
   background: var(--action);
