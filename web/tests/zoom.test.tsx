@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -84,5 +86,22 @@ describe('menu du zoom', () => {
     act(() => niveau.click());
     expect([surLaPage(), lire(bouton())]).toEqual(['1.25', '125 %']);
     expect(page.querySelector('[role=menu]')).toBeNull();
+  });
+});
+
+describe('feuilles de style', () => {
+  const dossier = path.join(import.meta.dirname, '../src/styles');
+  const css = readdirSync(dossier).map((f) => readFileSync(path.join(dossier, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+  const agrandis = [...css.matchAll(/([^{}]+)\{[^{}]*zoom: var\(--zoom\)/g)].flatMap(([, s]) => s!.split(',').map((x) => x.trim()));
+
+  it('n’agrandissent aucun cadre où une bibliothèque compte en pixels de l’écran', () => {
+    // Un bloc, un nœud ou un séparateur qu'on tire ne suivrait plus la souris
+    const comptes = [
+      'html', 'body', '#racine', '.application', '.application > main', '.dockview-theme-etabli', '.panneau',
+      '.vue-blocs', '.vue-blocs-cadre', '.injectionDiv', '.blocklyToolbox', '.blocklyDropDownDiv', '.blocklyWidgetDiv', '.blocklyTooltipDiv',
+      '.wireframe', '.wireframe-plan', '.schema', '.react-flow', '.etape', '.editeur-sql', '.editeur-sql-cadre', '.cm-editor', '.cm-tooltip',
+    ];
+    expect(agrandis).toContain('.entete');
+    expect(agrandis.filter((s) => comptes.includes(s))).toEqual([]);
   });
 });
