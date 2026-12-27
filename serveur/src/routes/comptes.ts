@@ -6,7 +6,7 @@ import { adresseAutorisation, identifier } from '../comptes/externes.ts';
 import type { Fournisseur, Identifiants } from '../comptes/externes.ts';
 import type { Utilisateur } from '../comptes/magasin.ts';
 import { nouveauJeton } from '../comptes/secrets.ts';
-import { DUREE_SESSION } from '../comptes/service.ts';
+import { DUREE_SESSION, lisible, normaliser } from '../comptes/service.ts';
 import type { Comptes } from '../comptes/service.ts';
 import { PROFILS } from '../reglages.ts';
 import type { NomProfil } from '../reglages.ts';
@@ -34,7 +34,7 @@ const corps = <P extends Record<string, object>>(properties: P, required: (keyof
 /** Peu de tentatives par minute et par adresse IP. */
 const PRUDENT = { rateLimit: { max: 10, timeWindow: '1 minute' } };
 
-export const publier = (u: Utilisateur) => ({ email: u.email, langue: u.langue, profil: u.profil, motDePasse: u.empreinte !== null });
+export const publier = (u: Utilisateur) => ({ email: lisible(u.email), langue: u.langue, profil: u.profil, motDePasse: u.empreinte !== null });
 
 export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
   const { comptes, securise } = o;
@@ -61,7 +61,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
     { schema: corps({ email, motDePasse, profil, langue }), config: PRUDENT },
     async (r, reponse) => {
       await comptes.inscrire(r.body);
-      return reponse.code(202).send({ envoye: true });
+      return reponse.code(202).send({ envoye: lisible(normaliser(r.body.email)) });
     },
   );
 
@@ -73,7 +73,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
 
   app.post<{ Body: { email: string; langue: 'fr' | 'en' } }>('/api/session/lien', { schema: corps({ email, langue }), config: PRUDENT }, async (r, reponse) => {
     await comptes.demanderLien(r.body.email, r.body.langue);
-    return reponse.code(202).send({ envoye: true });
+    return reponse.code(202).send({ envoye: lisible(normaliser(r.body.email)) });
   });
 
   app.post<{ Body: { jeton: string; genre: 'verification' | 'connexion' } }>(
@@ -91,7 +91,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
 
   app.post<{ Body: { email: string } }>('/api/comptes/oubli', { schema: corps({ email }), config: PRUDENT }, async (r, reponse) => {
     await comptes.oublier(r.body.email);
-    return reponse.code(202).send({ envoye: true });
+    return reponse.code(202).send({ envoye: lisible(normaliser(r.body.email)) });
   });
 
   app.post<{ Body: { jeton: string; motDePasse: string } }>('/api/comptes/mot-de-passe', { schema: corps({ jeton, motDePasse }), config: PRUDENT }, async (r, reponse) =>
@@ -115,7 +115,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
   app.delete<{ Body: { email: string } }>('/api/compte', { schema: corps({ email }), config: PRUDENT }, async (r, reponse) => {
     const u = connecte(r);
     // Retaper son adresse évite une suppression par mégarde
-    if (r.body.email.trim().toLowerCase() !== u.email) throw new Refus(422, 'email_different');
+    if (normaliser(r.body.email) !== u.email) throw new Refus(422, 'email_different');
     if (r.visiteur.session) o.auDepart(r.visiteur.session);
     await o.effacer(u);
     reponse.clearCookie('session', { path: '/' });

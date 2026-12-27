@@ -32,7 +32,7 @@ describe('inscription', () => {
   it('ne révèle pas qu’une adresse est déjà prise', async () => {
     await inscrire(s, 'prise@exemple.fr');
     const r = await visiteur().envoyer('/api/comptes', inscription('prise@exemple.fr'));
-    expect([r.statusCode, r.json()]).toEqual([202, { envoye: true }]);
+    expect([r.statusCode, r.json()]).toEqual([202, { envoye: 'prise@exemple.fr' }]);
     expect(s.courriels.at(-1)!.sujet).toContain('Vous avez déjà un compte');
   });
 
@@ -55,6 +55,18 @@ describe('inscription', () => {
     for (let k = 0; k < 8; k++) await visiteur().envoyer('/api/session/lien', { email: 'cible@exemple.fr', langue: 'fr' });
     expect(s.courriels.length - avant).toBe(5);
   });
+});
+
+it('reconnaît une adresse au domaine accentué, sous ses deux formes', async () => {
+  const n = visiteur();
+  expect((await n.envoyer('/api/comptes', inscription('Zoe@Pruvost-Rivière.fr'))).json().envoye).toBe('zoe@pruvost-rivière.fr');
+  expect(s.courriels.at(-1)!.a).toBe('zoe@xn--pruvost-rivire-6jb.fr');
+  const suivi = await n.envoyer('/api/session/suivre', { jeton: jetonDe(s.courriels.at(-1)!), genre: 'verification' });
+  expect(suivi.json().utilisateur.email).toBe('zoe@pruvost-rivière.fr');
+  for (const email of ['zoe@pruvost-rivière.fr', 'zoe@xn--pruvost-rivire-6jb.fr']) {
+    expect((await visiteur().envoyer('/api/session', { email, motDePasse: MOT_DE_PASSE })).statusCode).toBe(200);
+  }
+  expect((await n.demander('DELETE', '/api/compte', { email: 'zoe@xn--pruvost-rivire-6jb.fr' })).statusCode).toBe(200);
 });
 
 describe('connexion', () => {
