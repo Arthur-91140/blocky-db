@@ -3,6 +3,7 @@
 import type { BaseImportee, NomProfil } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { demander } from '../api.ts';
+import { finirDEnvoyer } from './classeurs.ts';
 import { usePreferences } from './preferences.ts';
 import type { Langue } from './preferences.ts';
 
@@ -72,7 +73,6 @@ export const useCompte = create<EtatCompte>((set, get) => ({
   },
 
   sortir: async () => {
-    const { finirDEnvoyer } = await import('./classeurs.ts');
     await finirDEnvoyer();
     await demander('DELETE', '/api/session');
     set({ compte: null, fenetre: null });

@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
@@ -26,8 +27,38 @@ function mediasBlockly(): Plugin {
   };
 }
 
+/** Prépare une version compressée de chaque fichier : le serveur n'a plus qu'à l'envoyer. */
+function comprimer(): Plugin {
+  let dossier = '';
+  return {
+    name: 'comprimer',
+    apply: 'build',
+    configResolved(c) {
+      dossier = path.resolve(c.root, c.build.outDir);
+    },
+    closeBundle() {
+      for (const f of readdirSync(dossier, { recursive: true, withFileTypes: true })) {
+        if (!f.isFile() || !/\.(js|css|svg|html)$/.test(f.name)) continue;
+        const chemin = path.join(f.parentPath, f.name);
+        const contenu = readFileSync(chemin);
+        if (contenu.length < 1024) continue;
+        writeFileSync(`${chemin}.br`, brotliCompressSync(contenu, { params: { [constants.BROTLI_PARAM_SIZE_HINT]: contenu.length } }));
+        writeFileSync(`${chemin}.gz`, gzipSync(contenu, { level: 9 }));
+      }
+    },
+  };
+}
+
+/** Bibliothèques à part : quand notre code change, le navigateur garde les leurs. */
+const GROUPES = [
+  { name: 'blockly', test: /node_modules\/blockly\// },
+  { name: 'editeur', test: /node_modules\/(@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)\// },
+  { name: 'panneaux', test: /node_modules\/(dockview|@xyflow|d3-)/ },
+  { name: 'react', test: /node_modules\/(react|react-dom|scheduler|zustand)\// },
+];
+
 export default defineConfig({
-  plugins: [react(), mediasBlockly()],
+  plugins: [react(), mediasBlockly(), comprimer()],
   server: {
     port: 5173,
     strictPort: true,
@@ -36,5 +67,6 @@ export default defineConfig({
   build: {
     target: 'es2023',
     chunkSizeWarningLimit: 1200,
+    rolldownOptions: { output: { codeSplitting: { groups: GROUPES } } },
   },
 });

@@ -165,7 +165,7 @@ export class VersBlocs {
       const mode = j.communes.length ? 'using' : j.genre === 'CROSS' || j.naturelle || !j.condition ? 'aucun' : 'on';
       const b: Etat = {
         type: 'sql_join', id: uid(),
-        fields: { GENRE: j.genre, ALIAS: j.table.alias ?? '', COMMUNES: j.communes.join(', ') },
+        fields: { GENRE: j.genre, ALIAS: j.table.alias ?? '', ...(j.communes.length ? { COMMUNES: j.communes.join(', ') } : {}) },
         extraState: { alias: j.table.alias !== null, mode, naturelle: j.naturelle },
         inputs: { SOURCE: this.source(j.table), ...(j.condition ? { CONDITION: this.fente(j.condition) } : {}) },
       };
