@@ -44,6 +44,8 @@ interface Props {
   vivant?: boolean;
   /** Titre écrit au-dessus du graphique. */
   titre?: string;
+  /** Remplace l'explication d'une erreur. */
+  surErreur?: (e: ErreurApi) => ReactNode;
 }
 
 /** Taille d'un élément, suivie quand elle change. */
@@ -78,7 +80,8 @@ function useMonde(utile: boolean): { monde: Monde | undefined; echec: boolean } 
   return { monde: useMemo(() => (etat === 'pret' ? mondeEn(langue) : undefined), [etat, langue]), echec: etat === 'echec' };
 }
 
-export function Souci({ erreur, colonnes, depart }: { erreur: ErreurApi; colonnes: readonly ColonneLue[]; depart: Terrain['depart'] }) {
+/** `children` : ce qu'on peut faire de cette erreur, quand il y a un geste à proposer. */
+export function Souci({ erreur, colonnes, depart, children }: { erreur: ErreurApi; colonnes: readonly ColonneLue[]; depart: Terrain['depart']; children?: ReactNode }) {
   const t = useTextes();
   const absente = /no such column: source\.(.+)|column source\.(.+) does not exist/.exec(erreur.message);
   const nom = (absente?.[1] ?? absente?.[2])?.replace(/^"|"$/g, '');
@@ -95,6 +98,7 @@ export function Souci({ erreur, colonnes, depart }: { erreur: ErreurApi; colonne
           <pre>{e.origine}</pre>
         </details>
       )}
+      {children}
     </div>
   );
 }
@@ -102,7 +106,7 @@ export function Souci({ erreur, colonnes, depart }: { erreur: ErreurApi; colonne
 /** N'apparaît que si la lecture dure : une réponse rapide ne doit pas clignoter. */
 export const Attente = () => <p className="graphique-invite graphique-attente doux" role="status">{useTextes().commun.chargement}</p>;
 
-export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, surPoint, dessine, surTeintes, vivant = true, titre }: Props) {
+export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, surPoint, dessine, surTeintes, vivant = true, titre, surErreur }: Props) {
   const textes = useTextes();
   const t = textes.graphiques;
   const { langue, sombre, zoom } = usePreferences();
@@ -195,7 +199,7 @@ export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, s
 
   let corps: ReactNode = null;
   if (manque) corps = <p className="graphique-invite doux">{t.manque(t.roles[g.type]?.[manque.role] ?? t.rolesCommuns[manque.role]!)}</p>;
-  else if (erreur) corps = <Souci erreur={erreur} colonnes={colonnes} depart={terrain.depart} />;
+  else if (erreur) corps = surErreur ? surErreur(erreur) : <Souci erreur={erreur} colonnes={colonnes} depart={terrain.depart} />;
   else if (!donnees && enCours) corps = <Attente />;
   else if (vide) corps = <p className="graphique-invite doux">{t.aucune}</p>;
   else if (c && enTexte) corps = <Chiffre c={c} />;
