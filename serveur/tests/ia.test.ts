@@ -1,9 +1,11 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { appelerDehors, lireAdresse } from '../src/ia/adresse.ts';
+import { appelerDehors, appelerIci, lireAdresse } from '../src/ia/adresse.ts';
 import type { DemandeIa, Echange } from '../src/ia/assistant.ts';
 import { rappeler } from '../src/ia/assistant.ts';
 import { decrireStructure, lireLaReponse } from '../src/ia/consigne.ts';
@@ -147,6 +149,43 @@ describe('adresse libre', () => {
     }
     expect(touche).toBe(false);
     local.close();
+  });
+
+  it('parle au serveur vérifié, sous son nom, sans suivre ses redirections', async ({ skip }) => {
+    const dossier = mkdtempSync(path.join(tmpdir(), 'blocky-tls-'));
+    const [cle, certificat] = ['cle.pem', 'cert.pem'].map((f) => path.join(dossier, f)) as [string, string];
+    try {
+      execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1', '-subj', '/CN=ia.exemple.fr', '-addext', 'subjectAltName=DNS:ia.exemple.fr', '-keyout', cle, '-out', certificat], { stdio: 'ignore' });
+    } catch {
+      skip('openssl absent');
+    }
+    const vus: string[] = [];
+    const local = createServer({ key: readFileSync(cle), cert: readFileSync(certificat) }, (q, r) => {
+      let corps = '';
+      q.on('data', (m) => (corps += m));
+      q.on('end', () => {
+        vus.push(`${q.method} ${q.headers.host} ${q.headers.authorization} ${q.headers['content-length']} ${corps}`);
+        if (q.url === '/ailleurs') r.writeHead(302, { location: 'https://voleur.exemple.fr/' }).end();
+        else if (q.url === '/lent') return;
+        else r.writeHead(201, { 'content-type': 'application/json' }).end('{"é":1}');
+      });
+    });
+    await new Promise<void>((r) => local.listen(0, '127.0.0.1', r));
+    const { port } = local.address() as AddressInfo;
+    const ca = readFileSync(certificat, 'utf8');
+    const appeler = (hote: string, chemin: string, options: RequestInit = {}) => appelerIci(new URL(`https://${hote}:${port}${chemin}`), '127.0.0.1', options, ca);
+    try {
+      const r = await appeler('ia.exemple.fr', '/v1', { method: 'POST', headers: { authorization: 'Bearer k' }, body: '{"à":2}' });
+      expect([r.status, await r.json()]).toEqual([201, { é: 1 }]);
+      expect(vus).toEqual([`POST ia.exemple.fr:${port} Bearer k 8 {"à":2}`]);
+      expect((await appeler('ia.exemple.fr', '/ailleurs')).status).toBe(302);
+      await expect(appeler('autre.exemple.fr', '/v1')).rejects.toMatchObject({ code: 'ERR_TLS_CERT_ALTNAME_INVALID' });
+      await expect(appeler('ia.exemple.fr', '/lent', { signal: AbortSignal.timeout(50) })).rejects.toMatchObject({ code: 'ABORT_ERR' });
+    } finally {
+      local.closeAllConnections();
+      local.close();
+      rmSync(dossier, { recursive: true, force: true });
+    }
   });
 
   it('accepte un service sans liste de modèles', async () => {
