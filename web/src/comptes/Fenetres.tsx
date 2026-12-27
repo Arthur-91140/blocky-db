@@ -225,7 +225,8 @@ function Parametres({ compte }: { compte: Compte }) {
         onSubmit={(e) =>
           void suppression.envoyer(async () => {
             await demander('DELETE', '/api/compte', { email: confirmation.trim() });
-            location.assign('/');
+            // Le reste suit la déconnexion : le navigateur est vidé, puis la page rechargée
+            useCompte.setState({ compte: null, fenetre: null });
           })(e)
         }
       >

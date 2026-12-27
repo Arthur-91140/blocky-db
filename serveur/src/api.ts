@@ -7,6 +7,7 @@ export type { Depot } from './bases/importees.ts';
 export type { BaseImportee } from './comptes/magasin.ts';
 export type { Feuille, TableACreer } from './import/tableaux.ts';
 export type { NomProfil } from './reglages.ts';
+export type { OngletGarde } from './routes/classeurs.ts';
 
 export interface Refus {
   code: string;

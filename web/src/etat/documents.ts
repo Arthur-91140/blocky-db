@@ -8,19 +8,14 @@
 
 import { ErreurSql, ecrire, lire } from '@blocky-db/sql';
 import type { Dialecte, Instruction } from '@blocky-db/sql';
+import type { OngletGarde } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
-import { ecrireLocal, lireLocal } from './preferences.ts';
+import { ecrireLocal, lireLocal, oublierLocal } from './preferences.ts';
 
 export type Origine = 'sql' | 'blocs' | 'wireframe' | 'histoire' | 'ouverture';
 
-export interface Onglet {
-  id: string;
-  /** Vide tant que la requête n'a pas de nom. */
-  nom: string;
-  sql: string;
-  /** Places choisies à la main dans le wireframe, par étape. */
-  places: Record<string, { x: number; y: number }>;
-}
+/** `nom` reste vide tant que la requête n'en a pas. `places` suit le wireframe, par étape. */
+export type Onglet = OngletGarde;
 
 /** Dernière lecture réussie. Tant que le texte est incomplet, elle reste affichée. */
 export interface Lu {
@@ -34,6 +29,9 @@ interface Documents {
   dialecte: Dialecte;
   onglets: Onglet[];
   actif: string;
+  /** Version du compte dont ces onglets viennent, et s'ils ont changé depuis. */
+  vu: number;
+  change: boolean;
   lu: Lu;
   version: number;
   origine: Origine;
@@ -54,9 +52,13 @@ interface Documents {
   fermer: (id: string) => void;
   renommer: (id: string, nom: string) => void;
   placer: (places: Onglet['places']) => void;
+  /** Reprend les onglets gardés dans le compte. */
+  recevoir: (onglets: Onglet[], vu: number, change: boolean) => void;
+  /** Note que le compte a bien reçu ces onglets. */
+  accuser: (envoyes: Onglet[], vu: number) => void;
 }
 
-const nouvelOnglet = (nom = '', sql = ''): Onglet => ({ id: crypto.randomUUID(), nom, sql, places: {} });
+const nouvelOnglet = (nom = '', sql = ''): Onglet => ({ id: crypto.randomUUID(), nom, sql, places: {}, quand: 0 });
 
 function lireTexte(sql: string, dialecte: Dialecte, avant: Instruction[], tolerant = false): Lu {
   try {
@@ -101,17 +103,33 @@ function noter(id: string, sql: string, origine: Origine): void {
 
 let minuterie: ReturnType<typeof setTimeout> | undefined;
 
-function garder({ cle, onglets, actif }: Documents): void {
-  clearTimeout(minuterie);
-  minuterie = setTimeout(() => ecrireLocal(`requetes:${cle}`, JSON.stringify({ onglets, actif })), 250);
+interface Garde {
+  onglets: Onglet[];
+  actif: string;
+  vu: number;
+  change: boolean;
 }
 
-function gardes(cle: string): { onglets: Onglet[]; actif: string } | null {
+/** Vide le navigateur de toutes les requêtes, et n'y écrit plus rien jusqu'au prochain chargement. */
+export function toutOublier(): void {
+  clearTimeout(minuterie);
+  ferme = true;
+  oublierLocal('requetes:');
+}
+let ferme = false;
+
+function garder({ cle, onglets, actif, vu, change }: Documents): void {
+  clearTimeout(minuterie);
+  if (ferme) return;
+  minuterie = setTimeout(() => ecrireLocal(`requetes:${cle}`, JSON.stringify({ onglets, actif, vu, change } satisfies Garde)), 250);
+}
+
+function gardes(cle: string): Garde | null {
   try {
-    const lu = JSON.parse(lireLocal(`requetes:${cle}`) ?? 'null') as { onglets: Onglet[]; actif: string } | null;
-    if (!lu || !Array.isArray(lu.onglets) || lu.onglets.length === 0) return null;
-    const onglets = lu.onglets.map((o) => ({ ...nouvelOnglet(), ...o, places: o.places ?? {} }));
-    return { onglets, actif: onglets.some((o) => o.id === lu.actif) ? lu.actif : onglets[0]!.id };
+    const lu = JSON.parse(lireLocal(`requetes:${cle}`) ?? 'null') as Partial<Garde> | null;
+    if (!Array.isArray(lu?.onglets) || lu.onglets.length === 0) return null;
+    const onglets = lu.onglets.map((o) => ({ ...nouvelOnglet(), ...o }));
+    return { onglets, actif: onglets.some((o) => o.id === lu.actif) ? lu.actif! : onglets[0]!.id, vu: lu.vu ?? 0, change: lu.change ?? false };
   } catch {
     return null;
   }
@@ -121,11 +139,12 @@ function gardes(cle: string): { onglets: Onglet[]; actif: string } | null {
 
 export const useDocuments = create<Documents>((set, get) => {
   const enCours = () => get().onglets.find((o) => o.id === get().actif)!;
+  /** Les onglets, avec celui-ci modifié à l'instant. */
+  const avec = (id: string, c: Partial<Onglet>) => ({ onglets: get().onglets.map((o) => (o.id === id ? { ...o, ...c, quand: Date.now() } : o)), change: true });
 
   /** Applique un nouveau texte à la requête en cours. */
   const appliquer = (sql: string, origine: Origine, lu: Lu, choisi: Documents['choisi'] = get().choisi) => {
-    const { onglets, actif, version } = get();
-    set({ onglets: onglets.map((o) => (o.id === actif ? { ...o, sql } : o)), lu, origine, version: version + 1, choisi });
+    set({ ...avec(get().actif, { sql }), lu, origine, version: get().version + 1, choisi });
     garder(get());
   };
 
@@ -152,6 +171,8 @@ export const useDocuments = create<Documents>((set, get) => {
     dialecte: 'sqlite',
     onglets: [vide],
     actif: vide.id,
+    vu: 0,
+    change: false,
     lu: { instructions: [], erreur: null },
     version: 0,
     origine: 'ouverture',
@@ -161,7 +182,7 @@ export const useDocuments = create<Documents>((set, get) => {
       if (get().cle === cle && get().dialecte === dialecte) return;
       const lus = gardes(cle);
       const onglets = lus?.onglets ?? (defaut.length ? defaut : [{ nom: '', sql: '' }]).map((d) => nouvelOnglet(d.nom, d.sql));
-      set({ cle, dialecte, onglets, actif: lus?.actif ?? onglets[0]!.id });
+      set({ cle, dialecte, onglets, actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false });
       montrer(get().actif);
     },
 
@@ -217,7 +238,7 @@ export const useDocuments = create<Documents>((set, get) => {
 
     ajouter: (nom = '', sql = '') => {
       const o = nouvelOnglet(nom, sql);
-      set({ onglets: [...get().onglets, o] });
+      set({ onglets: [...get().onglets, o], change: true });
       montrer(o.id);
     },
 
@@ -227,19 +248,35 @@ export const useDocuments = create<Documents>((set, get) => {
       const reste = onglets.filter((o) => o.id !== id);
       histoires.delete(id);
       if (reste.length === 0) reste.push(nouvelOnglet());
-      set({ onglets: reste });
+      set({ onglets: reste, change: true });
       if (id === actif) montrer(reste[Math.min(rang, reste.length - 1)]!.id);
       else garder(get());
     },
 
     renommer: (id, nom) => {
-      set({ onglets: get().onglets.map((o) => (o.id === id ? { ...o, nom: nom.trim() } : o)) });
+      if (nom.trim() === get().onglets.find((o) => o.id === id)?.nom) return;
+      set(avec(id, { nom: nom.trim() }));
       garder(get());
     },
 
     placer: (places) => {
-      const { onglets, actif } = get();
-      set({ onglets: onglets.map((o) => (o.id === actif ? { ...o, places } : o)) });
+      set(avec(get().actif, { places }));
+      garder(get());
+    },
+
+    recevoir: (recus, vu, change) => {
+      const { actif } = get();
+      const avant = enCours().sql;
+      const onglets = recus.length ? recus : [nouvelOnglet()];
+      set({ onglets, vu, change });
+      const apres = onglets.find((o) => o.id === actif);
+      // Rien ne bouge à l'écran si la requête affichée est la même
+      if (apres?.sql === avant) garder(get());
+      else montrer(apres ? actif : onglets[0]!.id);
+    },
+
+    accuser: (envoyes, vu) => {
+      set({ vu, change: get().onglets !== envoyes });
       garder(get());
     },
   };

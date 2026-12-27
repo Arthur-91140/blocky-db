@@ -52,6 +52,7 @@ export const en: Textes = {
     fermer: (nom) => `Close ${nom}`,
     renommer: 'Double-click to rename',
     nom: 'Query name',
+    tropLongs: 'These queries are too long to be kept in your account. They stay in this browser.',
   },
 
   execution: {
