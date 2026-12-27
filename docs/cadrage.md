@@ -1,0 +1,94 @@
+# Cadrage
+
+Ce document garde les choix faits avant d'écrire la première ligne de code.
+Il se met à jour quand un choix change.
+
+## Le produit
+
+blocky-db sert à construire et à exécuter des requêtes SQL dans le navigateur.
+La même requête se lit et se modifie de trois façons : en blocs, en wireframe
+et en SQL. Modifier l'une met les deux autres à jour.
+
+| Sujet | Décision |
+| --- | --- |
+| But | Un outil de requêtes, pas un cours |
+| Public | Site ouvert à tous |
+| Écrans | Ordinateur seulement |
+| Langues | Français et anglais |
+| Thèmes | Clair et sombre, selon le système, avec un bouton pour forcer |
+
+## Les moteurs
+
+| Sujet | Décision |
+| --- | --- |
+| SQLite | Bases importées, stockées et exécutées sur le serveur |
+| PostgreSQL | Connexion à une base distante |
+| Import | `.sqlite` ou `.db`, script `.sql`, CSV, Excel `.xlsx` |
+| Export | Résultats en CSV et JSON, base SQLite modifiée, requête `.sql`, image des blocs et du wireframe |
+| Base d'exemple | Jeux vidéo, disponible sans compte |
+| Limites | Plusieurs profils au choix à la création du compte, modifiables dans les paramètres |
+
+## Les blocs
+
+| Sujet | Décision |
+| --- | --- |
+| Bibliothèque | Google Blockly |
+| Finesse | Un bloc par clause avec des menus, et des blocs imbriqués quand l'expression se complique |
+| Vocabulaire | Mots-clés SQL, aide au survol dans la langue de l'interface |
+| Lecture | SELECT avec jointures, regroupements, sous-requêtes, CTE, UNION et fonctions de fenêtre |
+| Écriture | INSERT, UPDATE, DELETE |
+| Hors blocs | CREATE, ALTER, DROP, vues, index et transactions s'écrivent en SQL |
+| SQL sans équivalent | Seule la partie inconnue devient un bloc « SQL libre » |
+
+## Le wireframe
+
+| Sujet | Décision |
+| --- | --- |
+| Forme | Tables reliées par des fils, puis étapes jusqu'au résultat, sur le même plan |
+| Jointures | Tracées d'après les clés étrangères, ou en tirant un fil entre deux colonnes |
+| Aperçu | Un clic sur une étape montre les premières lignes à ce stade et leur nombre |
+| Structure | Plan de la base en lecture, d'où l'on peut partir pour écrire une requête |
+
+## L'éditeur
+
+| Sujet | Décision |
+| --- | --- |
+| Synchronisation | En direct dès que le SQL est valide. Sinon les vues gardent leur dernier état correct |
+| Disposition | Panneaux libres. Au départ : visuel et SQL en haut, résultats sur toute la largeur en bas |
+| Requêtes | Plusieurs onglets, chacun avec ses vues et son résultat |
+| Erreurs | Expliquées dans la langue de l'interface et montrées à l'endroit fautif, message d'origine dépliable |
+| Requêtes destructrices | Confirmation avec le nombre de lignes touchées, et retour en arrière sur SQLite |
+
+## Les comptes
+
+| Sujet | Décision |
+| --- | --- |
+| Sans compte | Tout l'éditeur, sur la base d'exemple uniquement |
+| Connexion | E-mail et mot de passe, lien reçu par e-mail, GitHub, Google |
+| Inscription | Ouverte, avec e-mail vérifié |
+| Partage | Un lien ouvre la requête en lecture, avec un bouton pour en faire une copie. Les données ne sont jamais partagées |
+
+## PostgreSQL distant
+
+| Sujet | Décision |
+| --- | --- |
+| Mot de passe | Oublié à la fin de la session, sauf si l'on demande de l'enregistrer chiffré |
+| Écriture | Lecture seule par défaut, un interrupteur par connexion autorise l'écriture |
+| Adresses | Internet seulement. Les adresses privées et locales sont refusées |
+| Chiffrement | TLS dès que possible, avertissement et confirmation sinon |
+
+## La réalisation
+
+| Sujet | Décision |
+| --- | --- |
+| Langage | TypeScript partout |
+| Navigateur | React et Vite, React Flow pour le wireframe, CodeMirror pour le SQL |
+| Serveur | Node et Fastify |
+| Mise en ligne | `blocky-db.pruvost-rivière.fr` |
+| Dépôt | GitHub, public, sans usage commercial |
+| Logo | Une base de données faite de blocs |
+
+## Écarté pour l'instant
+
+Graphiques, plan d'exécution, modification des cellules dans le tableau et
+historique des requêtes ne font pas partie de la première version.
