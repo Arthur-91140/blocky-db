@@ -1,24 +1,64 @@
 /** Requêtes ouvertes, et le bouton qui lance celle qu'on regarde. */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { oublierLaDiscussion } from '../etat/ia.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
-import { Croix, Lecture, Plus } from './Icones.tsx';
+import { Arret, Croix, Lecture, Plus } from './Icones.tsx';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** Une requête plus courte n'a pas besoin d'être arrêtée : le bouton ne change pas sous la souris. */
+const AVANT_ARRET = 400;
+
+/** Lance la requête, ou l'arrête si elle dure. */
+function BoutonExecuter() {
+  const t = useTextes();
+  const actif = useDocuments((d) => d.actif);
+  const donnees = useSources((s) => s.donnees);
+  const execution = useExecution();
+  const { lancer, arreter } = useExecutions();
+  const [longue, setLongue] = useState<typeof execution>(undefined);
+  const enCours = execution?.etat === 'encours';
+
+  useEffect(() => {
+    if (!enCours) return;
+    const minuterie = setTimeout(() => setLongue(execution), AVANT_ARRET);
+    return () => clearTimeout(minuterie);
+  }, [enCours, execution]);
+
+  if (enCours && longue === execution) {
+    return (
+      <button type="button" className="bouton cadre" onClick={() => arreter(actif)}>
+        <Arret />
+        {t.execution.arreter}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="bouton fort"
+      disabled={enCours || !donnees}
+      title={donnees ? undefined : t.partage.sansDonnees}
+      // Un double clic sur « Arrêter » ne doit pas relancer la requête
+      onClick={(e) => e.detail < 2 && void lancer()}
+    >
+      <Lecture />
+      {enCours ? t.execution.enCours : t.execution.executer}
+    </button>
+  );
+}
 
 export function Onglets() {
   const t = useTextes();
   const { onglets, actif, lecture, activer, ajouter, fermer, renommer } = useDocuments();
-  const donnees = useSources((s) => s.donnees);
   const [renomme, setRenomme] = useState<string | null>(null);
-  const execution = useExecution();
-  const lancer = useExecutions((e) => e.lancer);
-  const enCours = execution?.etat === 'encours';
+  const arreter = useExecutions((e) => e.arreter);
   const fermerTout = (id: string) => {
+    arreter(id);
     oublierLaDiscussion(id);
     fermer(id);
   };
@@ -80,10 +120,7 @@ export function Onglets() {
         )}
       </div>
       <span className="doux onglets-raccourci">{MAC ? t.execution.raccourciMac : t.execution.raccourci}</span>
-      <button type="button" className="bouton fort" disabled={enCours || !donnees} title={donnees ? undefined : t.partage.sansDonnees} onClick={() => void lancer()}>
-        <Lecture />
-        {enCours ? t.execution.enCours : t.execution.executer}
-      </button>
+      <BoutonExecuter />
     </div>
   );
 }
