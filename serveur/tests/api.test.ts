@@ -89,3 +89,17 @@ describe('export', () => {
     expect(JSON.parse(r.body)).toEqual([{ n: 1, n_2: 2, long: 'a'.repeat(3000) }]);
   });
 });
+
+it('répond aux autres quand un visiteur occupe le serveur', async () => {
+  const s = await demarrer({ ateliers: 2 });
+  try {
+    const [ana, bob] = [new Navigateur(s.app), new Navigateur(s.app)];
+    const sansFin = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n';
+    // Sans cookie, chaque demande semble venir d'une nouvelle personne : c'est l'adresse qui compte
+    for (let k = 0; k < 4; k++) void ana.envoyer(`${EXEMPLE}/executer`, { sql: sansFin });
+    const reponse = bob.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' }).then((r) => r.statusCode);
+    expect(await Promise.race([reponse, new Promise((fin) => setTimeout(() => fin('trop tard'), 2500))])).toBe(200);
+  } finally {
+    await s.fermer();
+  }
+});

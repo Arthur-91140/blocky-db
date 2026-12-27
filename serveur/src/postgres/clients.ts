@@ -12,6 +12,7 @@ const PATIENCE_CONNEXION = 10_000;
 /** Un client sans travail est fermé après ce délai. */
 const REPOS = 60_000;
 const CLIENTS_PAR_ACCES = 3;
+const CLIENTS_PAR_COMPTE = 12;
 const CLIENTS_MAX = 60;
 /** Marge laissée à PostgreSQL pour appliquer lui-même le délai, avant de couper la liaison. */
 const MARGE = 2_000;
@@ -22,6 +23,7 @@ export interface Poste {
   client: pg.Client;
   prise: Socket;
   signature: string;
+  compte: string;
   occupe: boolean;
   minuterie: NodeJS.Timeout | null;
   /** Noms de types déjà demandés à ce serveur. */
@@ -33,13 +35,22 @@ export const enCause = new AsyncLocalStorage<Socket>();
 
 const postes = new Map<string, Set<Poste>>();
 let total = 0;
+/** Clients de chaque compte, ouverts ou en train de s'ouvrir. */
+const parCompte = new Map<string, number>();
+
+function compter(compte: string, n: 1 | -1): void {
+  total += n;
+  const siens = (parCompte.get(compte) ?? 0) + n;
+  if (siens > 0) parCompte.set(compte, siens);
+  else parCompte.delete(compte);
+}
 
 const signer = ({ hote, port, base, identifiant, motDePasse, liaison }: Acces) => JSON.stringify([hote, port, base, identifiant, motDePasse, liaison]);
 
 function retirer(cle: string, p: Poste): void {
   const tous = postes.get(cle);
   if (!tous?.delete(p)) return;
-  total--;
+  compter(p.compte, -1);
   if (tous.size === 0) postes.delete(cle);
   if (p.minuterie) clearTimeout(p.minuterie);
   p.prise.destroy();
@@ -61,7 +72,18 @@ async function ouvrir(acces: Acces, localPermis: boolean): Promise<Poste> {
     prise.destroy();
     throw erreurDeConnexion(e);
   }
-  return { client, prise, signature: signer(acces), occupe: true, minuterie: null, types: new Map() };
+  return { client, prise, signature: signer(acces), compte: acces.compte, occupe: true, minuterie: null, types: new Map() };
+}
+
+/** Ferme un client au repos de ce compte, s'il en a un. */
+function fermerAuRepos(compte: string): boolean {
+  for (const [cle, tous] of postes) {
+    const p = [...tous].find((x) => x.compte === compte && !x.occupe);
+    if (!p) continue;
+    retirer(cle, p);
+    return true;
+  }
+  return false;
 }
 
 async function prendre(acces: Acces, localPermis: boolean): Promise<Poste> {
@@ -75,13 +97,14 @@ async function prendre(acces: Acces, localPermis: boolean): Promise<Poste> {
     if (libre.minuterie) clearTimeout(libre.minuterie);
     return libre;
   }
-  if (tous.size >= CLIENTS_PAR_ACCES || total >= CLIENTS_MAX) throw new ErreurMoteur('surcharge', 'too many connections');
-  total++;
+  const plein = (parCompte.get(acces.compte) ?? 0) >= CLIENTS_PAR_COMPTE && !fermerAuRepos(acces.compte);
+  if (plein || tous.size >= CLIENTS_PAR_ACCES || total >= CLIENTS_MAX) throw new ErreurMoteur('surcharge', 'too many connections');
+  compter(acces.compte, 1);
   let p: Poste;
   try {
     p = await ouvrir(acces, localPermis);
   } catch (e) {
-    total--;
+    compter(acces.compte, -1);
     throw e;
   }
   const actuels = postes.get(acces.cle) ?? new Set();

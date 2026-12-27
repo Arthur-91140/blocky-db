@@ -79,6 +79,7 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Écriture | Lecture seule par défaut, un interrupteur par connexion autorise l'écriture |
 | Adresses | Internet seulement, en IPv4. Les adresses privées et locales sont refusées. En IPv6, rien ne distingue une machine du réseau local d'un serveur distant |
 | Isolation | Un processus à part, sans accès aux fichiers : un serveur mal intentionné ne peut pas faire tomber le site |
+| Partage | Douze liaisons ouvertes au plus par compte, pour qu'aucun ne prenne toutes celles du site |
 | Chiffrement | TLS dès que possible, avertissement et confirmation sinon |
 
 ## L'IA

@@ -179,3 +179,44 @@ it('ne sort pas des dossiers ouverts, et n’écrit pas dans ceux qui se lisent'
     for (const d of [lisible, ferme]) rmSync(d, { recursive: true });
   }
 });
+
+describe('partage entre les personnes', () => {
+  const SANS_FIN = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n';
+  const avec = async (nombre: number, essai: (pour: (qui: string, sql?: string, delai?: number) => Promise<unknown>) => Promise<void>) => {
+    const a = new Ateliers({ nombre, ecriture: [dossier] });
+    const commande = { action: 'executer', fichier, ecriture: false, atomique: false, lignesMax: 9, poidsMax: 1e6, tailleMax: 1e7, complet: false } as const;
+    try {
+      await essai((qui, sql = 'SELECT 1', delai = 5000) => a.lancer({ ...commande, instructions: [sql] }, delai, qui));
+    } finally {
+      a.arreter();
+    }
+  };
+
+  it('garde toujours un processus pour les autres', () =>
+    avec(2, async (pour) => {
+      let finies = 0;
+      const longues = [1, 2, 3].map(() => echec(pour('ana', SANS_FIN, 700)).then(() => finies++));
+      await pour('bob');
+      expect(finies).toBe(0);
+      await Promise.all(longues);
+    }));
+
+  it('sert chacun son tour, même derrière une longue file', () =>
+    avec(1, async (pour) => {
+      const ordre: string[] = [];
+      const noter = (qui: string) => pour(qui).then(() => ordre.push(qui));
+      await Promise.all(['ana', 'ana', 'ana', 'bob', 'bob', 'eve'].map(noter));
+      expect(ordre).toEqual(['ana', 'bob', 'eve', 'ana', 'bob', 'ana']);
+    }));
+
+  it('ne laisse personne remplir la file', () =>
+    avec(1, async (pour) => {
+      const demandes = Array.from({ length: 25 }, () => pour('ana').then(() => 'faite', (e: ErreurMoteur) => e.code));
+      const autre = pour('bob');
+      const bilan = await Promise.all(demandes);
+      // Une en cours et vingt qui attendent
+      expect(bilan.filter((b) => b === 'faite')).toHaveLength(21);
+      expect(bilan.filter((b) => b === 'surcharge')).toHaveLength(4);
+      await autre;
+    }));
+});

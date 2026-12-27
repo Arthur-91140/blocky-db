@@ -8,7 +8,9 @@ import { TLSSocket } from 'node:tls';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ErreurMoteur } from '../src/commun/resultat.ts';
 import { estPublique, resoudre } from '../src/postgres/adresses.ts';
+import { avecClient } from '../src/postgres/clients.ts';
 import { MOT_DE_PASSE, demarrer, inscrire } from './outils.ts';
 import type { Navigateur, Serveur } from './outils.ts';
 
@@ -207,6 +209,25 @@ describe('réseau', () => {
     const { id } = (await creer(n, { port: chiffre, liaison: 'chiffree' })).json().connexion;
     expect((await executer(n, id, 'SELECT 1')).resultats[0].lignes).toEqual([[1]]);
   });
+});
+
+it('ne laisse pas un compte prendre toutes les liaisons', async () => {
+  const prises: Socket[] = [];
+  const muet = await ecouter((prise) => prises.push(prise));
+  const ouvrir = (compte: string, k: number) =>
+    avecClient({ cle: `${compte}:${k}`, compte, hote: '127.0.0.1', port: muet, base: 'b', identifiant: 'i', motDePasse: 'm', liaison: 'claire' }, 5000, true, async () => 'ouverte')
+      .catch((e: ErreurMoteur) => e.code);
+  const siennes = Array.from({ length: 13 }, (_, k) => ouvrir('ana', k));
+  expect(await siennes[12]).toBe('surcharge');
+  const autre = ouvrir('bob', 0);
+  await expect.poll(() => prises.length).toBe(13);
+  // Le serveur coupe : les places se libèrent, et la demande suivante repart
+  for (const p of prises) p.destroy();
+  expect(await Promise.all([...siennes.slice(0, 12), autre])).toEqual(Array(13).fill('connexion'));
+  const suivante = ouvrir('ana', 0);
+  await expect.poll(() => prises.length).toBe(14);
+  prises[13]!.destroy();
+  expect(await suivante).toBe('connexion');
 });
 
 describe('serveur hostile', () => {

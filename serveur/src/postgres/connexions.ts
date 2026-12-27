@@ -65,14 +65,14 @@ export class Connexions {
     return enregistre;
   }
 
-  private acces(r: ReglagesConnexion, id: string, session: string, motDePasse: string): Acces {
+  private acces(u: Utilisateur, r: ReglagesConnexion, id: string, session: string, motDePasse: string): Acces {
     const { hote, port, base, identifiant, liaison } = r;
-    return { cle: `${session}:${id}`, hote, port, base, identifiant, motDePasse, liaison };
+    return { cle: `${session}:${id}`, compte: u.id, hote, port, base, identifiant, motDePasse, liaison };
   }
 
   /** Se connecte pour de vrai avant de retenir quoi que ce soit. */
-  private async essayer(r: ReglagesConnexion, id: string, session: string, motDePasse: string): Promise<void> {
-    await this.lien.demander({ action: 'essayer', acces: this.acces(r, id, session, motDePasse), delai: PATIENCE_ESSAI });
+  private async essayer(u: Utilisateur, r: ReglagesConnexion, id: string, session: string, motDePasse: string): Promise<void> {
+    await this.lien.demander({ action: 'essayer', acces: this.acces(u, r, id, session, motDePasse), delai: PATIENCE_ESSAI });
     this.retenus.set(`${session}:${id}`, { motDePasse, quand: Date.now() });
   }
 
@@ -83,7 +83,7 @@ export class Connexions {
   async creer(u: Utilisateur, session: string, r: ReglagesConnexion, motDePasse: string, enregistrer: boolean): Promise<ConnexionPubliee> {
     if (this.magasin.connexionsDe(u.id).length >= CONNEXIONS_MAX) throw new Refus(409, 'trop_de_connexions', { max: CONNEXIONS_MAX });
     const id = randomUUID();
-    await this.essayer(r, id, session, motDePasse);
+    await this.essayer(u, r, id, session, motDePasse);
     const c: Connexion = { ...r, id, secret: this.fermer(motDePasse, id, enregistrer), ecriture: false };
     this.magasin.noterConnexion(u.id, c);
     return publier(c);
@@ -95,7 +95,7 @@ export class Connexions {
     const memeServeur = r.hote === avant.hote && r.port === avant.port && r.identifiant === avant.identifiant;
     if (motDePasse === undefined && !memeServeur) throw new Refus(422, 'mot_de_passe_requis', { connexion: id });
     const mot = motDePasse ?? this.motDePasse(avant, session);
-    await this.essayer(r, id, session, mot);
+    await this.essayer(u, r, id, session, mot);
     const c: Connexion = { ...avant, ...r, secret: this.fermer(mot, id, enregistrer) };
     this.magasin.modifierConnexion(c);
     return publier(c);
@@ -104,7 +104,7 @@ export class Connexions {
   /** Redonne le mot de passe d'une connexion dont on ne l'avait pas gardé. */
   async ouvrir(u: Utilisateur, session: string, id: string, motDePasse: string, enregistrer: boolean): Promise<void> {
     const c = this.trouver(u, id);
-    await this.essayer(c, id, session, motDePasse);
+    await this.essayer(u, c, id, session, motDePasse);
     if (enregistrer) this.magasin.modifierConnexion({ ...c, secret: this.fermer(motDePasse, id, true) });
   }
 
@@ -136,7 +136,7 @@ export class Connexions {
   source(u: Utilisateur, session: string, id: string): Source {
     const c = this.trouver(u, id);
     const { delai } = PROFILS[u.profil];
-    const acces = () => this.acces(c, id, session, this.motDePasse(c, session));
+    const acces = () => this.acces(u, c, id, session, this.motDePasse(c, session));
     return {
       dialecte: 'postgres',
       nom: c.nom,
