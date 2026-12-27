@@ -4,7 +4,7 @@ import { connect, createServer } from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { TLSSocket } from 'node:tls';
+import { TLSSocket, getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -184,18 +184,23 @@ describe('réseau', () => {
     expect((await n.lire('/api/connexions')).json().connexions).toEqual([]);
   });
 
-  it('chiffre la liaison, et prévient si le certificat n’est pas reconnu', async ({ skip }) => {
+  /** Met PGlite derrière TLS, avec un certificat fait pour ce nom ou cette adresse. */
+  const chiffrer = async (pour: string) => {
     const dossier = mkdtempSync(path.join(tmpdir(), 'blocky-tls-'));
     const [cle, certificat] = ['cle.pem', 'cert.pem'].map((f) => path.join(dossier, f)) as [string, string];
     try {
-      execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1', '-subj', '/CN=localhost', '-keyout', cle, '-out', certificat], { stdio: 'ignore' });
+      execFileSync('openssl', [
+        'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '1', '-subj', '/CN=essai', '-addext', `subjectAltName=${pour}`,
+        '-keyout', cle, '-out', certificat,
+      ], { stdio: 'ignore' });
     } catch {
-      skip('openssl absent');
+      rmSync(dossier, { recursive: true });
+      return null;
     }
     const [key, cert] = [readFileSync(cle), readFileSync(certificat)];
     rmSync(dossier, { recursive: true });
     // Répond « oui » à la demande de chiffrement, puis transmet à PGlite
-    const chiffre = await ecouter((prise) =>
+    const adresse = await ecouter((prise) =>
       prise.once('data', () => {
         prise.write('S');
         const clair = new TLSSocket(prise, { isServer: true, key, cert });
@@ -205,10 +210,36 @@ describe('réseau', () => {
         clair.pipe(suite).pipe(clair);
       }),
     );
+    return { adresse, cert: cert.toString() };
+  };
+
+  it.for(['localhost', '127.0.0.1'])('chiffre la liaison, et prévient si le certificat n’est pas reconnu (%s)', async (hote, { skip }) => {
+    const tls = await chiffrer('DNS:localhost,IP:127.0.0.1');
+    if (!tls) return skip('openssl absent');
     const n = await compte();
-    expect(erreur(await creer(n, { port: chiffre, liaison: 'verifiee' }))).toEqual([422, 'moteur_connexion', 'certificat']);
-    const { id } = (await creer(n, { port: chiffre, liaison: 'chiffree' })).json().connexion;
+    expect(erreur(await creer(n, { hote, port: tls.adresse, liaison: 'verifiee' }))).toEqual([422, 'moteur_connexion', 'certificat']);
+    const { id } = (await creer(n, { hote, port: tls.adresse, liaison: 'chiffree' })).json().connexion;
     expect((await executer(n, id, 'SELECT 1')).resultats[0].lignes).toEqual([[1]]);
+  });
+
+  it.for([
+    ['localhost', 'DNS:localhost', 'ouverte'],
+    ['localhost', 'DNS:ailleurs.example', 'certificat'],
+    ['127.0.0.1', 'IP:127.0.0.1', 'ouverte'],
+    ['127.0.0.1', 'IP:127.0.0.2', 'certificat'],
+    ['127.0.0.1', 'DNS:localhost', 'certificat'],
+  ] as const)('vérifie que le certificat est bien celui de %s (%s)', async ([hote, pour, attendu], { skip }) => {
+    const tls = await chiffrer(pour);
+    if (!tls) return skip('openssl absent');
+    const avant = getCACertificates('default');
+    setDefaultCACertificates([...avant, tls.cert]);
+    try {
+      const acces = { cle: `tls:${hote}:${pour}`, compte: 'tls', hote, port: tls.adresse, base: 'postgres', identifiant: 'postgres', motDePasse: 'm', liaison: 'verifiee' } as const;
+      const r = await avecClient(acces, 5000, true, new AbortController().signal, async () => 'ouverte').catch((e: ErreurMoteur) => e.detail.complement);
+      expect(r).toBe(attendu);
+    } finally {
+      setDefaultCACertificates(avant);
+    }
   });
 });
 

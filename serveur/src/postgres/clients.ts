@@ -1,7 +1,7 @@
 /** Clients PostgreSQL gardés quelques instants, le temps d'enchaîner des requêtes. */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Socket } from 'node:net';
+import { Socket, isIP } from 'node:net';
 import pg from 'pg';
 import { ErreurMoteur } from '../commun/resultat.ts';
 import { resoudre } from './adresses.ts';
@@ -63,7 +63,9 @@ function retirer(cle: string, p: Poste): void {
   p.prise.destroy();
 }
 
-const chiffrement = ({ hote, liaison }: Acces) => (liaison === 'claire' ? false : { servername: hote, rejectUnauthorized: liaison === 'verifiee' });
+/** TLS n'annonce que des noms. Pour une adresse IP, le certificat se vérifie sur l'adresse elle-même. */
+const chiffrement = ({ hote, liaison }: Acces) =>
+  liaison === 'claire' ? false : { ...(isIP(hote) ? {} : { servername: hote }), rejectUnauthorized: liaison === 'verifiee' };
 
 async function ouvrir(acces: Acces, localPermis: boolean): Promise<Poste> {
   const adresse = await resoudre(acces.hote, localPermis);
