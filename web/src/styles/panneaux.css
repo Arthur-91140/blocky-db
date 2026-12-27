@@ -60,6 +60,11 @@
   padding: 0 0 0 calc(12px * var(--zoom));
 }
 
+/* La croix du dernier titre en dépasse : sans cette place, Dockview le croirait trop long et le replierait */
+.dockview-theme-etabli .dv-tabs-container {
+  padding-right: calc(4px * var(--zoom));
+}
+
 .dockview-theme-etabli .dv-tab:focus-visible::after {
   outline: 2px solid var(--texte) !important;
   outline-offset: -3px;
