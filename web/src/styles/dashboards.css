@@ -402,11 +402,13 @@ input.barre-titre {
   display: flex;
   flex: 1;
   min-height: 0;
+  transition: opacity 0.12s;
   zoom: var(--zoom);
 }
 
 .tuile-tableau[data-ancien='true'] {
   opacity: 0.55;
+  transition-delay: 0.25s;
 }
 
 .tuile-grande {

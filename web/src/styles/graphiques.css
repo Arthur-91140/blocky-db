@@ -42,16 +42,18 @@
   min-height: 0;
 }
 
-.graphique[data-ancien='true'] .graphique-place {
-  opacity: 0.55;
-}
-
 .graphique-place {
   position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
   transition: opacity 0.12s;
+}
+
+/* Une relecture rapide ne doit pas faire clignoter le graphique */
+.graphique[data-ancien='true'] .graphique-place {
+  opacity: 0.55;
+  transition-delay: 0.25s;
 }
 
 .graphique-invite,
