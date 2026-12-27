@@ -1,5 +1,6 @@
 /** Lancement des requêtes et résultats, un par onglet. */
 
+import type { ResultatLu } from '@blocky-db/graphiques';
 import { danger, lire, remplacerVariables, variablesDe } from '@blocky-db/sql';
 import type { Danger, Dialecte, ValeurSql } from '@blocky-db/sql';
 import type { BilanExecution } from '@blocky-db/serveur/api';
@@ -33,6 +34,8 @@ interface Executions {
 
   /** Lance le texte donné, ou toute la requête en cours. Demande confirmation si elle est risquée. */
   lancer: (sql?: string) => Promise<void>;
+  /** Affiche un résultat reçu avec un lien, sans rien exécuter. */
+  recevoir: (sql: string, r: ResultatLu) => void;
   confirmer: () => Promise<void>;
   renoncer: () => void;
   /** Arrête la requête d'un onglet, si elle tourne encore. */
@@ -126,6 +129,11 @@ export const useExecutions = create<Executions>((set, get) => {
         }),
       );
       set({ aConfirmer: { sql, dangers: dangers.map((d, k) => ({ ...d, lignes: lignes[k]! })) } });
+    },
+
+    recevoir: (sql, { colonnes, lignes, tronque }) => {
+      const resultat = { colonnes: colonnes.map((c) => ({ ...c, table: null })), lignes: lignes as BilanExecution['resultats'][number]['lignes'], tronque, modifiees: null, duree: 0 };
+      noter(useDocuments.getState().actif, { etat: 'fait', sql, texte: sql, bilan: { resultats: [resultat], ecrit: false, annulables: 0 }, rang: 0 });
     },
 
     confirmer: async () => {

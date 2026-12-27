@@ -38,6 +38,12 @@ export function connue(source: string): boolean {
   return genre === 'exemple' || (genre === 'base' ? bases : connexions).some((b) => b.id === id);
 }
 
+/** Range chez soi un dashboard venu d'ailleurs. Ses bases ne sont pas les nôtres : on demande lesquelles prendre. */
+export async function accueillir(d: Dashboard): Promise<void> {
+  if (sourcesDe(d).some((s) => !connue(s.source))) return void useDashboards.setState({ aRelier: d });
+  aller({ page: 'dashboards', id: await creerUnDashboard(d.nom, d) });
+}
+
 const choisirUnFichier = () => new Promise<File | null>((r) => {
   const champ = document.createElement('input');
   champ.type = 'file';
@@ -62,7 +68,5 @@ export async function importerUnFichier(): Promise<void> {
   if (!f) return;
   const d = await lireLeFichier(f);
   if (!d) return useCompte.getState().annoncer(textes().dashboards.fichierIllisible);
-  // Les bases d'un autre compte ne sont pas les nôtres : on demande lesquelles prendre
-  if (sourcesDe(d).some((s) => !connue(s.source))) return void useDashboards.setState({ aRelier: d });
-  aller({ page: 'dashboards', id: await creerUnDashboard(d.nom, d) });
+  await accueillir(d);
 }

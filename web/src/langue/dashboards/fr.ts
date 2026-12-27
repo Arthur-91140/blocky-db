@@ -17,6 +17,7 @@ export const dashboardsFr = {
   exempleANeufAide: 'Vos changements sur ce dashboard seront effacés.',
   remettre: 'Remettre à neuf',
   sansNom: 'Dashboard sans nom',
+  surOrdinateur: 'Sur un petit écran, les dashboards se lisent. Pour en composer un, ouvrez blocky-db sur un ordinateur.',
   sansCompte: 'Sans compte, vos dashboards restent dans ce navigateur. Ils vous suivront dans votre compte si vous en créez un.',
   copieDe: (nom: string) => `${nom} (copie)`,
 

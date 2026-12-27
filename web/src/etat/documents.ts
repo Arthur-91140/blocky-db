@@ -29,6 +29,7 @@ export interface Depart {
   nom: string;
   sql: string;
   places?: Onglet['places'];
+  graphique?: Graphique;
 }
 
 interface Documents {
@@ -230,7 +231,7 @@ export const useDocuments = create<Documents>((set, get) => {
       if (get().cle === cle && get().dialecte === dialecte) return;
       const lus = lecture ? null : gardes(cle);
       const depart: Depart[] = defaut.length ? defaut : [{ nom: '', sql: '' }];
-      const onglets = lus?.onglets ?? depart.map((d) => nouvelOnglet(d.nom, d.sql, d.places));
+      const onglets = lus?.onglets ?? depart.map((d) => ({ ...nouvelOnglet(d.nom, d.sql, d.places), ...(d.graphique ? { graphique: d.graphique } : {}) }));
       set({ cle, dialecte, onglets, fermes: lus?.fermes ?? [], actif: lus?.actif ?? onglets[0]!.id, vu: lus?.vu ?? 0, change: lus?.change ?? false, lecture });
       montrer(get().actif);
     },

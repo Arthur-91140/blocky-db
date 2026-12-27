@@ -23,7 +23,7 @@ export function MenusGeneraux() {
       <Menu
         cote="droite"
         etiquette={t.entete.zoom(pourcent(zoom))}
-        classe="bouton nombre"
+        classe="bouton nombre entete-zoom"
         entrees={ZOOMS.map((z) => ({ texte: pourcent(z), choisie: z === zoom, faire: () => changerZoom(z) }))}
       >
         {pourcent(zoom)}

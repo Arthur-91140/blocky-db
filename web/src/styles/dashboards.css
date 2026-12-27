@@ -209,6 +209,16 @@ input.barre-titre {
   white-space: nowrap;
 }
 
+.filtre-fige {
+  padding: 3px 9px;
+  border-radius: var(--rayon);
+  background: var(--survol);
+}
+
+.barre-photo {
+  padding: 0 6px;
+}
+
 .variable-liste {
   width: 240px;
 }
@@ -550,10 +560,13 @@ input.barre-titre {
 /* Sur un téléphone, on lit : les tuiles s'empilent et la barre se réduit */
 
 @media (width < 700px) {
+  /* Le nom du site et le zoom laissent leur place : la page se lit déjà au doigt */
   .page-dashboards > .entete {
-    height: auto;
-    flex-wrap: wrap;
-    padding: 6px 10px;
+    padding: 0 6px;
+  }
+
+  .page-dashboards :is(.entete-marque > span, .menu:has(> .entete-zoom), .entete-note) {
+    display: none;
   }
 
   .dashboard-place {

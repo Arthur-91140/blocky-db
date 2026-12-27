@@ -5,6 +5,7 @@ export * from './dashboards.ts';
 export * from './dates.ts';
 export * from './description.ts';
 export * from './donnees.ts';
+export * from './photo.ts';
 export { Ici, comparer } from './ici.ts';
 export { estObjet } from './lecture.ts';
 export * from './propositions.ts';

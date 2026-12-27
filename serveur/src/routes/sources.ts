@@ -1,9 +1,8 @@
 /** Requêtes sur une source : structure, exécution, export, retour en arrière. */
 
 import { createReadStream } from 'node:fs';
-import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { envoyerJson } from '../commun/envoi.ts';
 import { FORMATS, exporter } from '../commun/export.ts';
 import type { Format } from '../commun/export.ts';
 import { Refus } from '../commun/refus.ts';
@@ -31,10 +30,6 @@ const corpsSql = {
   required: ['sql'],
   additionalProperties: false,
 } as const;
-
-const comprimer = promisify(gzip);
-/** En dessous, comprimer prendrait plus de temps qu'il n'en ferait gagner. */
-const ASSEZ_GROS = 32_000;
 
 /** Repère d'une exécution, choisi par la page qui la lance pour pouvoir l'arrêter. */
 const execution = { type: 'string', pattern: '^[0-9a-f-]{36}$' } as const;
@@ -89,10 +84,7 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
       const { resultats } = await (await trouver(r)).executer(r.body.sql, { ...VALEURS, ...(r.body.lignes ? { lignes: r.body.lignes } : {}) }, arretAuDepart(reponse).signal);
       const dernier = resultats.findLast((x) => x.colonnes.length > 0);
       if (!dernier) throw new Refus(422, 'rien_a_dessiner');
-      const texte = JSON.stringify(dernier);
-      reponse.type('application/json; charset=utf-8');
-      if (texte.length < ASSEZ_GROS || !/\bgzip\b/.test(r.headers['accept-encoding'] ?? '')) return reponse.send(texte);
-      return reponse.header('content-encoding', 'gzip').send(await comprimer(texte, { level: 4 }));
+      return envoyerJson(r, reponse, JSON.stringify(dernier));
     },
   );
 
