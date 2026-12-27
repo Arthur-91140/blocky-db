@@ -98,6 +98,11 @@
   color: var(--texte);
 }
 
+.blocklyTreeSeparator.blocklyTreeSeparator {
+  margin: 6px 0;
+  border-bottom: 1px solid var(--ligne-douce);
+}
+
 .blocklyFlyoutBackground.blocklyFlyoutBackground {
   fill: var(--fond);
   fill-opacity: 1;
