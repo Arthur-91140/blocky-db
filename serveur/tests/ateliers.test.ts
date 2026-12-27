@@ -182,11 +182,11 @@ it('ne sort pas des dossiers ouverts, et n’écrit pas dans ceux qui se lisent'
 
 describe('partage entre les personnes', () => {
   const SANS_FIN = 'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT COUNT(*) FROM n';
-  const avec = async (nombre: number, essai: (pour: (qui: string, sql?: string, delai?: number) => Promise<unknown>) => Promise<void>) => {
+  const avec = async (nombre: number, essai: (pour: (qui: string, sql?: string, delai?: number, arret?: AbortSignal) => Promise<unknown>) => Promise<void>) => {
     const a = new Ateliers({ nombre, ecriture: [dossier] });
     const commande = { action: 'executer', fichier, ecriture: false, atomique: false, lignesMax: 9, poidsMax: 1e6, tailleMax: 1e7, complet: false } as const;
     try {
-      await essai((qui, sql = 'SELECT 1', delai = 5000) => a.lancer({ ...commande, instructions: [sql] }, delai, qui));
+      await essai((qui, sql = 'SELECT 1', delai = 5000, arret) => a.lancer({ ...commande, instructions: [sql] }, delai, qui, arret));
     } finally {
       a.arreter();
     }
@@ -218,5 +218,22 @@ describe('partage entre les personnes', () => {
       expect(bilan.filter((b) => b === 'faite')).toHaveLength(21);
       expect(bilan.filter((b) => b === 'surcharge')).toHaveLength(4);
       await autre;
+    }));
+
+  it('arrête ce qui tourne ou qui attend, et passe à la suite', () =>
+    avec(1, async (pour) => {
+      const [enCours, enAttente] = [new AbortController(), new AbortController()];
+      const longue = echec(pour('ana', SANS_FIN, 5000, enCours.signal));
+      const suivante = echec(pour('ana', SANS_FIN, 5000, enAttente.signal));
+      const autre = pour('bob');
+      enAttente.abort();
+      expect((await suivante).code).toBe('arret');
+      await new Promise((fin) => setTimeout(fin, 200));
+      const debut = Date.now();
+      enCours.abort();
+      expect((await longue).code).toBe('arret');
+      await autre;
+      expect(Date.now() - debut).toBeLessThan(3000);
+      expect((await echec(pour('ana', 'SELECT 1', 5000, enCours.signal))).code).toBe('arret');
     }));
 });
