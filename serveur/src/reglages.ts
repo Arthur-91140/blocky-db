@@ -36,6 +36,8 @@ export interface Reglages {
   placeMax: number;
   /** Chiffre les mots de passe PostgreSQL enregistrés. La perdre les rend illisibles. */
   secret: string;
+  /** Permet de joindre des serveurs PostgreSQL du réseau local. Jamais sur un site ouvert à tous. */
+  postgresLocal: boolean;
   courriels: ReglagesCourriels | null;
   fournisseurs: Partial<Record<Fournisseur, Identifiants>>;
 }
@@ -92,6 +94,7 @@ export function lireReglages(): Reglages {
     journal: process.env.JOURNAL ?? 'info',
     placeMax: nombre('PLACE_MAX', 20_000) * Mo,
     secret: lireSecret(donnees),
+    postgresLocal: process.env.POSTGRES_LOCAL === 'oui',
     courriels: lireCourriels(),
     fournisseurs: lireFournisseurs(),
   };

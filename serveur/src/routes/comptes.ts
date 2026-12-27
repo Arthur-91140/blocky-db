@@ -18,6 +18,8 @@ export interface OptionsComptes {
   fournisseurs: Partial<Record<Fournisseur, Identifiants>>;
   /** Efface les fichiers et les données d'un compte. */
   effacer: (u: Utilisateur) => Promise<void>;
+  /** Oublie ce que la session retenait en mémoire. */
+  auDepart: (session: string) => void;
 }
 
 const email = { type: 'string', maxLength: 254, pattern: '^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$' } as const;
@@ -82,6 +84,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
 
   app.delete('/api/session', async (r, reponse) => {
     if (r.cookies.session) comptes.fermerSession(r.cookies.session);
+    if (r.visiteur.session) o.auDepart(r.visiteur.session);
     reponse.clearCookie('session', { path: '/' });
     return { fait: true };
   });
@@ -113,6 +116,7 @@ export function routesComptes(app: FastifyInstance, o: OptionsComptes): void {
     const u = connecte(r);
     // Retaper son adresse évite une suppression par mégarde
     if (r.body.email.trim().toLowerCase() !== u.email) throw new Refus(422, 'email_different');
+    if (r.visiteur.session) o.auDepart(r.visiteur.session);
     await o.effacer(u);
     reponse.clearCookie('session', { path: '/' });
     return { fait: true };

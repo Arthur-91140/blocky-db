@@ -17,6 +17,7 @@ import { useSources } from './etat/sources.ts';
 import { surveillerLaSaisie } from './etat/validation.ts';
 import { FenetreImport } from './import/Fenetre.tsx';
 import { FenetrePartage } from './partage/Fenetre.tsx';
+import { FenetresPostgres } from './postgres/Fenetres.tsx';
 
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
@@ -81,6 +82,7 @@ export function App() {
       <Confirmation />
       <FenetresCompte />
       <FenetresBases />
+      <FenetresPostgres />
       {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
       {fenetre?.genre === 'partage' && <FenetrePartage />}
       {annonce && <p className="annonce" role="status">{annonce}</p>}

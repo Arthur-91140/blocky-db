@@ -6,6 +6,7 @@ export type { Format } from './commun/export.ts';
 export type { Depot } from './bases/importees.ts';
 export type { BaseImportee } from './comptes/magasin.ts';
 export type { Feuille, TableACreer } from './import/tableaux.ts';
+export type { ConnexionPubliee } from './postgres/connexions.ts';
 export type { NomProfil } from './reglages.ts';
 export type { OngletGarde } from './routes/classeurs.ts';
 export type { Partage } from './routes/partages.ts';
