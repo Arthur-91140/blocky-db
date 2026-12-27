@@ -228,9 +228,17 @@ function Plan() {
   const vide = !contexte;
   useEffect(() => {
     if (!surface.current) return;
-    const observateur = new ResizeObserver(() => setZoom(usePreferences.getState().zoom));
+    let attente: ReturnType<typeof setTimeout>;
+    // Dockview s'y reprend à deux fois : la première taille n'est pas toujours la bonne
+    const observateur = new ResizeObserver(() => {
+      clearTimeout(attente);
+      attente = setTimeout(() => setZoom(usePreferences.getState().zoom), 80);
+    });
     observateur.observe(surface.current);
-    return () => observateur.disconnect();
+    return () => {
+      clearTimeout(attente);
+      observateur.disconnect();
+    };
   }, [vide]);
 
   const instruction = instructions[0];
