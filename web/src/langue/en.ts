@@ -289,7 +289,7 @@ export const en: Textes = {
     pasInscrit: 'No account yet?',
     pourquoi: 'An account lets you import your databases, connect to PostgreSQL and find your queries anywhere.',
     envoye: (email) => `A message is on its way to ${email}. Open the link in it to continue.`,
-    envoyeAide: 'Nothing yet? Check your spam folder, or try again in a few minutes.',
+    envoyeAide: 'Nothing yet? Check your spam folder: the site is new, and some mail services are still wary of it.',
     limites: 'Limits',
     limitesAide: 'You can change them at any time in the settings.',
     profils: { leger: 'Light', courant: 'Standard', large: 'Large' },
