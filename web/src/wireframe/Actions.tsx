@@ -36,7 +36,7 @@ async function dessinerWireframe(): Promise<Dessin | null> {
     cadre.bas = Math.max(cadre.bas, (r.bottom - top) / echelle);
   }
   if (cadre.droite < cadre.gauche) return null;
-  return { contenu: [fils, etapes], cadre: { x: cadre.gauche, y: cadre.haut, largeur: cadre.droite - cadre.gauche, hauteur: cadre.bas - cadre.haut } };
+  return { contenu: [fils, etapes], cadre: { x: cadre.gauche, y: cadre.haut, largeur: cadre.droite - cadre.gauche, hauteur: cadre.bas - cadre.haut }, fond: '--plan' };
 }
 
 export function ActionsWireframe() {

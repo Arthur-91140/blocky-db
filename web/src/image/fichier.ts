@@ -7,6 +7,8 @@ export interface Dessin {
   /** Éléments à montrer, dans leurs propres coordonnées. */
   contenu: SVGElement[];
   cadre: { x: number; y: number; largeur: number; hauteur: number };
+  /** Couleur de la feuille de style posée derrière : celle du panneau à l'écran. */
+  fond: '--fond' | '--plan';
 }
 
 const MARGE = 24;
@@ -50,14 +52,14 @@ async function incorporerPolices(): Promise<string> {
   return lues.join('');
 }
 
-async function assembler({ contenu, cadre }: Dessin): Promise<{ texte: string; largeur: number; hauteur: number }> {
+async function assembler({ contenu, cadre, fond }: Dessin): Promise<{ texte: string; largeur: number; hauteur: number }> {
   const [largeur, hauteur] = [Math.ceil(cadre.largeur + 2 * MARGE), Math.ceil(cadre.hauteur + 2 * MARGE)];
   const [x, y] = [cadre.x - MARGE, cadre.y - MARGE];
   const svg = tracer('svg', { width: largeur, height: hauteur, viewBox: `${x} ${y} ${largeur} ${hauteur}` });
   const style = tracer('style', {});
   style.textContent = await (polices ??= incorporerPolices());
-  const plan = getComputedStyle(document.documentElement).getPropertyValue('--plan').trim();
-  svg.append(style, tracer('rect', { x, y, width: largeur, height: hauteur, fill: couleur(plan) ?? plan }), ...contenu);
+  const teinte = getComputedStyle(document.documentElement).getPropertyValue(fond).trim();
+  svg.append(style, tracer('rect', { x, y, width: largeur, height: hauteur, fill: couleur(teinte) ?? teinte }), ...contenu);
   return { texte: new XMLSerializer().serializeToString(svg), largeur, hauteur };
 }
 
