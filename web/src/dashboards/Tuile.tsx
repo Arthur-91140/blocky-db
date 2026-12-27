@@ -16,7 +16,7 @@ import type { Contexte } from '../graphiques/contexte.ts';
 import { Agrandir, Points } from '../graphiques/icones.tsx';
 import { enregistrerLesValeurs, imageDuGraphique } from '../graphiques/image.ts';
 import { enResultat } from '../graphiques/Lignes.tsx';
-import { VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
+import { Attente, VueGraphique, memesFiltres } from '../graphiques/VueGraphique.tsx';
 import type { Terrain } from '../graphiques/terrain.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
 import { expliquer } from '../langue/erreurs.ts';
@@ -54,8 +54,8 @@ function Lignes({ terrain, filtres, lues }: { terrain: Terrain; filtres: Filtre[
   }, [cle]);
   lues.current = r;
   const resultat = useMemo(() => (r ? enResultat(r) : null), [r]);
-  if (erreur) return <Probleme erreur={erreur} terrain={terrain} />;
-  if (!resultat) return null;
+  if (erreur) return <Probleme erreur={erreur} terrain={terrain} tuile={tuile} />;
+  if (!resultat) return <Attente />;
   if (resultat.lignes.length === 0) return <p className="graphique-invite doux">{t.resultat.aucuneLigne}</p>;
   return (
     <>
@@ -168,7 +168,8 @@ export function VueTuile({ tuile, photo, grande = false, agrandir, aLire = false
       )}
       <div className="tuile-corps">
         {tuile.genre === 'texte' && <Prose texte={tuile.texte ?? ''} />}
-        {tuile.genre !== 'texte' && etat.etat === 'erreur' && <Probleme erreur={etat.erreur} />}
+        {tuile.genre !== 'texte' && etat.etat === 'attente' && <Attente />}
+        {tuile.genre !== 'texte' && etat.etat === 'erreur' && <Probleme erreur={etat.erreur} tuile={tuile} />}
         {tuile.genre !== 'texte' && etat.etat === 'sans' && <p className="graphique-invite doux">{textes.partage[etat.pourquoi]}</p>}
         {tuile.genre === 'tableau' && terrain && <Lignes terrain={terrain} filtres={filtres} lues={lignes} />}
         {tuile.genre === 'graphique' && terrain && (
