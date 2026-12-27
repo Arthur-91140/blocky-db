@@ -9,7 +9,7 @@
     "./colonnes": "./src/import/types.ts"
   },
   "scripts": {
-    "dev": "node --watch src/principal.ts"
+    "dev": "node --env-file-if-exists=../.env --watch src/principal.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

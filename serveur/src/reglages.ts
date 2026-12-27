@@ -84,7 +84,8 @@ export function lireReglages(): Reglages {
     hote: process.env.HOTE ?? '127.0.0.1',
     donnees,
     interface: process.env.INTERFACE ? path.resolve(process.env.INTERFACE) : null,
-    adresse: (process.env.ADRESSE ?? 'http://localhost:5173').replace(/\/+$/, ''),
+    // Les navigateurs annoncent toujours la forme technique d'un nom accentué
+    adresse: new URL(process.env.ADRESSE || 'http://localhost:5173').origin,
     mandataires: nombre('MANDATAIRES', 0),
     ateliers: nombre('ATELIERS', 2),
     memoireAtelier: nombre('MEMOIRE_ATELIER', 256) * Mo,
