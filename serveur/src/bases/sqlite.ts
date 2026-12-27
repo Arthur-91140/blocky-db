@@ -88,6 +88,12 @@ export class MoteurSqlite {
     if (await this.fichiers.existe(this.fichiers.journal(fichier))) await this.ateliers.lancer({ action: 'reparer', fichier }, 60_000);
   }
 
+  /** Lève l'erreur du moteur si une instruction est incorrecte. */
+  async valider(cible: CibleSqlite, sql: string, limites: Limites): Promise<void> {
+    const instructions = preparer(sql, 'sqlite').instructions.map((i) => i.texte);
+    if (instructions.length) await this.ateliers.lancer({ action: 'valider', fichier: await cible.lecture(), instructions }, limites.delai);
+  }
+
   async schema(cible: CibleSqlite, limites: Limites): Promise<TableSchema[]> {
     return (await this.ateliers.lancer({ action: 'schema', fichier: await cible.lecture() }, limites.delai)).tables;
   }

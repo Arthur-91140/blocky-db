@@ -22,6 +22,8 @@ export interface Source {
   nom: string;
   executer: (sql: string, plafonds: Plafonds) => Promise<BilanExecution>;
   schema: () => Promise<TableSchema[]>;
+  /** Vérifie un script sans l'exécuter. */
+  valider: (sql: string) => Promise<void>;
   /** Revient sur la dernière écriture. Absent quand le moteur ne le permet pas. */
   annuler?: () => Promise<{ fait: boolean; annulables: number }>;
   /** Remet la base d'exemple dans son état d'origine. */
@@ -45,6 +47,7 @@ export class Sources {
       nom,
       executer: (sql, plafonds) => this.sqlite.executer(cible, sql, limites, plafonds),
       schema: () => this.sqlite.schema(cible, limites),
+      valider: (sql) => this.sqlite.valider(cible, sql, limites),
       annuler: () => this.sqlite.annuler(cible),
       fichier: cible.lecture,
     };

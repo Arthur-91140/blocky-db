@@ -29,18 +29,26 @@ export interface CommandeVerifier {
   fichier: string;
 }
 
+/** Demande à SQLite si des instructions sont correctes, sans les exécuter. */
+export interface CommandeValider {
+  action: 'valider';
+  fichier: string;
+  instructions: string[];
+}
+
 /** Laisse SQLite annuler une écriture coupée net, quand un processus a dû être arrêté. */
 export interface CommandeReparer {
   action: 'reparer';
   fichier: string;
 }
 
-export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier | CommandeReparer;
+export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier | CommandeValider | CommandeReparer;
 
 export interface Reponses {
   executer: { resultats: Resultat[] };
   schema: { tables: TableSchema[] };
   verifier: { tables: number };
+  valider: { valide: true };
   reparer: { fait: true };
 }
 
