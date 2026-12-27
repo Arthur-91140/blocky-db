@@ -102,6 +102,12 @@ function appliquer({ langue, sombre, zoom }: Preferences): void {
 appliquer(usePreferences.getState());
 usePreferences.subscribe(appliquer);
 
+/** Prévient quand le zoom change, avec le rapport entre le nouveau et l'ancien. */
+export const surZoom = (faire: (rapport: number) => void): (() => void) =>
+  usePreferences.subscribe((apres, avant) => {
+    if (apres.zoom !== avant.zoom) faire(apres.zoom / avant.zoom);
+  });
+
 export const useTextes = (): Textes => TEXTES[usePreferences((p) => p.langue)];
 export const textes = (): Textes => TEXTES[usePreferences.getState().langue];
 

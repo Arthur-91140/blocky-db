@@ -36,10 +36,16 @@ async function dessinerBlocs(): Promise<Dessin | null> {
   return { contenu: [contenu], cadre: { x: left, y: top, largeur: right - left, hauteur: bottom - top }, fond: '--fond' };
 }
 
+/** Échelle propre aux blocs, sans le zoom de l'affichage. */
+function echelleActuelle(): number {
+  const espace = espaceCourant.valeur;
+  return espace ? espace.getScale() / espace.options.zoomOptions.startScale : 1;
+}
+
 /** Revient à 100 % autour du centre de la vue. `setScale` la décalerait en plus de la largeur de la palette. */
 function reprendreLaTaille(): void {
   const espace = espaceCourant.valeur;
-  if (espace) espace.zoomCenter(Math.log(1 / espace.getScale()) / Math.log(espace.options.zoomOptions.scaleSpeed));
+  if (espace) espace.zoomCenter(-Math.log(echelleActuelle()) / Math.log(espace.options.zoomOptions.scaleSpeed));
 }
 
 export function ActionsBlocs() {
@@ -47,7 +53,7 @@ export function ActionsBlocs() {
   const [echelle, setEchelle] = useState(1);
   const vide = useDocuments((d) => d.lu.instructions.length === 0);
   useEffect(() => {
-    const suivre = setInterval(() => setEchelle(espaceCourant.valeur?.getScale() ?? 1), 300);
+    const suivre = setInterval(() => setEchelle(echelleActuelle()), 300);
     return () => clearInterval(suivre);
   }, []);
   return (

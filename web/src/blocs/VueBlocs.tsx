@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Instruction } from '@blocky-db/sql';
 import { useDocuments } from '../etat/documents.ts';
 import { blocDuChemin, cheminDuBloc } from '../etat/liens.ts';
-import { usePreferences, useTextes } from '../etat/preferences.ts';
+import { surZoom, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { activer } from './champs.ts';
 import { definirLesBlocs } from './definitions.ts';
@@ -22,6 +22,12 @@ export const espaceCourant: { valeur: Blockly.WorkspaceSvg | null } = { valeur: 
 
 const MARGE = 20;
 const ECART = 30;
+
+/** Échelle de départ des blocs et limites de la molette, selon le zoom de l'affichage. */
+const echelles = () => {
+  const { zoom } = usePreferences.getState();
+  return { startScale: zoom, minScale: 0.4 * zoom, maxScale: 2 * zoom };
+};
 
 function preparerBlockly(): void {
   definirLesBlocs();
@@ -113,7 +119,7 @@ export function VueBlocs() {
       parler(usePreferences.getState().langue);
       ws = Blockly.inject(cadre.current, {
         toolbox: definitionPalette(), renderer: NOM_RENDU, theme: THEME, media: '/blockly/', sounds: false, trashcan: false,
-        move: { scrollbars: true, drag: true, wheel: true }, zoom: { wheel: true, controls: false, startScale: 1, minScale: 0.4, maxScale: 2, pinch: true },
+        move: { scrollbars: true, drag: true, wheel: true }, zoom: { wheel: true, controls: false, pinch: true, ...echelles() },
       });
       ws.MAX_UNDO = 0;
       brancherPalette(ws);
@@ -195,7 +201,7 @@ export function VueBlocs() {
       aligner(libres, suite);
       for (const b of libres) b.getSvgRoot().classList.add('bloc-detache');
       if (depuisLeDebut) {
-        e.setScale(1);
+        e.setScale(e.options.zoomOptions.startScale);
         e.scroll(0, 0);
       }
     } finally {
@@ -221,6 +227,18 @@ export function VueBlocs() {
     espace.current?.updateToolbox(definitionPalette());
     dessiner(false);
   }, [pret, langue, dialecte]);
+
+  // Les blocs suivent le zoom de l'affichage et gardent en plus leur propre échelle
+  useEffect(() => surZoom((rapport) => {
+    const e = espace.current;
+    if (!e) return;
+    const { scrollX, scrollY } = e;
+    Object.assign(e.options.zoomOptions, echelles());
+    e.setScale(e.getScale() * rapport);
+    // La palette a changé de largeur
+    Blockly.svgResize(e);
+    e.scroll(scrollX * rapport, scrollY * rapport);
+  }), []);
 
   // La palette propose des tables : elle se referme quand la base change
   useEffect(() => {
