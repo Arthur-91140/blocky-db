@@ -66,7 +66,7 @@ function MenuFermees() {
       fleche={false}
       entrees={[
         { genre: 'titre', texte: t.fermees },
-        ...fermes.map((o) => ({ texte: o.nom || t.sansTitre, aide: o.sql.replace(/\s+/g, ' ').trim().slice(0, 90), faire: () => rouvrir(o.id) })),
+        ...fermes.map((o) => ({ texte: o.nom || t.sansTitre, aide: o.sql.replace(/\s+/g, ' ').trim().slice(0, 60), faire: () => rouvrir(o.id) })),
         { genre: 'filet' },
         { texte: t.effacerFermees, faire: effacerLesFermees },
       ]}
