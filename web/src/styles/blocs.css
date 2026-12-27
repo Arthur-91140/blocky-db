@@ -99,6 +99,10 @@
   fill: none;
 }
 
+.blocklyFlyout .bloc-puce > .bloc-champ > rect {
+  stroke: var(--ligne);
+}
+
 /* Blocs */
 
 .blocklyPath {

@@ -56,6 +56,33 @@ function accorderLesCouleurs(espace: Blockly.WorkspaceSvg): void {
   }
 }
 
+/**
+ * Range un bloc arrivé d'un clic, sans glisser : une clause rejoint la requête
+ * en cours à la place où le SQL l'attend, sinon elle se pose en dessous.
+ */
+function ranger(espace: Blockly.WorkspaceSvg, bloc: Blockly.BlockSvg, voisin: Blockly.BlockSvg | null): void {
+  const piles = espace.getTopBlocks(true).filter((b) => b !== bloc);
+  const cible = voisin?.getRootBlock() ?? piles.at(-1);
+  const { connectionChecker: juge } = espace;
+  if (cible && bloc.previousConnection) {
+    const dernier = bloc.lastConnectionInStack(false);
+    let place: Blockly.RenderedConnection | null = null;
+    for (let b: Blockly.BlockSvg | null = cible; b; b = b.getNextBlock()) {
+      const suite = b.getNextBlock()?.previousConnection;
+      const passe = juge.canConnect(b.nextConnection, bloc.previousConnection, false);
+      if (passe && (!suite || (dernier && juge.canConnect(dernier, suite, false)))) place = b.nextConnection as Blockly.RenderedConnection;
+    }
+    if (place) {
+      const suite = place.targetConnection;
+      place.connect(bloc.previousConnection);
+      if (suite && dernier && !dernier.isConnected()) dernier.connect(suite);
+      return;
+    }
+  }
+  const bas = Math.max(0, ...piles.map((b) => b.getRelativeToSurfaceXY().y + b.getHeightWidth().height));
+  bloc.moveTo(new Blockly.utils.Coordinate(MARGE, bas ? bas + ECART : MARGE));
+}
+
 /** Place les requêtes les unes sous les autres, dans l'ordre du texte. */
 function aligner(blocs: Blockly.BlockSvg[], depuis = MARGE): number {
   let y = depuis;
@@ -71,6 +98,9 @@ export function VueBlocs() {
   const cadre = useRef<HTMLDivElement>(null);
   const espace = useRef<Blockly.WorkspaceSvg | null>(null);
   const silence = useRef(false);
+  /** Le prochain bloc créé vient d'un clic dans la palette. */
+  const depuisLaPalette = useRef(false);
+  const dernierChoisi = useRef<string | null>(null);
   const [pret, setPret] = useState(false);
   const { version, origine, choisi, lu, dialecte } = useDocuments();
   const { langue, sombre } = usePreferences();
@@ -123,15 +153,23 @@ export function VueBlocs() {
         if (e.type === Blockly.Events.SELECTED) {
           const id = (e as Blockly.Events.Selected).newElementId ?? null;
           activer(ws!, id);
+          if (id) dernierChoisi.current = id;
           const parents: string[] = [];
           for (let b = id ? ws!.getBlockById(id) : null; b; b = b.getSurroundParent()) parents.push(b.id);
           if (id) useDocuments.getState().choisir(cheminDuBloc(useDocuments.getState().lu.instructions, parents), 'blocs');
           return;
         }
         if (e.isUiEvent || e.type === Blockly.Events.FINISHED_LOADING) return;
+        if (e.type === Blockly.Events.BLOCK_CREATE && depuisLaPalette.current) {
+          depuisLaPalette.current = false;
+          const neuf = ws!.getBlockById((e as Blockly.Events.BlockCreate).blockId ?? '');
+          if (neuf && !neuf.getParent() && !ws!.isDragging()) ranger(ws!, neuf, dernierChoisi.current ? ws!.getBlockById(dernierChoisi.current) : null);
+        }
         clearTimeout(attente);
         attente = setTimeout(synchroniser, 30);
       });
+      const palette = cadre.current.querySelector('.blocklyFlyout');
+      palette?.addEventListener('pointerdown', () => (depuisLaPalette.current = true), true);
       observateur = new ResizeObserver(() => ws && Blockly.svgResize(ws));
       observateur.observe(cadre.current);
       setPret(true);
