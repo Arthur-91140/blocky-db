@@ -10,7 +10,6 @@ export const Marque = ({ taille = 24 }: { taille?: number }) => (
     <path fill="var(--bloc-select)" d="M6 10C6 6 14 4 24 4s18 2 18 6v6H27l-6 4h-3l-6-4H6z" />
     <path fill="var(--bloc-source)" d="M6 18h5.4l6 4h4.2l6-4H42v12H27l-6 4h-3l-6-4H6z" />
     <path fill="var(--bloc-filtre)" d="M6 32h5.4l6 4h4.2l6-4H42v6c0 4-8 6-18 6S6 42 6 38z" />
-    <path fill="#ffffff" fillOpacity={0.6} d="M10 9.7C10 7.1 16.2 6.2 24 6.2s14 .9 14 3.5-6.2 3.5-14 3.5-14-.9-14-3.5z" />
   </svg>
 );
 
