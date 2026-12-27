@@ -26,9 +26,10 @@ describe('dates', () => {
     expect(mois).toEqual(['2026-01', '2026-02', '2026-03', '2026-04']);
   });
 
-  it.each([['2026-01-01', '2026-01-20', 'jour'], ['2026-01-01', '2026-11-01', 'semaine'], ['2024-01-01', '2026-12-31', 'mois'], ['1960-01-01', '2026-01-01', 'annee']] as const)(
-    'choisit un pas lisible de %s à %s : %s', (de, a, pas) => expect(pasConseille(instantDe(de)!, instantDe(a)!, 'jour')).toBe(pas),
-  );
+  it.each([
+    ['2026-01-01', '2026-01-20', Infinity, 'jour'], ['2026-01-01', '2026-11-01', Infinity, 'semaine'], ['2023-01-01', '2026-12-31', Infinity, 'mois'], ['1960-01-01', '2026-01-01', Infinity, 'annee'],
+    ['2023-01-01', '2026-12-31', 32, 'trimestre'], ['2023-01-01', '2026-12-31', 6, 'annee'],
+  ] as const)('choisit un pas lisible de %s à %s, pour %s lignes : %s', (de, a, lignes, pas) => expect(pasConseille(instantDe(de)!, instantDe(a)!, 'jour', lignes)).toBe(pas));
 });
 
 describe('statistiques', () => {
