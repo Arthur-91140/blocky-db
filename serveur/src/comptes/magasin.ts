@@ -74,6 +74,23 @@ const MIGRATIONS = [
      cree_le INTEGER NOT NULL
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX partages_utilisateur ON partages (utilisateur);`,
+  `CREATE TABLE cles_ia (
+     utilisateur TEXT NOT NULL REFERENCES utilisateurs (id) ON DELETE CASCADE,
+     fournisseur TEXT NOT NULL,
+     adresse TEXT,
+     secret TEXT NOT NULL,
+     cree_le INTEGER NOT NULL,
+     PRIMARY KEY (utilisateur, fournisseur)
+   ) STRICT, WITHOUT ROWID;
+   CREATE TABLE discussions (
+     utilisateur TEXT NOT NULL REFERENCES utilisateurs (id) ON DELETE CASCADE,
+     source TEXT NOT NULL,
+     requete TEXT NOT NULL,
+     contenu TEXT NOT NULL,
+     modifie_le INTEGER NOT NULL,
+     PRIMARY KEY (utilisateur, source, requete)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX discussions_age ON discussions (utilisateur, modifie_le);`,
 ];
 
 /** Un compte n'existe qu'une fois l'adresse prouvée. */
@@ -105,6 +122,14 @@ export interface Connexion {
   secret: string | null;
   liaison: Liaison;
   ecriture: boolean;
+}
+
+/** Clé d'un fournisseur d'IA, gardée chiffrée. */
+export interface CleIa {
+  fournisseur: string;
+  /** Adresse choisie par l'utilisateur, null pour un fournisseur connu. */
+  adresse: string | null;
+  secret: string;
 }
 
 export type GenreJeton = 'verification' | 'connexion' | 'mot_de_passe';
@@ -329,8 +354,46 @@ export class Magasin {
     });
   }
 
+  /** Oublie les requêtes d'une base, et les discussions qui vont avec. */
   oublierClasseur(utilisateur: string, source: string): void {
     this.db.prepare('DELETE FROM classeurs WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
+    this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
+  }
+
+  // ---------------------------------------------------------------- IA : clés et discussions
+
+  clesIaDe(utilisateur: string): CleIa[] {
+    return this.db.prepare('SELECT fournisseur, adresse, secret FROM cles_ia WHERE utilisateur = ? ORDER BY cree_le').all(utilisateur) as unknown as CleIa[];
+  }
+
+  garderCleIa(utilisateur: string, c: CleIa): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO cles_ia (utilisateur, fournisseur, adresse, secret, cree_le) VALUES (?, ?, ?, ?, ?)')
+      .run(utilisateur, c.fournisseur, c.adresse, c.secret, Date.now());
+  }
+
+  oublierCleIa(utilisateur: string, fournisseur: string): void {
+    this.db.prepare('DELETE FROM cles_ia WHERE utilisateur = ? AND fournisseur = ?').run(utilisateur, fournisseur);
+  }
+
+  discussion(utilisateur: string, source: string, requete: string): string | null {
+    const l = this.db.prepare('SELECT contenu FROM discussions WHERE utilisateur = ? AND source = ? AND requete = ?').get(utilisateur, source, requete);
+    return (l as { contenu: string } | undefined)?.contenu ?? null;
+  }
+
+  /** Garde une discussion, et oublie les plus anciennes du compte au-delà de `max`. */
+  garderDiscussion(utilisateur: string, source: string, requete: string, contenu: string, max: number): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO discussions (utilisateur, source, requete, contenu, modifie_le) VALUES (?, ?, ?, ?, ?)')
+      .run(utilisateur, source, requete, contenu, Date.now());
+    this.db
+      .prepare(`DELETE FROM discussions WHERE utilisateur = ?1 AND (source, requete) IN (
+          SELECT source, requete FROM discussions WHERE utilisateur = ?1 ORDER BY modifie_le DESC LIMIT -1 OFFSET ?2)`)
+      .run(utilisateur, max);
+  }
+
+  oublierDiscussion(utilisateur: string, source: string, requete: string): void {
+    this.db.prepare('DELETE FROM discussions WHERE utilisateur = ? AND source = ? AND requete = ?').run(utilisateur, source, requete);
   }
 
   // ---------------------------------------------------------------- liens partagés
