@@ -1,11 +1,13 @@
 /** Requête proposée par l'IA : ce qu'elle change, et de quoi l'adopter. */
 
+import { champsUtiles } from '@blocky-db/graphiques';
 import type { Echange } from '@blocky-db/serveur/api';
 import { useMemo, useState } from 'react';
 import { peutRevenir, useDocuments, useOnglet } from '../etat/documents.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { comparer } from './comparaison.ts';
 import type { Ligne } from './comparaison.ts';
+import { DescriptionDuGraphique, usePoserLeGraphique } from './GraphiquePropose.tsx';
 
 const SIGNES = { ajoutee: '+', retiree: '−', gardee: '' } as const;
 
@@ -21,14 +23,31 @@ function UneLigne({ ligne }: { ligne: Ligne }) {
   );
 }
 
-export function Proposition({ proposition, cout }: { proposition: NonNullable<Echange['proposition']>; cout: string | null }) {
+interface Props {
+  proposition: NonNullable<Echange['proposition']>;
+  /** Graphique proposé avec la requête : les deux s'appliquent ensemble. */
+  graphique?: Echange['graphique'];
+  cout: string | null;
+}
+
+export function Proposition({ proposition, graphique, cout }: Props) {
   const textes = useTextes();
   const t = textes.ia;
   const { dialecte, actif, remplacer, revenir, ajouter } = useDocuments();
   const { sql } = useOnglet();
   const [copie, setCopie] = useState(false);
   const lignes = useMemo(() => comparer(proposition.avant, proposition.sql, dialecte), [proposition, dialecte]);
+  const poser = usePoserLeGraphique();
+  const dessin = graphique && !graphique.erreur ? graphique.propose : null;
   const appliquee = sql.trim() === proposition.sql.trim();
+  const appliquer = () => {
+    remplacer(proposition.sql);
+    if (dessin) poser(dessin);
+  };
+  const enOnglet = () => {
+    ajouter('', proposition.sql);
+    if (dessin) useDocuments.getState().dessiner(useDocuments.getState().actif, champsUtiles(dessin));
+  };
   return (
     <section className="ia-proposition" aria-label={t.proposition}>
       <header>
@@ -37,6 +56,7 @@ export function Proposition({ proposition, cout }: { proposition: NonNullable<Ec
       </header>
       {proposition.erreur && <p className="ia-origine">{proposition.erreur}</p>}
       <div className="ia-code" tabIndex={0}>{lignes.map((l, k) => <UneLigne key={k} ligne={l} />)}</div>
+      {dessin && <DescriptionDuGraphique g={dessin} />}
       <footer>
         {appliquee ? (
           <>
@@ -45,8 +65,8 @@ export function Proposition({ proposition, cout }: { proposition: NonNullable<Ec
           </>
         ) : (
           <>
-            <button type="button" className="bouton fort" onClick={() => remplacer(proposition.sql)}>{t.appliquer}</button>
-            <button type="button" className="bouton" onClick={() => ajouter('', proposition.sql)}>{t.nouvelOnglet}</button>
+            <button type="button" className="bouton fort" onClick={appliquer}>{t.appliquer}</button>
+            <button type="button" className="bouton" onClick={enOnglet}>{t.nouvelOnglet}</button>
             <button
               type="button" className="bouton"
               onClick={() =>

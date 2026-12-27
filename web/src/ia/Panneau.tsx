@@ -1,77 +1,115 @@
-/** Panneau de l'IA : la discussion de la requête ouverte, et de quoi la poursuivre. */
+/** Panneau de l'IA : une discussion, sur la requête ouverte ou sur un dashboard, et de quoi la poursuivre. */
 
 import type { Echange } from '@blocky-db/serveur/api';
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { messageDeRefus } from '../comptes/Fenetres.tsx';
 import { Menu } from '../composants/Menu.tsx';
 import type { Entree } from '../composants/Menu.tsx';
 import { avecCompte, useCompte } from '../etat/compte.ts';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution } from '../etat/execution.ts';
+import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { NIVEAUX, amorcer, extraire, niveauDe, useDiscussion, useIa } from '../etat/ia.ts';
+import type { Sujet } from '../etat/ia.ts';
 import type { ErreurApi } from '../api.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
 import { expliquer } from '../langue/erreurs.ts';
+import { PropositionDeGraphique } from './GraphiquePropose.tsx';
 import { Proposition } from './Proposition.tsx';
 import { useNomDuModele, useNoms } from './noms.ts';
 
+/** Ce qui change d'un sujet à l'autre. */
+interface Cadre {
+  /** Absent : la requête ouverte. */
+  sujet?: Sujet;
+  /** Base interrogée, et son nom. */
+  source: string;
+  base: string;
+  /** Proposé tant que la discussion est vide. */
+  accueil: ReactNode;
+  invite: string;
+  /** Montre ce qu'une réponse propose. null si elle n'a que du texte. */
+  proposer: (e: Echange, cout: string | null) => ReactNode;
+  /** Choix posé avant celui du modèle. */
+  avant?: ReactNode;
+}
+const CadreIa = createContext<Cadre>(null!);
+
 /** Action de la barre de titre. */
-export function ActionsIa() {
+export function ActionsIa({ sujet }: { sujet?: Sujet }) {
   const t = useTextes().ia;
-  const { echanges, faute } = useDiscussion();
+  const { echanges, faute } = useDiscussion(sujet);
   const effacer = useIa((i) => i.effacer);
   const { annoncer } = useCompte();
   const vide = !echanges?.length && !faute;
   return (
-    <button type="button" className="bouton" disabled={vide} title={t.effacerAide} onClick={() => void effacer().catch((e) => annoncer(messageDeRefus(e as ErreurApi)))}>
+    <button type="button" className="bouton" disabled={vide} title={t.effacerAide} onClick={() => void effacer(sujet).catch((e) => annoncer(messageDeRefus(e as ErreurApi)))}>
       {t.effacer}
     </button>
   );
 }
 
-function Accueil() {
+interface Depart {
+  /** Nom du raccourci dans les textes. */
+  nom: string;
+  /** Absent : envoie la demande qui porte ce nom. */
+  faire?: () => void;
+  empeche?: string | undefined;
+}
+
+/** Raccourcis d'une discussion vide, et ce qui partira avec chaque demande. */
+export function Accueil({ intro, departs, part }: { intro: string; departs: Depart[]; part: (qui: string, quoi: string) => string }) {
+  const t = useTextes().ia;
+  const { sujet, source } = useContext(CadreIa);
+  const { envoyer, choix } = useIa();
+  const noms = useNoms();
+  useIa((i) => i.niveaux);
+  return (
+    <div className="ia-accueil">
+      <p className="doux">{intro}</p>
+      <ul>
+        {departs.map(({ nom, faire, empeche }) => (
+          <li key={nom}>
+            <button type="button" className="ia-raccourci" disabled={empeche !== undefined || (!faire && !choix)} onClick={faire ?? (() => void envoyer(t.demandes[nom]!, sujet))}>
+              {t.departs[nom]![0]}
+              <small>{empeche ?? t.departs[nom]![1]}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {choix && <p className="doux ia-note">{part(noms(choix.fournisseur), t.parts[niveauDe(source)]!)}</p>}
+    </div>
+  );
+}
+
+function AccueilDeLaRequete() {
   const t = useTextes().ia;
   const { sql } = useOnglet();
   const { cle } = useDocuments();
   const execution = useExecution();
-  const { envoyer, choix } = useIa();
-  const noms = useNoms();
+  const graphique = useGraphiqueMontre();
   useIa((i) => i.niveaux);
-  const niveau = niveauDe(cle);
   const vide = !sql.trim();
-  const avecResultat = extraire(execution) !== null;
-
-  const raccourci = (nom: string, faire?: () => void, empeche?: string) => {
-    const [titre, aide] = t.departs[nom]!;
-    return (
-      <li key={nom}>
-        <button type="button" className="ia-raccourci" disabled={empeche !== undefined || (!faire && !choix)} onClick={faire ?? (() => void envoyer(t.demandes[nom]!))}>
-          {titre}
-          <small>{empeche ?? aide}</small>
-        </button>
-      </li>
-    );
-  };
+  const empeche = niveauDe(cle) !== 'resultats' ? t.resultatInterdit : extraire(execution) !== null ? undefined : t.resultatAbsent;
   return (
-    <div className="ia-accueil">
-      <p className="doux">{t.accueil}</p>
-      <ul>
-        {raccourci(vide ? 'ecrire' : 'modifier', () => amorcer(''))}
-        {!vide && raccourci('expliquer')}
-        {!vide && raccourci('ameliorer')}
-        {raccourci('questions')}
-        {raccourci('creer', () => amorcer(t.amorceTable))}
-        {!vide && raccourci('commenter', undefined, niveau !== 'resultats' ? t.resultatInterdit : avecResultat ? undefined : t.resultatAbsent)}
-      </ul>
-      {choix && <p className="doux ia-note">{t.part(noms(choix.fournisseur), t.parts[niveau]!)}</p>}
-    </div>
+    <Accueil
+      intro={t.accueil} part={t.part}
+      departs={[
+        { nom: vide ? 'ecrire' : 'modifier', faire: () => amorcer('') },
+        ...(vide ? [] : [{ nom: 'dessiner' }, { nom: 'expliquer' }, { nom: 'ameliorer' }]),
+        { nom: 'questions' }, { nom: 'creer', faire: () => amorcer(t.amorceTable) },
+        ...(vide ? [] : [{ nom: graphique ? 'commenterGraphique' : 'commenter', empeche }]),
+      ]}
+    />
   );
 }
 
 function Reponse({ echange }: { echange: Echange }) {
   const t = useTextes().ia;
-  const { demande, texte, questions, proposition, lus, ecrits } = echange;
+  const { proposer } = useContext(CadreIa);
+  const { demande, texte, questions, lus, ecrits } = echange;
   const cout = lus || ecrits ? t.jetons(nombre(lus), nombre(ecrits)) : null;
   return (
     <li className="ia-echange">
@@ -84,14 +122,14 @@ function Reponse({ echange }: { echange: Echange }) {
           ))}
         </ul>
       )}
-      {proposition && <Proposition proposition={proposition} cout={cout} />}
-      {!proposition && cout && <p className="doux ia-note">{cout}</p>}
+      {proposer(echange, cout) ?? (cout && <p className="doux ia-note">{cout}</p>)}
     </li>
   );
 }
 
 function Echec({ demande, erreur }: { demande: string; erreur: ErreurApi }) {
   const t = useTextes();
+  const { sujet } = useContext(CadreIa);
   const envoyer = useIa((i) => i.envoyer);
   const schema = schemaActuel();
   const { titre, origine } = erreur.code.startsWith('moteur_')
@@ -109,13 +147,14 @@ function Echec({ demande, erreur }: { demande: string; erreur: ErreurApi }) {
           </details>
         )}
       </div>
-      <button type="button" className="bouton cadre" onClick={() => void envoyer(demande)}>{t.ia.reessayer}</button>
+      <button type="button" className="bouton cadre" onClick={() => void envoyer(demande, sujet)}>{t.ia.reessayer}</button>
     </li>
   );
 }
 
 function Attente({ demande }: { demande: string }) {
   const t = useTextes().ia;
+  const { sujet } = useContext(CadreIa);
   const { arreter, choix } = useIa();
   const modele = useNomDuModele();
   return (
@@ -123,14 +162,15 @@ function Attente({ demande }: { demande: string }) {
       <p className="ia-demande">{demande}</p>
       <p className="doux ia-attente" role="status">
         {t.ecrit(choix ? modele(choix) : t.modele)}
-        <button type="button" className="lien" onClick={arreter}>{t.arreter}</button>
+        <button type="button" className="lien" onClick={() => arreter(sujet)}>{t.arreter}</button>
       </p>
     </li>
   );
 }
 
 function Discussion() {
-  const { cle, echanges, attente, faute } = useDiscussion();
+  const { sujet, accueil } = useContext(CadreIa);
+  const { cle, echanges, attente, faute } = useDiscussion(sujet);
   const bas = useRef<HTMLDivElement>(null);
   const nombreDEchanges = echanges?.length ?? 0;
   useEffect(() => {
@@ -141,7 +181,7 @@ function Discussion() {
   return (
     <div className="ia-fil" ref={bas}>
       {vide ? (
-        echanges && <Accueil />
+        echanges && accueil
       ) : (
         <ol>
           {echanges?.map((e) => <Reponse key={e.id} echange={e} />)}
@@ -155,11 +195,10 @@ function Discussion() {
 
 function Saisie() {
   const t = useTextes().ia;
-  const { cle } = useDocuments();
-  const { nom: base } = useSources();
+  const { sujet, source: cle, base, invite, avant } = useContext(CadreIa);
   const { cles, modeles, choix, saisie, choisir, permettre, ecrire, envoyer } = useIa();
   const { ouvrir } = useCompte();
-  const { attente } = useDiscussion();
+  const { attente } = useDiscussion(sujet);
   const noms = useNoms();
   const modele = useNomDuModele();
   useIa((i) => i.niveaux);
@@ -184,7 +223,7 @@ function Saisie() {
     { genre: 'titre', texte: t.envoyeTitre(base) },
     ...NIVEAUX.map((n): Entree => ({ texte: t.niveaux[n]![0], aide: t.niveaux[n]![1], choisie: n === niveau, faire: () => permettre(cle, n) })),
   ];
-  const partir = () => void envoyer(saisie);
+  const partir = () => void envoyer(saisie, sujet);
   return (
     <form
       className="ia-saisie"
@@ -194,7 +233,7 @@ function Saisie() {
       }}
     >
       <textarea
-        className="champ ia-champ" rows={1} aria-label={t.champ} placeholder={t.invite} value={saisie} maxLength={4000}
+        className="champ ia-champ" rows={1} aria-label={t.champ} placeholder={invite} value={saisie} maxLength={4000}
         onChange={(e) => ecrire(e.target.value)}
         onKeyDown={(e) => {
           // Ctrl + Entrée reste le raccourci qui exécute la requête
@@ -204,6 +243,7 @@ function Saisie() {
         }}
       />
       <div className="ia-reglages">
+        {avant}
         <Menu etiquette={`${t.modele} : ${choix ? modele(choix) : t.choisirModele}`} entrees={entreesModeles}>
           <span className="ia-modele">{choix ? modele(choix) : t.choisirModele}</span>
         </Menu>
@@ -214,21 +254,22 @@ function Saisie() {
   );
 }
 
-export function VueIa() {
+/** Discussion entière, ou ce qui manque pour la commencer : un compte, une clé. */
+export function DiscussionIa(cadre: Cadre) {
   const textes = useTextes();
   const t = textes.ia;
   const { compte, pret, ouvrir } = useCompte();
-  const { cle, actif, lecture } = useDocuments();
   const { cles, chargerLesCles, chargerLaDiscussion } = useIa();
+  const { sujet } = cadre;
+  const { cle } = useDiscussion(sujet);
 
   useEffect(() => {
     if (compte) void chargerLesCles().catch(() => undefined);
   }, [compte, chargerLesCles]);
   useEffect(() => {
-    if (compte && !lecture) void chargerLaDiscussion();
-  }, [compte, lecture, cle, actif, chargerLaDiscussion]);
+    if (compte) void chargerLaDiscussion(sujet);
+  }, [compte, cle, chargerLaDiscussion]);
 
-  if (lecture) return <div className="ia"><p className="ia-seul doux">{t.partagee}</p></div>;
   if (!compte) {
     return (
       <div className="ia">
@@ -255,9 +296,26 @@ export function VueIa() {
     );
   }
   return (
-    <div className="ia">
-      <Discussion />
-      <Saisie />
-    </div>
+    <CadreIa value={cadre}>
+      <div className="ia">
+        <Discussion />
+        <Saisie />
+      </div>
+    </CadreIa>
+  );
+}
+
+/** Panneau de l'éditeur : il suit la requête ouverte. */
+export function VueIa() {
+  const t = useTextes().ia;
+  const { cle, lecture } = useDocuments();
+  const { nom } = useSources();
+  if (lecture) return <div className="ia"><p className="ia-seul doux">{t.partagee}</p></div>;
+  return (
+    <DiscussionIa
+      source={cle} base={nom} invite={t.invite} accueil={<AccueilDeLaRequete />}
+      proposer={({ proposition, graphique }, cout) =>
+        proposition ? <Proposition proposition={proposition} graphique={graphique} cout={cout} /> : graphique ? <PropositionDeGraphique graphique={graphique} cout={cout} /> : null}
+    />
   );
 }
