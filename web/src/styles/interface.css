@@ -637,7 +637,7 @@
 }
 
 .feuille input[type='checkbox'],
-.choix input {
+.destinations input {
   flex: none;
   margin: 0;
   accent-color: var(--texte);
@@ -722,7 +722,7 @@
   opacity: 0.55;
 }
 
-.choix {
+.destinations {
   display: flex;
   gap: 18px;
   margin: 0;
@@ -730,12 +730,12 @@
   border: 0;
 }
 
-.choix legend {
+.destinations legend {
   padding: 0 0 4px;
   font-weight: 600;
 }
 
-.choix label {
+.destinations label {
   display: flex;
   align-items: center;
   gap: 8px;

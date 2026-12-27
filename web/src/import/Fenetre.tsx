@@ -178,7 +178,7 @@ function Colonnes({ depot, feuilles, nomFichier, fini, recommencer }: { depot: s
         <Table key={f.rang} feuille={f} reglage={reglages[k]!} seule={feuilles.length === 1} changer={(r) => setReglages(reglages.map((x, n) => (n === k ? r : x)))} />
       ))}
       {ouverte && (
-        <fieldset className="choix">
+        <fieldset className="destinations">
           <legend>{t.vers}</legend>
           <label><input type="radio" checked={!versOuverte} onChange={() => setVersOuverte(false)} />{t.versNouvelle}</label>
           <label><input type="radio" checked={versOuverte} onChange={() => setVersOuverte(true)} />{t.versOuverte(nomOuverte)}</label>
