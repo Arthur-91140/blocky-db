@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ErreurMoteur, enCellule } from '../commun/resultat.ts';
 import type { Cellule, Resultat } from '../commun/resultat.ts';
 import { devinerEncodage, morceaux } from '../import/csv.ts';
+import { decouperScript } from '../import/decoupage.ts';
 import { decrire, verser } from '../import/tableaux.ts';
 import { ouvrir, traduireErreur } from './gardien.ts';
 import type { Commande, CommandeExecuter, CommandeScript, CommandeVerser, Reponses } from './protocole.ts';
@@ -145,10 +146,10 @@ function reparer(fichier: string): Reponses['reparer'] {
 }
 
 function script(c: CommandeScript): Reponses['script'] {
-  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: true, tailleMax: c.tailleMax });
+  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: true, tailleMax: c.tailleMax, neuve: true });
   try {
+    for (const m of decouperScript(morceaux(c.script, devinerEncodage(c.script)))) db.exec(m);
     // Un export de SQLite ouvre et ferme déjà sa transaction
-    db.exec([...morceaux(c.script, devinerEncodage(c.script))].join(''));
     if (db.isTransaction) db.exec('COMMIT');
     return { tables: lireSchema(db).length };
   } catch (e) {
