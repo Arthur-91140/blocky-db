@@ -1,0 +1,82 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Navigateur, demarrer } from './outils.ts';
+import type { Serveur } from './outils.ts';
+
+let serveur: Serveur;
+beforeAll(async () => {
+  serveur = await demarrer();
+});
+afterAll(() => serveur.fermer());
+
+const visiteur = (langue?: string) => new Navigateur(serveur.app, langue);
+const EXEMPLE = '/api/sources/exemple';
+
+describe('base d’exemple', () => {
+  it('suit la langue du navigateur', async () => {
+    const noms = async (langue: string) => (await visiteur(langue).lire(`${EXEMPLE}/schema`)).json().tables.map((t: { nom: string }) => t.nom);
+    expect(await noms('fr-FR,fr;q=0.9')).toContain('joueurs');
+    expect(await noms('de')).toContain('players');
+  });
+
+  it('donne à chaque visiteur sa propre copie', async () => {
+    const [ana, bob] = [visiteur(), visiteur()];
+    const compter = async (v: Navigateur) =>
+      (await v.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT COUNT(*) FROM amis' })).json().resultats[0].lignes[0][0];
+    expect((await ana.envoyer(`${EXEMPLE}/executer`, { sql: 'DELETE FROM amis' })).json()).toMatchObject({ ecrit: true, annulables: 1 });
+    expect([await compter(ana), await compter(bob)]).toEqual([0, 412]);
+    expect((await ana.envoyer(`${EXEMPLE}/annuler`)).json()).toEqual({ fait: true, annulables: 0 });
+    expect(await compter(ana)).toBe(412);
+  });
+
+  it('revient à l’état d’origine sur demande', async () => {
+    const v = visiteur();
+    await v.envoyer(`${EXEMPLE}/executer`, { sql: 'DROP TABLE amis' });
+    await v.envoyer(`${EXEMPLE}/reinitialiser`);
+    expect((await v.envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT COUNT(*) FROM amis' })).statusCode).toBe(200);
+  });
+});
+
+describe('erreurs', () => {
+  it('décrit une erreur SQL sans la maquiller', async () => {
+    const r = await visiteur().envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1; SELECT x FROM jeux' });
+    expect(r.statusCode).toBe(422);
+    expect(r.json().erreur).toMatchObject({ code: 'moteur_sql', message: 'no such column: x', detail: { instruction: 1 } });
+  });
+
+  it.each([
+    ['GET', '/api/sources/base:inconnue/schema', undefined, 404, 'source_inconnue'],
+    ['GET', '/api/sources/..%2F..%2Fetc/schema', undefined, 400, 'demande_invalide'],
+    ['POST', `${EXEMPLE}/executer`, {}, 400, 'demande_invalide'],
+    ['POST', `${EXEMPLE}/exporter`, { sql: 'DELETE FROM amis', format: 'csv' }, 422, 'rien_a_exporter'],
+    ['GET', '/api/rien', undefined, 404, 'introuvable'],
+  ] as const)('%s %s', async (methode, url, corps, statut, code) => {
+    const r = await visiteur().demander(methode, url, corps);
+    expect([r.statusCode, r.json().erreur.code]).toEqual([statut, code]);
+  });
+
+  it('refuse une demande venue d’un autre site', async () => {
+    const r = await visiteur().envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' }, { origin: 'https://ailleurs.example' });
+    expect([r.statusCode, r.json().erreur.code]).toEqual([403, 'origine_refusee']);
+    expect((await visiteur().envoyer(`${EXEMPLE}/executer`, { sql: 'SELECT 1' }, { origin: 'http://localhost:5173' })).statusCode).toBe(200);
+  });
+});
+
+describe('export', () => {
+  const exporter = (sql: string, format: string) => visiteur().envoyer(`${EXEMPLE}/exporter`, { sql, format });
+
+  it('protège les champs CSV qui contiennent le séparateur, un guillemet ou un retour', async () => {
+    const r = await exporter(`SELECT 'a,b' AS x, 'dit "oui"' AS y, 'deux' || char(10) || 'lignes' AS z, NULL AS n`, 'csv');
+    expect(r.body).toBe('x,y,z,n\r\n"a,b","dit ""oui""","deux\nlignes",\r\n');
+    expect(r.headers['content-disposition']).toContain('resultat.csv');
+  });
+
+  it('prépare un CSV qu’Excel ouvre sans réglage', async () => {
+    const r = await exporter("SELECT 'été' AS saison, 'a;b' AS x", 'csv-excel');
+    expect(r.body).toBe('\ufeffsaison;x\r\nété;"a;b"\r\n');
+  });
+
+  it('garde en JSON les colonnes de même nom et les textes longs', async () => {
+    const r = await exporter("SELECT 1 AS n, 2 AS n, replace(hex(zeroblob(1500)), '0', 'a') AS long", 'json');
+    expect(JSON.parse(r.body)).toEqual([{ n: 1, n_2: 2, long: 'a'.repeat(3000) }]);
+  });
+});
