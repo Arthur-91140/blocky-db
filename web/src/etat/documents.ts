@@ -51,6 +51,8 @@ interface Documents {
   taper: (sql: string) => void;
   poser: (instructions: Instruction[], origine: 'blocs' | 'wireframe') => void;
   formater: () => void;
+  /** Remplace toute la requête en cours. On peut revenir en arrière. */
+  remplacer: (sql: string) => void;
   revenir: () => void;
   retablir: () => void;
   choisir: (chemin: string | null, par: Origine) => void;
@@ -124,6 +126,7 @@ export function toutOublier(): void {
   clearTimeout(minuterie);
   ferme = true;
   oublierLocal('requetes:');
+  oublierLocal('ia:');
 }
 let ferme = false;
 
@@ -227,6 +230,14 @@ export const useDocuments = create<Documents>((set, get) => {
       if (sql === o.sql) return;
       noter(o.id, o.sql, 'histoire');
       appliquer(sql, 'histoire', { instructions, erreur: null }, null);
+    },
+
+    remplacer: (sql) => {
+      const { lu, dialecte, lecture } = get();
+      const o = enCours();
+      if (lecture || sql === o.sql) return;
+      noter(o.id, o.sql, 'histoire');
+      appliquer(sql, 'histoire', lireTexte(sql, dialecte, lu.instructions, true), null);
     },
 
     revenir: () => remonter('passe'),
