@@ -34,7 +34,7 @@ export interface Reglages {
   journal: string;
   /** Place que toutes les bases importées, réunies, peuvent prendre sur le disque. */
   placeMax: number;
-  /** Chiffre les mots de passe PostgreSQL enregistrés. La perdre les rend illisibles. */
+  /** Chiffre les mots de passe PostgreSQL et les clés d'IA enregistrés. La perdre les rend illisibles. */
   secret: string;
   /** Permet de joindre des serveurs PostgreSQL du réseau local. Jamais sur un site ouvert à tous. */
   postgresLocal: boolean;
