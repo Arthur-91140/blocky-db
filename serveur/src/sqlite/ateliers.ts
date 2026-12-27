@@ -39,8 +39,10 @@ interface Poste {
 
 export interface OptionsAteliers {
   nombre: number;
-  /** Dossiers où les bases peuvent être lues et écrites. */
-  dossiers: string[];
+  /** Dossiers que les processus peuvent seulement lire. */
+  lecture?: string[];
+  /** Dossiers où ils peuvent aussi écrire. Tout le reste du disque leur est fermé. */
+  ecriture: string[];
   /** Mémoire réelle au-delà de laquelle un processus est arrêté, en octets. */
   memoireMax?: number;
   attenteMax?: number;
@@ -73,7 +75,7 @@ export class Ateliers {
   }
 
   private embaucher(): Poste {
-    const dossiers = this.options.dossiers.map((d) => path.resolve(d));
+    const [lecture, ecriture] = [this.options.lecture ?? [], this.options.ecriture].map((l) => l.map((d) => path.resolve(d))) as [string[], string[]];
     const processus = fork(EXECUTEUR, [], {
       serialization: 'advanced',
       // Aucun secret du serveur ne passe à ces processus
@@ -81,8 +83,8 @@ export class Ateliers {
       execArgv: [
         '--max-old-space-size=192',
         '--permission',
-        ...[CODE, ...dossiers].map((d) => `--allow-fs-read=${d}`),
-        ...dossiers.map((d) => `--allow-fs-write=${d}`),
+        ...[CODE, ...lecture, ...ecriture].map((d) => `--allow-fs-read=${d}`),
+        ...ecriture.map((d) => `--allow-fs-write=${d}`),
       ],
     });
     const poste: Poste = { processus, travail: null, minuterie: null, ronde: null, ne: Date.now(), absent: false };

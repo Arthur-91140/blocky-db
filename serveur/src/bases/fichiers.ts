@@ -20,6 +20,15 @@ export class Fichiers {
     this.racine = racine;
   }
 
+  /**
+   * Ce que les processus d'exécution peuvent toucher. La base des comptes et la
+   * clé de chiffrement, à la racine, n'en font pas partie.
+   */
+  get acces(): { lecture: string[]; ecriture: string[] } {
+    const dans = (d: string) => path.join(this.racine, d);
+    return { lecture: ['exemple', 'depots'].map(dans), ecriture: ['bases', 'essais'].map(dans) };
+  }
+
   async preparer(): Promise<void> {
     for (const d of ['exemple', 'bases', 'essais', 'instantanes', 'depots']) await fs.mkdir(path.join(this.racine, d), { recursive: true });
   }

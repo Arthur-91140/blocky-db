@@ -92,7 +92,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   const fichiers = new Fichiers(reglages.donnees);
   await fichiers.preparer();
   await preparerExemples(fichiers);
-  const ateliers = new Ateliers({ nombre: reglages.ateliers, dossiers: [reglages.donnees], memoireMax: reglages.memoireAtelier });
+  const ateliers = new Ateliers({ nombre: reglages.ateliers, ...fichiers.acces, memoireMax: reglages.memoireAtelier });
   const sqlite = new MoteurSqlite(ateliers, fichiers);
   for (const f of await fichiers.interrompues()) await sqlite.reparer(f).catch((e) => app.log.error(e, 'base non réparée'));
   const magasin = new Magasin(path.join(reglages.donnees, 'application.sqlite'));
