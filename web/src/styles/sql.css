@@ -1,3 +1,7 @@
+.editeur-sql-note {
+  zoom: var(--zoom);
+}
+
 .editeur-sql {
   display: flex;
   flex-direction: column;
@@ -51,7 +55,7 @@
 }
 
 .cm-tooltip.cm-tooltip-autocomplete > ul {
-  font: 13.5px/1.5 var(--police-code);
+  font: calc(13.5px * var(--zoom))/1.5 var(--police-code);
 }
 
 .cm-tooltip.cm-tooltip-autocomplete > ul > li {
@@ -65,7 +69,7 @@
 
 .cm-tooltip .cm-completionDetail {
   float: right;
-  margin-left: 18px;
+  margin-left: calc(18px * var(--zoom));
   opacity: 0.7;
   font-style: normal;
 }
@@ -76,9 +80,9 @@
 }
 
 .cm-tooltip .cm-diagnostic {
-  padding: 6px 10px;
+  padding: calc(6px * var(--zoom)) calc(10px * var(--zoom));
   border-left: 0;
-  font: 14px/1.45 var(--police);
+  font: calc(14px * var(--zoom))/1.45 var(--police);
 }
 
 .cm-lintRange-error.cm-lintRange-error {

@@ -70,14 +70,17 @@ const choisi = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f),
 });
 
+/** Mesure qui suit le zoom de l'affichage. */
+const px = (n: number) => `calc(${n}px * var(--zoom))`;
+
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '14px', backgroundColor: 'transparent', color: 'var(--texte)' },
+  '&': { height: '100%', fontSize: px(14), backgroundColor: 'transparent', color: 'var(--texte)' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--police-code)', lineHeight: '1.62', overflow: 'auto' },
-  '.cm-content': { padding: '10px 0', caretColor: 'var(--texte)' },
-  '.cm-line': { padding: '0 12px 0 0' },
+  '.cm-content': { padding: `${px(10)} 0`, caretColor: 'var(--texte)' },
+  '.cm-line': { padding: `0 ${px(12)} 0 0` },
   '.cm-gutters': { backgroundColor: 'var(--fond)', color: 'var(--texte-doux)', border: '0', paddingRight: '0' },
-  '.cm-lineNumbers .cm-gutterElement': { minWidth: '38px', padding: '0 12px 0 0' },
+  '.cm-lineNumbers .cm-gutterElement': { minWidth: px(38), padding: `0 ${px(12)} 0 0` },
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--texte)' },
   '.cm-cursor': { borderLeftColor: 'var(--texte)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--bloc-select) 24%, transparent) !important' },
