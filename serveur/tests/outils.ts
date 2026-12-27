@@ -19,7 +19,7 @@ export async function demarrer(reglages: Partial<Reglages> = {}): Promise<Serveu
   const app = await creerApplication(
     {
       port: 0, hote: '127.0.0.1', donnees, interface: null, adresse: 'http://localhost:5173', mandataires: 0, ateliers: 1,
-      memoireAtelier: 256 * 1024 * 1024, journal: 'silencieux', secret: 'secret de test', courriels: null, fournisseurs: {}, ...reglages,
+      memoireAtelier: 256 * 1024 * 1024, journal: 'silencieux', placeMax: 1e9, secret: 'secret de test', courriels: null, fournisseurs: {}, ...reglages,
     },
     { envoyer: async (c) => void courriels.push(c) },
   );

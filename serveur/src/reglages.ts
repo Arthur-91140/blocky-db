@@ -32,6 +32,8 @@ export interface Reglages {
   ateliers: number;
   memoireAtelier: number;
   journal: string;
+  /** Place que toutes les bases importées, réunies, peuvent prendre sur le disque. */
+  placeMax: number;
   /** Chiffre les mots de passe PostgreSQL enregistrés. La perdre les rend illisibles. */
   secret: string;
   courriels: ReglagesCourriels | null;
@@ -87,6 +89,7 @@ export function lireReglages(): Reglages {
     ateliers: nombre('ATELIERS', 2),
     memoireAtelier: nombre('MEMOIRE_ATELIER', 256) * Mo,
     journal: process.env.JOURNAL ?? 'info',
+    placeMax: nombre('PLACE_MAX', 20_000) * Mo,
     secret: lireSecret(donnees),
     courriels: lireCourriels(),
     fournisseurs: lireFournisseurs(),

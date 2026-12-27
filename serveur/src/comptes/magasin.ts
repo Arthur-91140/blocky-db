@@ -85,6 +85,13 @@ export interface Utilisateur {
   creeLe: number;
 }
 
+export interface BaseImportee {
+  id: string;
+  nom: string;
+  octets: number;
+  creeLe: number;
+}
+
 export type GenreJeton = 'verification' | 'connexion' | 'mot_de_passe';
 
 /** Inscription en attente : elle voyage avec le lien de confirmation, et n'existe nulle part ailleurs. */
@@ -229,6 +236,39 @@ export class Magasin {
   /** Messages envoyés à une adresse depuis une heure. */
   envoisRecents(email: string): number {
     return (this.db.prepare('SELECT COUNT(*) AS n FROM jetons WHERE email = ? AND cree_le > ?').get(email, Date.now() - 3_600_000) as { n: number }).n;
+  }
+
+  // ---------------------------------------------------------------- bases importées
+
+  basesDe(utilisateur: string): BaseImportee[] {
+    return (this.db.prepare('SELECT id, nom, octets, cree_le FROM bases WHERE utilisateur = ? ORDER BY nom COLLATE NOCASE').all(utilisateur) as {
+      id: string; nom: string; octets: number; cree_le: number;
+    }[]).map((l) => ({ id: l.id, nom: l.nom, octets: l.octets, creeLe: l.cree_le }));
+  }
+
+  base(id: string, utilisateur: string): BaseImportee | null {
+    return this.basesDe(utilisateur).find((b) => b.id === id) ?? null;
+  }
+
+  noterBase(id: string, utilisateur: string, nom: string, octets: number): void {
+    this.db.prepare('INSERT INTO bases (id, utilisateur, nom, octets, cree_le) VALUES (?, ?, ?, ?, ?)').run(id, utilisateur, nom, octets, Date.now());
+  }
+
+  renommerBase(id: string, nom: string): void {
+    this.db.prepare('UPDATE bases SET nom = ? WHERE id = ?').run(nom, id);
+  }
+
+  peserBase(id: string, octets: number): void {
+    this.db.prepare('UPDATE bases SET octets = ? WHERE id = ?').run(octets, id);
+  }
+
+  oublierBase(id: string): void {
+    this.db.prepare('DELETE FROM bases WHERE id = ?').run(id);
+  }
+
+  /** Place prise par toutes les bases du site. */
+  poidsTotal(): number {
+    return (this.db.prepare('SELECT COALESCE(SUM(octets), 0) AS n FROM bases').get() as { n: number }).n;
   }
 
   // ---------------------------------------------------------------- ménage
