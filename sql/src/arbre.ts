@@ -320,3 +320,10 @@ export function requete(partielle: Partial<Requete> = {}): Requete {
     decalage: null, fin: null, ...partielle,
   };
 }
+
+/** Copie un arbre en profondeur. */
+export function copier<T>(n: T): T {
+  if (Array.isArray(n)) return n.map(copier) as T;
+  if (n === null || typeof n !== 'object') return n;
+  return Object.fromEntries(Object.entries(n).map(([cle, v]) => [cle, copier(v)])) as T;
+}
