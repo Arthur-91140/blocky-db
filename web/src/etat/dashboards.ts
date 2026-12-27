@@ -126,6 +126,11 @@ async function chercher(id: string): Promise<DashboardGarde | null> {
   }
   // Ce qui a été fait ici rejoint d'abord le compte : il pourrait s'agir de ce dashboard
   await arrivee;
+  if (id === EXEMPLE) {
+    if (!lire().liste) await chargerLaListe();
+    // Jamais modifié, il n'est pas dans le compte
+    if (!lire().liste?.some((d) => d.id === EXEMPLE)) return exemple();
+  }
   try {
     const lu = await demander<DashboardGarde>('GET', `/api/dashboards/${id}`);
     const dashboard = lireDashboard(lu.dashboard);
@@ -195,6 +200,8 @@ async function enregistrer(d: Dashboard, neuf: boolean): Promise<void> {
   }
 }
 
+const memeContenu = (a: unknown, b: Dashboard) => JSON.stringify(lireDashboard(a)) === JSON.stringify(lireDashboard(b));
+
 /** Envoie un dashboard au compte. S'il y a changé entre-temps, il y entre comme une copie. */
 async function envoyer(d: Dashboard, vu: number): Promise<{ vu: number; copie?: Dashboard }> {
   const partir = (x: Dashboard, v: number) => demander<{ vu: number }>('PUT', `/api/dashboards/${x.id}`, { dashboard: x, vu: v });
@@ -202,6 +209,9 @@ async function envoyer(d: Dashboard, vu: number): Promise<{ vu: number; copie?: 
     return await partir(d, vu);
   } catch (e) {
     if (!(e instanceof ErreurApi && e.code === 'dashboard_change')) throw e;
+    // Le compte l'a déjà : la page s'était fermée avant d'en avoir la réponse
+    const la = e.detail as Partial<DashboardGarde>;
+    if (la.vu !== undefined && memeContenu(la.dashboard, d)) return { vu: la.vu };
     const copie: Dashboard = { ...d, id: nouvelId(), nom: textes().dashboards.copieDe(d.nom) };
     return { ...(await partir(copie, 0)), copie };
   }
