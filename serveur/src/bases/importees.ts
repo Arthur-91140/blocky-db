@@ -147,6 +147,7 @@ export class Importees {
   async supprimer(u: Utilisateur, id: string): Promise<void> {
     if (!this.magasin.base(id, u.id)) throw new Refus(404, 'source_inconnue');
     this.magasin.oublierBase(id);
+    this.magasin.oublierClasseur(u.id, `base:${id}`);
     await this.fichiers.supprimer(this.fichiers.base(id));
   }
 

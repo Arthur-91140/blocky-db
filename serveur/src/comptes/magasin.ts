@@ -266,6 +266,33 @@ export class Magasin {
     this.db.prepare('DELETE FROM bases WHERE id = ?').run(id);
   }
 
+  // ---------------------------------------------------------------- requêtes gardées
+
+  classeur(utilisateur: string, source: string): { contenu: string; vu: number } | null {
+    const l = this.db.prepare('SELECT contenu, modifie_le FROM classeurs WHERE utilisateur = ? AND source = ?').get(utilisateur, source) as
+      | { contenu: string; modifie_le: number }
+      | undefined;
+    return l ? { contenu: l.contenu, vu: l.modifie_le } : null;
+  }
+
+  /** Enregistre, sauf si une autre version est arrivée depuis celle que l'appelant a vue. Rend la nouvelle date, ou null. */
+  garderClasseur(utilisateur: string, source: string, contenu: string, vu: number): number | null {
+    return this.ensemble(() => {
+      const actuel = this.classeur(utilisateur, source);
+      if ((actuel?.vu ?? 0) !== vu) return null;
+      const maintenant = Math.max(Date.now(), vu + 1);
+      this.db
+        .prepare(`INSERT INTO classeurs (utilisateur, source, contenu, modifie_le) VALUES (?, ?, ?, ?)
+          ON CONFLICT DO UPDATE SET contenu = excluded.contenu, modifie_le = excluded.modifie_le`)
+        .run(utilisateur, source, contenu, maintenant);
+      return maintenant;
+    });
+  }
+
+  oublierClasseur(utilisateur: string, source: string): void {
+    this.db.prepare('DELETE FROM classeurs WHERE utilisateur = ? AND source = ?').run(utilisateur, source);
+  }
+
   /** Place prise par toutes les bases du site. */
   poidsTotal(): number {
     return (this.db.prepare('SELECT COALESCE(SUM(octets), 0) AS n FROM bases').get() as { n: number }).n;

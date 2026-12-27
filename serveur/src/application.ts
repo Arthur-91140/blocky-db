@@ -21,6 +21,7 @@ import { VERSION_EXEMPLE, genererExemple } from './exemple/generer.ts';
 import type { Langue } from './exemple/generer.ts';
 import type { Reglages } from './reglages.ts';
 import { routesBases } from './routes/bases.ts';
+import { routesClasseurs } from './routes/classeurs.ts';
 import { routesComptes } from './routes/comptes.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
@@ -163,6 +164,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   };
   routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer });
   await routesBases(app, importees, magasin);
+  routesClasseurs(app, magasin);
   routesSources(app, sources, (r) => r.visiteur);
 
   if (reglages.interface) {
