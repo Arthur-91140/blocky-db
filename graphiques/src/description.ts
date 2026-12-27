@@ -227,7 +227,7 @@ export function champsUtiles(g: Graphique): Graphique {
 
 const NOM = 200;
 
-const lireChamp = objet<Champ>(
+export const lireChamp = objet<Champ>(
   { colonne: texte(NOM), calcul: parmi(CALCULS), pas: parmi(PAS), tranche: nombre(1e-9), nom: texte(NOM), trace: parmi(['barres', 'ligne', 'aire']), droite: booleen },
   ['colonne'],
 );
