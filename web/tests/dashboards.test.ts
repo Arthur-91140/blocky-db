@@ -184,6 +184,16 @@ describe('avec le compte', () => {
     expect(localStorage.getItem('dashboards:attente')).toBeNull();
   });
 
+  it('ne fait pas de copie d’une version que le compte a déjà reçue', async () => {
+    await connecter();
+    const id = await creerUnDashboard('Envoyé');
+    localStorage.setItem('dashboards:attente', JSON.stringify({ [id]: { dashboard: serveur.get(id)!.dashboard, vu: 0 } }));
+    useCompte.setState({ compte: null });
+    useCompte.setState({ compte });
+    await ouvrirLeDashboard(id);
+    expect([serveur.size, e().ouvert!.nom, localStorage.getItem('dashboards:attente')]).toEqual([1, 'Envoyé', null]);
+  });
+
   it('finit d’enregistrer avant de fermer la session', async () => {
     await connecter();
     const id = await creerUnDashboard('Dernier geste');

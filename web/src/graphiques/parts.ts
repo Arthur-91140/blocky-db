@@ -288,7 +288,9 @@ export function jauge(c: Contexte): Trace {
   const v = enNombre(c.d.lignes[0]?.[0]);
   const [de, a] = [f.de ?? 0, f.a ?? hautDeJauge(v ?? 0, f.objectif)];
   const couleur = couleurDe(c, nomDe(c, mesure), 0);
-  const rayon = Math.min(c.l / 2 - px(c, 8), c.h * 0.62);
+  // Les bornes s'écrivent sous chaque bout de l'arc, qu'elles ne doivent pas faire sortir du cadre
+  const bornes = Math.max(...[de, a].map((n) => largeurDe(ecrire(c, n, mesure.champ, { court: true }), px(c, 12))));
+  const rayon = Math.max(1, Math.min(c.l / 2 - px(c, 8), (c.l - bornes - px(c, 6)) / 2 / Math.cos(Math.PI / 9), c.h * 0.62));
   const epais = Math.max(px(c, 10), rayon * 0.17);
   const angle = f.objectif === undefined || a === de ? null : 200 - (220 * Math.min(1, Math.max(0, (f.objectif - de) / (a - de))));
   const centre: [number, number] = [c.l / 2, c.h * 0.62];
