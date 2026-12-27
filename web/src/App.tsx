@@ -7,6 +7,7 @@ import { Onglets } from './composants/Onglets.tsx';
 import { Tables } from './composants/Tables.tsx';
 import { FenetresCompte } from './comptes/Fenetres.tsx';
 import { traiterLArrivee } from './comptes/arrivee.ts';
+import { synchroniserLesRequetes } from './etat/classeurs.ts';
 import { avecCompte, useCompte } from './etat/compte.ts';
 import { useDocuments } from './etat/documents.ts';
 import { REQUETES_EXEMPLE } from './etat/exemples.ts';
@@ -37,6 +38,7 @@ export function App() {
   }, [cle, dialecte, etat, langue]);
 
   useEffect(surveillerLaSaisie, []);
+  useEffect(synchroniserLesRequetes, []);
 
   // Ctrl + Entrée lance la requête, où que l'on soit
   useEffect(() => {

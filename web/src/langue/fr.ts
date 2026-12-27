@@ -52,6 +52,7 @@ export const fr = {
     fermer: (nom: string) => `Fermer ${nom}`,
     renommer: 'Double-cliquer pour renommer',
     nom: 'Nom de la requête',
+    tropLongs: 'Ces requêtes sont trop longues pour être gardées dans votre compte. Elles restent dans ce navigateur.',
   },
 
   execution: {

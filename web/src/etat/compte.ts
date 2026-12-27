@@ -71,6 +71,8 @@ export const useCompte = create<EtatCompte>((set, get) => ({
   },
 
   sortir: async () => {
+    const { finirDEnvoyer } = await import('./classeurs.ts');
+    await finirDEnvoyer();
     await demander('DELETE', '/api/session');
     set({ compte: null, fenetre: null });
   },
