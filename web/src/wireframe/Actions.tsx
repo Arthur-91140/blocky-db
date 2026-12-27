@@ -9,9 +9,35 @@ import { ajouterALaRequete } from '../composants/Tables.tsx';
 import { useDocuments } from '../etat/documents.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
+import { copierSvg, dessinerHtml, tracer } from '../image/dessin.ts';
+import type { Dessin } from '../image/fichier.ts';
+import { MenuImage, prochaineImage } from '../image/MenuImage.tsx';
 import { modifier, sourcesDe } from './contexte.ts';
 import { requeteAu } from './niveaux.ts';
 import { useWireframeOuvert } from './ouvert.ts';
+
+async function dessinerWireframe(): Promise<Dessin | null> {
+  const vue = document.querySelector('.wireframe .react-flow__viewport');
+  if (!vue) return null;
+  useWireframeOuvert.getState().commandes?.choisir('');
+  await prochaineImage();
+  const echelle = new DOMMatrix(getComputedStyle(vue).transform).a;
+  const { left, top } = vue.getBoundingClientRect();
+  const repere = { x: left, y: top, echelle };
+  const [fils, etapes] = [tracer('g', {}), tracer('g', {})];
+  for (const f of vue.querySelectorAll('.react-flow__edge-path')) fils.append(copierSvg(f) ?? '');
+  const cadre = { gauche: Infinity, haut: Infinity, droite: -Infinity, bas: -Infinity };
+  for (const e of vue.querySelectorAll('.etape')) {
+    dessinerHtml(e, repere, etapes, '.lien, .etape-retirer, .cache');
+    const r = e.getBoundingClientRect();
+    cadre.gauche = Math.min(cadre.gauche, (r.left - left) / echelle);
+    cadre.haut = Math.min(cadre.haut, (r.top - top) / echelle);
+    cadre.droite = Math.max(cadre.droite, (r.right - left) / echelle);
+    cadre.bas = Math.max(cadre.bas, (r.bottom - top) / echelle);
+  }
+  if (cadre.droite < cadre.gauche) return null;
+  return { contenu: [fils, etapes], cadre: { x: cadre.gauche, y: cadre.haut, largeur: cadre.droite - cadre.gauche, hauteur: cadre.bas - cadre.haut } };
+}
 
 export function ActionsWireframe() {
   const t = useTextes().wireframe;
@@ -62,6 +88,7 @@ export function ActionsWireframe() {
       <Historique />
       <button type="button" className="bouton" disabled={!r} onClick={() => commandes?.ranger()}>{t.ranger}</button>
       <button type="button" className="bouton" disabled={!r} onClick={() => commandes?.toutVoir()}>{t.toutVoir}</button>
+      <MenuImage vue="wireframe" inactif={!r} dessiner={dessinerWireframe} />
     </>
   );
 }
