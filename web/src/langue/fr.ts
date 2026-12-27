@@ -291,7 +291,7 @@ export const fr = {
     pasInscrit: 'Pas encore de compte ?',
     pourquoi: 'Un compte permet d’importer vos bases, de vous connecter à PostgreSQL et de retrouver vos requêtes partout.',
     envoye: (email: string) => `Un message est parti vers ${email}. Ouvrez le lien qu’il contient pour continuer.`,
-    envoyeAide: 'Rien reçu ? Regardez dans les indésirables, ou recommencez dans quelques minutes.',
+    envoyeAide: 'Rien reçu ? Regardez dans les indésirables : le site est récent, certaines messageries s’en méfient encore.',
     limites: 'Limites',
     limitesAide: 'Vous pourrez en changer à tout moment dans les paramètres.',
     profils: { leger: 'Léger', courant: 'Courant', large: 'Large' } as Record<string, string>,
