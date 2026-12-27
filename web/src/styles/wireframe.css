@@ -10,8 +10,11 @@
   min-height: 0;
 }
 
-.wireframe .react-flow {
+/* React Flow suivrait sinon le thème du système, pas celui choisi ici */
+.wireframe .react-flow,
+.schema .react-flow {
   background: none;
+  color-scheme: inherit;
 }
 
 .wireframe-vide {
