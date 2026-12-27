@@ -1,5 +1,7 @@
 /** Textes de l'interface, en français. Les autres langues suivent la même forme. */
 
+import { graphiquesFr } from './graphiques/fr.ts';
+
 const s = (n: number) => (n > 1 ? 's' : '');
 
 export const fr = {
@@ -74,6 +76,7 @@ export const fr = {
     schema: 'Schéma',
     sql: 'SQL',
     resultat: 'Résultat',
+    graphique: 'Graphique',
     ia: 'IA',
     masquer: (nom: string) => `Masquer le panneau ${nom}`,
     aucun: 'Tous les panneaux sont masqués.',
@@ -257,6 +260,8 @@ export const fr = {
     octets: (n: string) => `${n} octets`,
     tronque: (n: string) => `Texte de ${n} caractères, coupé à l’affichage`,
   },
+
+  graphiques: graphiquesFr,
 
   danger: {
     titreSupprimer: (t: string) => `Supprimer toutes les lignes de ${t} ?`,

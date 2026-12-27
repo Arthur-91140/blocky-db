@@ -1,4 +1,5 @@
 import type { Textes } from './fr.ts';
+import { graphiquesEn } from './graphiques/en.ts';
 
 const s = (n: number) => (n === 1 ? '' : 's');
 
@@ -74,6 +75,7 @@ export const en: Textes = {
     schema: 'Schema',
     sql: 'SQL',
     resultat: 'Result',
+    graphique: 'Chart',
     ia: 'AI',
     masquer: (nom) => `Hide the ${nom} panel`,
     aucun: 'All panels are hidden.',
@@ -255,6 +257,8 @@ export const en: Textes = {
     octets: (n) => `${n} bytes`,
     tronque: (n) => `Text of ${n} characters, shortened here`,
   },
+
+  graphiques: graphiquesEn,
 
   danger: {
     titreSupprimer: (t) => `Delete every row of ${t}?`,
