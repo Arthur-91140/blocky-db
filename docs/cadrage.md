@@ -85,8 +85,21 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Navigateur | React et Vite, React Flow pour le wireframe, CodeMirror pour le SQL |
 | Serveur | Node et Fastify |
 | Mise en ligne | `blocky-db.pruvost-rivière.fr` |
-| Dépôt | GitHub, public, sans usage commercial |
-| Logo | Une base de données faite de blocs |
+| Dépôt | GitHub, public |
+| Licence | PolyForm Noncommercial 1.0.0 : utilisation, modification et redistribution libres hors usage commercial, avec mention de l'auteur |
+| Contact | `blocky-db@pruvost-rivière.fr`, aussi utilisée pour les e-mails du site |
+
+## Le dessin
+
+Quatre maquettes ont été comparées sur la même requête. La direction retenue
+est « Établi » : fond blanc ou presque noir, filets fins, aucun décor. La
+couleur est réservée aux clauses SQL et garde le même sens partout : le bleu
+de `SELECT` est le même dans les blocs, le wireframe et l'éditeur de code.
+
+| Sujet | Décision |
+| --- | --- |
+| Police | Atkinson Hyperlegible Next, et sa version Mono pour le code et les valeurs. Elle distingue bien `0` et `O`, `1`, `l` et `I` |
+| Logo | Trois blocs crantés qui forment le cylindre d'une base de données |
 
 ## Écarté pour l'instant
 
