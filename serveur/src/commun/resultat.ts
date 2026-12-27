@@ -71,12 +71,12 @@ export class ErreurMoteur extends Error {
 const TEXTE_MAX = 2000;
 
 /** Prépare une valeur pour l'affichage, et dit combien d'octets elle pèse à peu près. */
-export function enCellule(v: unknown): { cellule: Cellule; poids: number } {
+export function enCellule(v: unknown, texteMax = TEXTE_MAX): { cellule: Cellule; poids: number } {
   if (v === null || v === undefined) return { cellule: null, poids: 4 };
   if (typeof v === 'string') {
-    return v.length <= TEXTE_MAX
+    return v.length <= texteMax
       ? { cellule: v, poids: v.length + 2 }
-      : { cellule: { texte: v.slice(0, TEXTE_MAX), longueur: v.length }, poids: TEXTE_MAX + 30 };
+      : { cellule: { texte: v.slice(0, texteMax), longueur: v.length }, poids: texteMax + 30 };
   }
   if (typeof v === 'bigint') {
     const n = Number(v);

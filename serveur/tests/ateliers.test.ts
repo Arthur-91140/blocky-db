@@ -32,7 +32,7 @@ beforeEach(() => {
 
 const executer = (instructions: string[], options: Partial<CommandeExecuter> = {}, delai = 5000) =>
   ateliers.lancer(
-    { action: 'executer', fichier, ecriture: false, atomique: false, instructions, lignesMax: 100, poidsMax: 1e6, tailleMax: 1e7, ...options },
+    { action: 'executer', fichier, ecriture: false, atomique: false, instructions, lignesMax: 100, poidsMax: 1e6, tailleMax: 1e7, complet: false, ...options },
     delai,
   );
 const echec = async (p: Promise<unknown>): Promise<ErreurMoteur> => {

@@ -22,6 +22,8 @@ export interface CibleSqlite {
 export interface Plafonds {
   lignes: number;
   poids: number;
+  /** Garde les textes longs en entier, pour un export. */
+  complet?: boolean;
 }
 
 export interface BilanExecution {
@@ -48,6 +50,7 @@ export class MoteurSqlite {
       instructions: script.instructions.map((i) => i.texte),
       lignesMax: plafonds.lignes,
       poidsMax: plafonds.poids,
+      complet: plafonds.complet ?? false,
       tailleMax: limites.octets,
     };
 
