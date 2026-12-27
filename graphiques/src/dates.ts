@@ -4,7 +4,7 @@
  */
 
 import type { Cycle, Pas, Periode } from './description.ts';
-import { estCycle } from './description.ts';
+import { PERIODES, estCycle } from './description.ts';
 
 const ISO = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?)?)?(?:\s?(?:Z|[+-]\d{2}(?::?\d{2})?))?$/;
 
@@ -90,13 +90,16 @@ export function regrouper(t: number, pas: Pas): string | number {
   return estCycle(pas) ? positionDans(t, pas) : ecrireInstant(debutDe(t, pas), formeDuPas(pas));
 }
 
-/** Période qui donne une courbe lisible : entre une dizaine et une centaine de points. */
-export function pasConseille(de: number, a: number, forme: Forme): Periode {
+const JOURS: Record<Periode, number> = { minute: 1 / 1440, heure: 1 / 24, jour: 1, semaine: 7, mois: 30.44, trimestre: 91.3, annee: 365.25 };
+/** Plus fines, une courbe devient du bruit. */
+const POINTS_MAX = 100;
+
+/**
+ * Période qui donne une courbe lisible : la plus fine qui tienne en une centaine de
+ * points, avec au moins deux lignes par point en moyenne.
+ */
+export function pasConseille(de: number, a: number, forme: Forme, lignes = Infinity): Periode {
   const jours = (a - de) / 86_400_000;
-  if (forme === 'instant' && jours <= 0.15) return 'minute';
-  if (forme === 'instant' && jours <= 4) return 'heure';
-  if (jours <= 92 && forme !== 'mois') return 'jour';
-  if (jours <= 400 && forme !== 'mois') return 'semaine';
-  if (jours <= 366 * 8) return 'mois';
-  return jours <= 366 * 20 ? 'trimestre' : 'annee';
+  const permis = PERIODES.toReversed().filter((p) => (forme === 'instant' || (p !== 'minute' && p !== 'heure')) && (forme !== 'mois' || JOURS[p] > 30));
+  return permis.find((p) => jours / JOURS[p] <= Math.min(POINTS_MAX, Math.max(4, lignes / 2))) ?? 'annee';
 }

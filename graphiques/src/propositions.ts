@@ -45,6 +45,10 @@ export function proposer(r: ResultatLu, colonnes: readonly ColonneLue[]): Graphi
   const mesure = (c: ColonneLue, reunir: boolean): Champ => ({ colonne: c.nom, ...(reunir ? { calcul: calculDe(c) } : {}) });
   const autres = (reunir: boolean, sauf = 1) => mesures.slice(sauf, sauf + 4).map((c) => mesure(c, reunir));
   const enPlus = (champs: Champ[]) => (champs.length ? { infobulle: champs } : {});
+  /** Des lignes à réunir se comptent, sauf si leur mesure s'additionne : un prix moyen n'est pas ce qu'on cherche d'abord. */
+  const compter = (reunir: boolean) => !m0 || (reunir && calculDe(m0) === 'moyenne');
+  /** Une part doit pouvoir s'ajouter aux autres pour faire un tout. */
+  const quantite = (reunir: boolean): Champ => (compter(reunir) ? NOMBRE : mesure(m0!, reunir));
 
   if (r.lignes.length === 1 && !r.tronque) {
     for (const m of mesures.slice(0, 4)) poser('chiffre', { y: [{ colonne: m.nom }] });
@@ -61,16 +65,18 @@ export function proposer(r: ResultatLu, colonnes: readonly ColonneLue[]): Graphi
   const temps = dates[0] ?? annees[0];
   const serie = textes.find((c) => c.distinctes > 1 && c.distinctes <= SERIES_MAX);
   if (temps && temps.distinctes > 1) {
-    const separee = serie && repete(temps) ? serie : undefined;
+    // Il faut assez de lignes pour que chaque série ait sa courbe, et non quelques points perdus
+    const dense = serie && r.lignes.length >= (m0 ? 0.6 * Math.min(temps.distinctes, 100) : 60) * serie.distinctes;
+    const separee = serie && dense && repete(temps) ? serie : undefined;
     const reunir = repete(temps, ...(separee ? [separee] : [])) || !m0;
-    const pas = temps.genre === 'date' && reunir ? { pas: pasConseille(temps.min!, temps.max!, temps.forme!) } : {};
+    const pas = temps.genre === 'date' && reunir ? { pas: pasConseille(temps.min!, temps.max!, temps.forme!, r.lignes.length / (separee?.distinctes ?? 1)) } : {};
     const x: Champ = { colonne: temps.nom, ...pas };
     const semblables = m0 && !separee ? mesures.filter((c) => echelle(c) / echelle(m0) < 10 && echelle(m0) / echelle(c) < 10).slice(0, 4) : mesures.slice(0, 1);
-    const y = m0 ? semblables.map((c) => mesure(c, reunir)) : [NOMBRE];
-    const champs = { x: [x], y, ...(separee ? { serie: [{ colonne: separee.nom }] } : {}) };
+    const y = compter(reunir) ? [NOMBRE] : semblables.filter((c) => !reunir || calculDe(c) === 'somme').map((c) => mesure(c, reunir));
+    const champs = { x: [x], y, ...(separee ? { serie: [{ colonne: separee.nom }] } : {}), ...(compter(reunir) && m0 && !separee ? enPlus(autres(reunir, 0)) : {}) };
     poser('lignes', champs);
     poser('barres', { ...champs, y: y.slice(0, 1) }, separee ? { format: { empilement: 'empile' } } : {});
-    if (temps.genre === 'date' && temps.forme !== 'mois' && temps.max! - temps.min! > 60 * 86_400_000) poser('calendrier', { x: [{ colonne: temps.nom, pas: 'jour' }], y: [m0 ? mesure(m0, true) : NOMBRE] });
+    if (temps.genre === 'date' && temps.forme !== 'mois' && temps.max! - temps.min! > 60 * 86_400_000) poser('calendrier', { x: [{ colonne: temps.nom, pas: 'jour' }], y: [quantite(true)] });
     if (temps.genre === 'date' && temps.forme === 'instant' && reunir) {
       poser('chaleur', { x: [{ colonne: temps.nom, pas: 'heure_jour' }], serie: [{ colonne: temps.nom, pas: 'jour_semaine' }], y: [NOMBRE] });
     }
@@ -82,15 +88,14 @@ export function proposer(r: ResultatLu, colonnes: readonly ColonneLue[]): Graphi
     const second = textes.find((c) => c !== nom && c.distinctes > 1 && c.distinctes <= SERIES_MAX);
     const croise = second && repete(nom) ? second : undefined;
     const reunir = repete(nom, ...(croise ? [croise] : [])) || !m0;
-    const y = [m0 ? mesure(m0, reunir) : NOMBRE];
-    const champs = { x: [{ colonne: nom.nom }], y, ...(croise ? { serie: [{ colonne: croise.nom }] } : {}), ...enPlus(autres(reunir)) };
-    const couche = nom.longueur > 14 || nom.distinctes > 12;
-    if (PAYS.test(nom.nom)) poser('pays', { x: [{ colonne: nom.nom }], y: [m0 ? mesure(m0, repete(nom)) : NOMBRE] });
-    poser('barres', champs, couche || croise ? { format: { ...(couche ? { couche } : {}), ...(croise ? { empilement: 'empile' as const } : {}) } } : {});
+    const y = [quantite(reunir)];
+    const champs = { x: [{ colonne: nom.nom }], y, ...(croise ? { serie: [{ colonne: croise.nom }] } : {}), ...enPlus(autres(reunir, compter(reunir) ? 0 : 1)) };
+    if (PAYS.test(nom.nom)) poser('pays', { x: [{ colonne: nom.nom }], y: [quantite(repete(nom))] });
+    poser('barres', champs, croise ? { format: { empilement: 'empile' } } : {});
     if (croise) poser('chaleur', { x: [{ colonne: nom.nom }], serie: [{ colonne: croise.nom }], y });
     const positives = !m0 || (m0.min ?? 0) >= 0;
-    if (nom.distinctes <= 6 && positives) poser('secteurs', { x: [{ colonne: nom.nom }], y: [m0 ? mesure(m0, repete(nom)) : NOMBRE] });
-    if (nom.distinctes > 6 && positives) poser('treemap', { x: [{ colonne: nom.nom }], y: [m0 ? mesure(m0, repete(nom)) : NOMBRE] });
+    if (nom.distinctes <= 6 && positives) poser('secteurs', { x: [{ colonne: nom.nom }], y: [quantite(repete(nom))] });
+    if (nom.distinctes > 6 && positives) poser('treemap', { x: [{ colonne: nom.nom }], y: [quantite(repete(nom))] });
   }
 
   const [m1, m2] = [mesures[1], mesures[2]];
