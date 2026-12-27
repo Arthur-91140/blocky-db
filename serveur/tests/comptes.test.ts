@@ -20,7 +20,7 @@ describe('inscription', () => {
     const n = visiteur();
     expect((await n.envoyer('/api/comptes', inscription('Ana@Exemple.fr'))).statusCode).toBe(202);
     const message = s.courriels.at(-1)!;
-    expect(message).toMatchObject({ a: 'ana@exemple.fr', sujet: 'Confirmez votre adresse · blocky-db' });
+    expect(message).toMatchObject({ a: 'ana@exemple.fr', sujet: 'Confirmez votre inscription à blocky-db' });
     expect(await quiSuisJe(n)).toBeNull();
     expect(code(await n.envoyer('/api/session', { email: 'ana@exemple.fr', motDePasse: MOT_DE_PASSE }))).toEqual([403, 'email_non_verifie']);
     const suivre = { jeton: jetonDe(message), genre: 'verification' };
@@ -61,6 +61,8 @@ it('reconnaît une adresse au domaine accentué, sous ses deux formes', async ()
   const n = visiteur();
   expect((await n.envoyer('/api/comptes', inscription('Zoe@Pruvost-Rivière.fr'))).json().envoye).toBe('zoe@pruvost-rivière.fr');
   expect(s.courriels.at(-1)!.a).toBe('zoe@xn--pruvost-rivire-6jb.fr');
+  // Le message dit d'où il vient
+  expect(s.courriels.at(-1)!.texte).toContain('votre adresse a été saisie sur localhost');
   const suivi = await n.envoyer('/api/session/suivre', { jeton: jetonDe(s.courriels.at(-1)!), genre: 'verification' });
   expect(suivi.json().utilisateur.email).toBe('zoe@pruvost-rivière.fr');
   for (const email of ['zoe@pruvost-rivière.fr', 'zoe@xn--pruvost-rivire-6jb.fr']) {
@@ -84,7 +86,7 @@ describe('connexion', () => {
   it('crée un compte sans mot de passe par un lien de connexion', async () => {
     const n = visiteur();
     await n.envoyer('/api/session/lien', { email: 'lien@exemple.fr', langue: 'en' });
-    expect(s.courriels.at(-1)!.sujet).toContain('Your sign-in link');
+    expect(s.courriels.at(-1)!.sujet).toBe('Your blocky-db sign-in link');
     const jeton = jetonDe(s.courriels.at(-1)!);
     expect(code(await n.envoyer('/api/session/suivre', { jeton, genre: 'verification' }))).toEqual([410, 'lien_perime']);
     expect((await n.envoyer('/api/session/suivre', { jeton, genre: 'connexion' })).json().utilisateur).toMatchObject({ motDePasse: false });
