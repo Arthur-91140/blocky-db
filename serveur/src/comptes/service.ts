@@ -1,5 +1,6 @@
 /** Inscription, connexion et réglages d'un compte. */
 
+import { domainToASCII, domainToUnicode } from 'node:url';
 import { Refus } from '../commun/refus.ts';
 import type { Langue } from '../exemple/generer.ts';
 import type { NomProfil } from '../reglages.ts';
@@ -17,7 +18,15 @@ const PAGES: Record<GenreJeton, string> = { verification: 'verifier', connexion:
 /** Au-delà, on n'écrit plus à cette adresse pendant une heure. */
 const ENVOIS_MAX = 5;
 
-export const normaliser = (email: string): string => email.trim().normalize('NFC').toLowerCase();
+/**
+ * Forme unique d'une adresse. Selon le navigateur, un domaine accentué arrive tel
+ * quel ou sous sa forme technique (`xn--…`) : sans cela, ce seraient deux comptes.
+ */
+export const normaliser = (email: string): string =>
+  email.trim().normalize('NFC').toLowerCase().replace(/[^@]+$/, (domaine) => domainToASCII(domaine) || domaine);
+
+/** La même adresse, telle qu'on l'écrit. */
+export const lisible = (email: string): string => email.replace(/[^@]+$/, (domaine) => domainToUnicode(domaine) || domaine);
 
 export class Comptes {
   private readonly magasin: Magasin;

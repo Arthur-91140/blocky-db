@@ -94,30 +94,28 @@ function Entree({ inscription, raison }: { inscription: boolean; raison?: string
   const [motDePasse, setMotDePasse] = useState('');
   const [profil, setProfil] = useState<NomProfil>('courant');
   const [parLien, setParLien] = useState(false);
-  const [envoye, setEnvoye] = useState(false);
+  /** Adresse à laquelle un message vient de partir. */
+  const [envoye, setEnvoye] = useState<string | null>(null);
   const { enCours, faute, setFaute, envoyer } = useEnvoi();
   const adresse = email.trim();
 
   const valider = envoyer(async () => {
     if (parLien) {
-      await demander('POST', '/api/session/lien', { email: adresse, langue });
-      setEnvoye(true);
+      setEnvoye((await demander<{ envoye: string }>('POST', '/api/session/lien', { email: adresse, langue })).envoye);
     } else if (inscription) {
-      await demander('POST', '/api/comptes', { email: adresse, motDePasse, profil, langue });
-      setEnvoye(true);
+      setEnvoye((await demander<{ envoye: string }>('POST', '/api/comptes', { email: adresse, motDePasse, profil, langue })).envoye);
     } else {
       entrer((await demander<{ utilisateur: Compte }>('POST', '/api/session', { email: adresse, motDePasse })).utilisateur);
     }
   });
   const oublier = envoyer(async () => {
-    await demander('POST', '/api/comptes/oubli', { email: adresse });
-    setEnvoye(true);
+    setEnvoye((await demander<{ envoye: string }>('POST', '/api/comptes/oubli', { email: adresse })).envoye);
   });
 
   if (envoye) {
     return (
       <div className="formulaire">
-        <p>{t.compte.envoye(adresse)}</p>
+        <p>{t.compte.envoye(envoye)}</p>
         <p className="doux">{t.compte.envoyeAide}</p>
       </div>
     );
