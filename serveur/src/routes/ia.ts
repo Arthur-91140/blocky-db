@@ -27,7 +27,8 @@ const corpsDemande = {
       type: 'object', additionalProperties: false, required: ['colonnes', 'lignes', 'tronque'],
       properties: {
         colonnes: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 300 } }, tronque: { type: 'boolean' },
-        lignes: { type: 'array', maxItems: 50, items: { type: 'array', maxItems: 200, items: { type: ['string', 'number', 'boolean', 'null'], maxLength: 300 } } },
+        // Sans type : Fastify convertirait les nombres en textes. La consigne abrège ce qui est trop long
+        lignes: { type: 'array', maxItems: 50, items: { type: 'array', maxItems: 200, items: {} } },
       },
     },
   },
