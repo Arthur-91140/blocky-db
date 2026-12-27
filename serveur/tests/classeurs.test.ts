@@ -32,3 +32,11 @@ it('ne mélange ni les comptes ni les bases', async () => {
   expect(code(await new Navigateur(s.app).lire('/api/classeurs/exemple:fr'))).toEqual([401, 'connexion_requise']);
   expect(code(await a.demander('PUT', '/api/classeurs/ailleurs', { onglets: [onglet('x')], vu: 0 }))).toEqual([400, 'demande_invalide']);
 });
+
+it('garde une requête fermée avec les autres', async () => {
+  const n = await inscrire(s, 'fermee@exemple.fr');
+  const url = '/api/classeurs/exemple:fr';
+  const onglets = [onglet('SELECT 1'), { ...onglet('SELECT 2'), id: 'b', ferme: 34 }];
+  expect((await n.demander('PUT', url, { onglets, vu: 0 })).statusCode).toBe(200);
+  expect((await n.lire(url)).json().onglets).toEqual(onglets);
+});
