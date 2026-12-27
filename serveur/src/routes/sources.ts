@@ -1,7 +1,7 @@
 /** Requêtes sur une source : structure, exécution, export, retour en arrière. */
 
 import { createReadStream } from 'node:fs';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { FORMATS, exporter } from '../commun/export.ts';
 import type { Format } from '../commun/export.ts';
 import { Refus } from '../commun/refus.ts';
@@ -31,6 +31,13 @@ const corpsSql = {
 /** Repère d'une exécution, choisi par la page qui la lance pour pouvoir l'arrêter. */
 const execution = { type: 'string', pattern: '^[0-9a-f-]{36}$' } as const;
 
+/** Quand la page se ferme, plus personne n'attend le résultat. */
+function arretAuDepart(reponse: FastifyReply): AbortController {
+  const arret = new AbortController();
+  reponse.raw.on('close', () => reponse.raw.writableFinished || arret.abort());
+  return arret;
+}
+
 /** Nom de fichier sans danger dans un en-tête, avec sa version accentuée. */
 export function enTeteFichier(nom: string): string {
   const simple = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_');
@@ -55,9 +62,7 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
     },
     async (r, reponse) => {
-      const arret = new AbortController();
-      // Quand la page se ferme, plus personne n'attend le résultat
-      reponse.raw.on('close', () => reponse.raw.writableFinished || arret.abort());
+      const arret = arretAuDepart(reponse);
       const cle = r.body.execution && repere(r, r.body.execution);
       if (cle) enCours.set(cle, arret);
       try {
@@ -94,7 +99,7 @@ export function routesSources(app: FastifyInstance, sources: Sources, visiteur: 
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     },
     async (r, reponse) => {
-      const { resultats } = await (await trouver(r)).executer(r.body.sql, EXPORT);
+      const { resultats } = await (await trouver(r)).executer(r.body.sql, EXPORT, arretAuDepart(reponse).signal);
       // Le dernier résultat qui a des colonnes : c'est celui que le tableau montre
       const dernier = resultats.findLast((x) => x.colonnes.length > 0);
       if (!dernier) throw new Refus(422, 'rien_a_exporter');
