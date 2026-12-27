@@ -1,0 +1,615 @@
+/* Page des dashboards : barre, filtres, grille et tuiles. */
+
+.page-dashboards {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  background: var(--plan);
+}
+
+.page-dashboards[data-presente='true'] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.page-dashboards > .entete {
+  height: 44px;
+  background: var(--fond);
+}
+
+.entete-lien {
+  text-decoration: none;
+}
+
+/* Liste */
+
+.dashboards-liste {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  width: min(640px, 100% - 40px);
+  margin: 0 auto;
+  padding: 40px 0;
+  overflow: auto;
+  zoom: var(--zoom);
+}
+
+.dashboards-liste h1 {
+  font-size: 22px;
+}
+
+.dashboards-gestes {
+  display: flex;
+  gap: 8px;
+}
+
+.dashboards-gestes .bouton {
+  height: 32px;
+  padding: 0 14px;
+}
+
+.dashboards-liste li {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--ligne);
+  background: var(--fond);
+}
+
+.dashboards-liste li + li {
+  border-top: 0;
+}
+
+.dashboards-liste li > button:first-child {
+  flex: 1;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dashboards-liste li > button:first-child:hover {
+  background: var(--survol);
+}
+
+.dashboards-liste li small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.dashboards-liste li > .icone {
+  margin: 0 6px;
+  color: var(--texte-doux);
+}
+
+.dashboards-vide {
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  min-height: 240px;
+  zoom: var(--zoom);
+}
+
+/* Dashboard */
+
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.barre-dashboard,
+.barre-presentation {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--ligne);
+  background: var(--fond);
+  zoom: var(--zoom);
+}
+
+.barre-titre {
+  max-width: 420px;
+  margin-right: 10px;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+input.barre-titre {
+  width: 300px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--champ);
+}
+
+.barre-heure {
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.barre-dashboard > .bouton.fort {
+  margin-left: 4px;
+}
+
+.barre-presentation {
+  justify-content: space-between;
+}
+
+.barre-presentation h1 {
+  font-size: 20px;
+}
+
+.barre-presentation .bouton {
+  color: var(--texte-doux);
+}
+
+.filtres {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--ligne-douce);
+  background: var(--fond);
+  zoom: var(--zoom);
+}
+
+.variable {
+  display: inline-flex;
+  align-items: center;
+}
+
+.variable > .icone {
+  width: 26px;
+  height: 27px;
+  color: var(--texte-doux);
+}
+
+.variable-saisie {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.variable-saisie .champ {
+  width: 130px;
+  height: 27px;
+}
+
+.variable-bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 27px;
+  padding: 0 9px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--champ);
+  cursor: pointer;
+}
+
+.variable-bouton b {
+  max-width: 220px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.variable-liste {
+  width: 240px;
+}
+
+.variable-liste .champ {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.variable-choix {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.variable-choix label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 27px;
+  padding: 0 9px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.variable-choix label:hover {
+  background: var(--survol);
+}
+
+.variable-choix input {
+  margin: 0;
+  accent-color: var(--texte);
+}
+
+.variable-sql {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.variable-sql textarea,
+.reglages-tuile textarea {
+  width: 100%;
+  height: auto;
+  padding: 7px 9px;
+  resize: vertical;
+}
+
+.variable-sql textarea {
+  font: 13px/1.5 var(--police-code);
+}
+
+.variable-modele {
+  display: block;
+  padding: 7px 10px;
+  border-radius: var(--rayon);
+  background: var(--plan);
+  font: 13px/1.5 var(--police-code);
+  user-select: all;
+}
+
+.dashboard-corps {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.dashboard-place {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden scroll;
+  padding: calc(12px * var(--zoom));
+}
+
+/* Grille */
+
+.grille .react-grid-item > .tuile {
+  height: 100%;
+}
+
+.grille .react-grid-item.react-grid-placeholder {
+  border: 1px dashed var(--fil);
+  border-radius: 4px;
+  background: var(--survol);
+  opacity: 1;
+}
+
+.grille .react-resizable-handle::after {
+  right: 5px !important;
+  bottom: 5px !important;
+  border-color: var(--texte-doux) !important;
+}
+
+.grille[data-edition='true'] .react-resizable-handle {
+  opacity: 0.6 !important;
+}
+
+.tuile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--ligne);
+  border-radius: 4px;
+  background: var(--fond);
+}
+
+.tuile[data-genre='texte']:not([data-edition='true']) {
+  border-color: transparent;
+  background: none;
+}
+
+/* Sans titre, la poignée passe par-dessus le texte au lieu de le pousser */
+.tuile[data-genre='texte'] .tuile-tete:has(h3:empty) {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+}
+
+.tuile[data-reglee='true'] {
+  outline: 2px solid var(--texte);
+  outline-offset: 1px;
+}
+
+.tuile-tete {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  zoom: var(--zoom);
+}
+
+.grille[data-edition='true'] .tuile-tete {
+  cursor: grab;
+}
+
+.tuile-tete h3 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tuile-actions {
+  display: flex;
+  opacity: 0;
+}
+
+.tuile:hover .tuile-actions,
+.tuile:focus-within .tuile-actions,
+.tuile[data-edition='true'] .tuile-actions,
+.tuile-actions:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+.tuile-actions .bouton.icone {
+  width: 26px;
+  height: 26px;
+  color: var(--texte-doux);
+}
+
+.tuile-corps {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 10px 8px;
+}
+
+.tuile[data-genre='tableau'] .tuile-corps {
+  padding: 0;
+}
+
+.tuile[data-genre='texte'] .tuile-corps {
+  overflow: auto;
+}
+
+.tuile-tableau {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  zoom: var(--zoom);
+}
+
+.tuile-tableau[data-ancien='true'] {
+  opacity: 0.55;
+}
+
+.tuile-grande {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: flex;
+  background: var(--fond);
+}
+
+.tuile-grande > .tuile {
+  flex: 1;
+  padding: 10px 14px 14px;
+  border: 0;
+}
+
+.tuile-grande .tuile-tete h3 {
+  font-size: 18px;
+}
+
+.tuile-fermer {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+}
+
+.prose {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 6px 2px;
+  line-height: 1.5;
+  zoom: var(--zoom);
+}
+
+.prose h3 {
+  font-size: 18px;
+}
+
+.prose h4 {
+  font-size: 15px;
+}
+
+.prose ul {
+  display: grid;
+  gap: 3px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.prose code {
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: var(--survol);
+  font-family: var(--police-code);
+  font-size: 13px;
+}
+
+/* Réglages d'une tuile */
+
+.reglages-tuile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: calc(290px * var(--zoom));
+  overflow: auto;
+  border-left: 1px solid var(--ligne);
+  background: var(--fond);
+}
+
+.reglages-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 4px 12px;
+  zoom: var(--zoom);
+}
+
+.reglages-communs {
+  gap: 8px;
+  padding: 4px 12px 12px;
+  border-bottom: 1px solid var(--ligne-douce);
+  zoom: var(--zoom);
+}
+
+.reglages-base {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reglages-tuile .volet {
+  flex: none;
+  width: auto;
+  overflow: visible;
+  border: 0;
+}
+
+.requetes-choix {
+  display: grid;
+  gap: 12px;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.requetes-choix h3 {
+  padding-bottom: 4px;
+  color: var(--texte-doux);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.requetes-choix li button {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.requetes-choix li button:hover {
+  background: var(--survol);
+}
+
+.requetes-choix li small {
+  overflow: hidden;
+  font-family: var(--police-code);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dans l'éditeur */
+
+.resultat-cadre {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.resultat-cadre > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Sur un téléphone, on lit : les tuiles s'empilent et la barre se réduit */
+
+@media (width < 700px) {
+  .page-dashboards > .entete {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+
+  .dashboard-place {
+    padding: 8px;
+  }
+
+  .barre-titre {
+    max-width: 100%;
+    margin-right: 0;
+    white-space: normal;
+  }
+
+  .barre-dashboard .barre-heure {
+    display: none;
+  }
+
+  .tuile-actions {
+    opacity: 1;
+  }
+}
+
+/* Impression : des pages préparées, et rien d'autre */
+
+.impression {
+  display: none;
+}
+
+@page dashboard {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff;
+  }
+
+  body:has(> .impression) > :not(.impression) {
+    display: none !important;
+  }
+
+  .impression {
+    display: block;
+    page: dashboard;
+  }
+
+  .impression svg {
+    display: block;
+    break-after: page;
+    print-color-adjust: exact;
+  }
+
+  .impression svg:last-child {
+    break-after: auto;
+  }
+}

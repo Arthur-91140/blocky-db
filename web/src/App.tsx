@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Annonce } from './composants/Annonce.tsx';
 import { Confirmation } from './composants/Confirmation.tsx';
 import { Disposition } from './composants/Disposition.tsx';
@@ -15,11 +15,15 @@ import { useExecutions } from './etat/execution.ts';
 import { ouvrirLesRequetes, usePartage } from './etat/partage.ts';
 import { textes, usePreferences } from './etat/preferences.ts';
 import { useSources } from './etat/sources.ts';
+import { useRoute } from './etat/route.ts';
 import { surveillerLaSaisie } from './etat/validation.ts';
 import { FenetresIa } from './ia/Fenetres.tsx';
 import { FenetreImport } from './import/Fenetre.tsx';
 import { FenetrePartage } from './partage/Fenetre.tsx';
 import { FenetresPostgres } from './postgres/Fenetres.tsx';
+
+/** La grille et les graphiques ne pèsent que sur ceux qui ouvrent un dashboard. */
+const PageDashboards = lazy(() => import('./dashboards/Page.tsx'));
 
 export function App() {
   const { cle, dialecte, etat, relire } = useSources();
@@ -27,6 +31,7 @@ export function App() {
   const fenetre = useCompte((c) => c.fenetre);
   const { attendu, ouvert } = usePartage();
   const lecture = useDocuments((d) => d.lecture);
+  const editeur = useRoute((r) => r.route.page === 'editeur');
 
   useEffect(() => {
     void usePartage.getState().arriver();
@@ -45,6 +50,7 @@ export function App() {
 
   // Ctrl + Entrée lance la requête, où que l'on soit
   useEffect(() => {
+    if (!editeur) return;
     const lancer = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.defaultPrevented || document.querySelector('dialog[open]')) return;
       e.preventDefault();
@@ -52,7 +58,7 @@ export function App() {
     };
     document.addEventListener('keydown', lancer);
     return () => document.removeEventListener('keydown', lancer);
-  }, []);
+  }, [editeur]);
 
   // Un fichier lâché n'importe où sur la page s'importe
   useEffect(() => {
@@ -74,13 +80,17 @@ export function App() {
   }, []);
 
   return (
-    <div className="application" data-lecture={lecture}>
-      <Entete />
-      <Tables />
-      <main>
-        <Onglets />
-        <Disposition />
-      </main>
+    <>
+      {editeur ? (
+        <div className="application" data-lecture={lecture}>
+          <Entete />
+          <Tables />
+          <main>
+            <Onglets />
+            <Disposition />
+          </main>
+        </div>
+      ) : <Suspense fallback={null}><PageDashboards /></Suspense>}
       <Confirmation />
       <FenetresCompte />
       <FenetresBases />
@@ -89,6 +99,6 @@ export function App() {
       {fenetre?.genre === 'import' && <FenetreImport {...(fenetre.fichier ? { fichier: fenetre.fichier } : {})} />}
       {fenetre?.genre === 'partage' && <FenetrePartage />}
       <Annonce />
-    </div>
+    </>
   );
 }

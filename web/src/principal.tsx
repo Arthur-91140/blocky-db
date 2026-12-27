@@ -11,6 +11,7 @@ import './styles/blocs.css';
 import './styles/wireframe.css';
 import './styles/ia.css';
 import './styles/graphiques.css';
+import './styles/dashboards.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
