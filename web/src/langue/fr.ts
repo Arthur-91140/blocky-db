@@ -327,6 +327,11 @@ export const fr = {
     echec_fournisseur: 'La connexion n’a pas abouti. L’adresse e-mail de ce compte est peut-être non confirmée.',
   } as Record<string, string>,
 
+  image: {
+    png: 'Image PNG',
+    svg: 'Image SVG',
+  },
+
   bases: {
     importees: 'Vos bases',
     importer: 'Importer un fichier…',

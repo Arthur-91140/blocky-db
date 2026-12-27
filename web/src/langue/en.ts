@@ -325,6 +325,11 @@ export const en: Textes = {
     echec_fournisseur: 'Signing in did not work. The email address of that account may not be confirmed.',
   },
 
+  image: {
+    png: 'PNG image',
+    svg: 'SVG image',
+  },
+
   bases: {
     importees: 'Your databases',
     importer: 'Import a file…',
