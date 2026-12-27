@@ -1,6 +1,7 @@
 /** Assemble le serveur : protections communes, routes et interface construite. */
 
 import { randomBytes } from 'node:crypto';
+import path from 'node:path';
 import cookie from '@fastify/cookie';
 import limite from '@fastify/rate-limit';
 import statique from '@fastify/static';
@@ -9,10 +10,16 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Fichiers } from './bases/fichiers.ts';
 import { MoteurSqlite } from './bases/sqlite.ts';
 import { Refus } from './commun/refus.ts';
+import { preparerEnvoi } from './comptes/courriels.ts';
+import type { Envoyer } from './comptes/courriels.ts';
+import { Magasin } from './comptes/magasin.ts';
+import type { Utilisateur } from './comptes/magasin.ts';
+import { Comptes, DUREE_SESSION } from './comptes/service.ts';
 import { ErreurMoteur } from './commun/resultat.ts';
 import { VERSION_EXEMPLE, genererExemple } from './exemple/generer.ts';
 import type { Langue } from './exemple/generer.ts';
 import type { Reglages } from './reglages.ts';
+import { routesComptes } from './routes/comptes.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
 import type { Visiteur } from './sources.ts';
@@ -59,7 +66,12 @@ const langueDe = (r: FastifyRequest): Langue => {
   return /^\s*fr\b/i.test(r.headers['accept-language'] ?? '') ? 'fr' : 'en';
 };
 
-export async function creerApplication(reglages: Reglages): Promise<FastifyInstance> {
+export interface Dependances {
+  /** Remplace l'envoi des e-mails, pour les tests. */
+  envoyer?: Envoyer;
+}
+
+export async function creerApplication(reglages: Reglages, dependances: Dependances = {}): Promise<FastifyInstance> {
   const securise = reglages.adresse.startsWith('https://');
   const app = Fastify({
     logger: reglages.journal === 'silencieux' ? false : { level: reglages.journal, redact: ['req.headers.cookie', 'req.headers.authorization'] },
@@ -76,12 +88,19 @@ export async function creerApplication(reglages: Reglages): Promise<FastifyInsta
   const sqlite = new MoteurSqlite(ateliers, fichiers);
   for (const f of await fichiers.interrompues()) await sqlite.reparer(f).catch((e) => app.log.error(e, 'base non réparée'));
   const sources = new Sources(fichiers, sqlite);
+  const magasin = new Magasin(path.join(reglages.donnees, 'application.sqlite'));
+  const envoyer = dependances.envoyer ?? preparerEnvoi(reglages.courriels, (t) => app.log.info(t));
+  const comptes = new Comptes(magasin, envoyer, reglages.adresse);
 
-  const menage = setInterval(() => void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e)), JOUR / 24);
+  const menage = setInterval(() => {
+    magasin.nettoyer();
+    void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e));
+  }, JOUR / 24);
   menage.unref();
   app.addHook('onClose', async () => {
     clearInterval(menage);
     ateliers.arreter();
+    magasin.fermer();
   });
 
   await app.register(cookie);
@@ -102,7 +121,12 @@ export async function creerApplication(reglages: Reglages): Promise<FastifyInsta
       essai = randomBytes(16).toString('base64url');
       reponse.setCookie('essai', essai, { path: '/', httpOnly: true, sameSite: 'lax', secure: securise, maxAge: 30 * 86400 });
     }
-    r.visiteur = { essai, langue: langueDe(r) };
+    const jeton = r.cookies.session;
+    const connu = jeton ? comptes.reconnaitre(jeton) : null;
+    if (connu?.prolongee) {
+      reponse.setCookie('session', jeton!, { path: '/', httpOnly: true, sameSite: 'lax', secure: securise, maxAge: DUREE_SESSION / 1000 });
+    }
+    r.visiteur = { essai, langue: langueDe(r), utilisateur: connu?.utilisateur ?? null };
   });
 
   app.addHook('onSend', async (r, reponse) => {
@@ -129,6 +153,8 @@ export async function creerApplication(reglages: Reglages): Promise<FastifyInsta
   });
 
   app.get('/api/sante', async () => ({ etat: 'ok' }));
+  const effacer = async (u: Utilisateur) => magasin.supprimerUtilisateur(u.id);
+  routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer });
   routesSources(app, sources, (r) => r.visiteur);
 
   if (reglages.interface) {
