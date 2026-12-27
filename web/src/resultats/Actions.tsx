@@ -1,9 +1,11 @@
 /** Résumé et actions du panneau Résultat, posés dans sa barre de titre. */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { enregistrerFichier, telecharger } from '../api.ts';
 import { Menu } from '../composants/Menu.tsx';
-import { nomDeFichier, useOnglet } from '../etat/documents.ts';
+import { useCompte } from '../etat/compte.ts';
+import { chargerLaListe, useDashboards } from '../etat/dashboards.ts';
+import { nomDeFichier, useDocuments, useOnglet } from '../etat/documents.ts';
 import { enErreurApi, useExecution, useExecutions } from '../etat/execution.ts';
 import { duree, nombre, useTextes } from '../etat/preferences.ts';
 import { adresse, schemaActuel, useSources } from '../etat/sources.ts';
@@ -21,6 +23,28 @@ export function ResumeResultat() {
   if (r.colonnes.length) quoi = r.tronque ? t.premieres(nombre(n)) : t.lignes(nombre(n), n > 1);
   else if (r.modifiees !== null) quoi = t.modifiees(nombre(r.modifiees), r.modifiees);
   return <span className="doux nombre barre-note">{`${quoi} ${t.en(duree(r.duree))}`}</span>;
+}
+
+/** Menu des dashboards où poser le résultat affiché. */
+export function PoserSurUnDashboard({ genre }: { genre: 'graphique' | 'tableau' }) {
+  const t = useTextes().dashboards;
+  const liste = useDashboards((d) => d.liste);
+  const { pret, compte } = useCompte();
+  useEffect(() => {
+    if (pret) void chargerLaListe();
+  }, [pret, compte?.email]);
+  const poser = (id: string | null) => void import('../dashboards/editeur.ts').then(({ poserSurUnDashboard }) => poserSurUnDashboard(id, genre));
+  return (
+    <Menu
+      cote="droite" etiquette={t.poserAide}
+      entrees={[
+        { genre: 'titre', texte: t.poserAide }, ...(liste ?? []).map((d) => ({ texte: d.nom, faire: () => poser(d.id) })), ...(liste?.length ? [{ genre: 'filet' as const }] : []),
+        { texte: `${t.versNouveau}…`, faire: () => poser(null) },
+      ]}
+    >
+      {t.poser}
+    </Menu>
+  );
 }
 
 export function ActionsResultat() {
@@ -46,6 +70,7 @@ export function ActionsResultat() {
     }
   };
   const graphique = useGraphiqueMontre();
+  const partagee = useDocuments((d) => d.lecture);
   const exports = useExports();
   const lecture = execution?.etat === 'fait' && !execution.bilan.ecrit && execution.bilan.resultats.some((r) => r.colonnes.length > 0);
 
@@ -69,6 +94,7 @@ export function ActionsResultat() {
           {t.revenir}
         </button>
       )}
+      {lecture && !partagee && <PoserSurUnDashboard genre={graphique ? 'graphique' : 'tableau'} />}
       <Menu
         cote="droite"
         entrees={[
