@@ -44,6 +44,7 @@ export const dashboardsEn: typeof dashboardsFr = {
   vide: 'This dashboard is empty.',
   ajouterGraphique: 'Add a chart',
   ajouterTableau: 'Add a table',
+  composerIa: 'Build with AI',
   choisirRequete: 'Choose the query to show. The tile will keep its own copy.',
   aucuneRequete: 'No queries in this browser. Write one in the editor, then add it here.',
   ecrireRequete: 'Write a query in the editor',
