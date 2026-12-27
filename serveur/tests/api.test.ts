@@ -44,7 +44,7 @@ describe('erreurs', () => {
   });
 
   it.each([
-    ['GET', '/api/sources/base:inconnue/schema', undefined, 404, 'source_inconnue'],
+    ['GET', '/api/sources/base:inconnue/schema', undefined, 401, 'connexion_requise'],
     ['GET', '/api/sources/..%2F..%2Fetc/schema', undefined, 400, 'demande_invalide'],
     ['POST', `${EXEMPLE}/executer`, {}, 400, 'demande_invalide'],
     ['POST', `${EXEMPLE}/exporter`, { sql: 'DELETE FROM amis', format: 'csv' }, 422, 'rien_a_exporter'],

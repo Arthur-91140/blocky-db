@@ -8,6 +8,7 @@ import statique from '@fastify/static';
 import Fastify, { LogController } from 'fastify';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Fichiers } from './bases/fichiers.ts';
+import { Importees } from './bases/importees.ts';
 import { MoteurSqlite } from './bases/sqlite.ts';
 import { Refus } from './commun/refus.ts';
 import { preparerEnvoi } from './comptes/courriels.ts';
@@ -19,6 +20,7 @@ import { ErreurMoteur } from './commun/resultat.ts';
 import { VERSION_EXEMPLE, genererExemple } from './exemple/generer.ts';
 import type { Langue } from './exemple/generer.ts';
 import type { Reglages } from './reglages.ts';
+import { routesBases } from './routes/bases.ts';
 import { routesComptes } from './routes/comptes.ts';
 import { routesSources } from './routes/sources.ts';
 import { Sources } from './sources.ts';
@@ -87,13 +89,15 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   const ateliers = new Ateliers({ nombre: reglages.ateliers, dossiers: [reglages.donnees], memoireMax: reglages.memoireAtelier });
   const sqlite = new MoteurSqlite(ateliers, fichiers);
   for (const f of await fichiers.interrompues()) await sqlite.reparer(f).catch((e) => app.log.error(e, 'base non réparée'));
-  const sources = new Sources(fichiers, sqlite);
   const magasin = new Magasin(path.join(reglages.donnees, 'application.sqlite'));
+  const importees = new Importees(magasin, fichiers, ateliers, sqlite, reglages.placeMax);
+  const sources = new Sources(fichiers, sqlite, magasin, importees);
   const envoyer = dependances.envoyer ?? preparerEnvoi(reglages.courriels, (t) => app.log.info(t));
   const comptes = new Comptes(magasin, envoyer, reglages.adresse);
 
   const menage = setInterval(() => {
     magasin.nettoyer();
+    void importees.nettoyer();
     void fichiers.nettoyer(DUREE_ESSAI).catch((e) => app.log.error(e));
   }, JOUR / 24);
   menage.unref();
@@ -153,8 +157,12 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   });
 
   app.get('/api/sante', async () => ({ etat: 'ok' }));
-  const effacer = async (u: Utilisateur) => magasin.supprimerUtilisateur(u.id);
+  const effacer = async (u: Utilisateur) => {
+    await importees.toutSupprimer(u);
+    magasin.supprimerUtilisateur(u.id);
+  };
   routesComptes(app, { comptes, adresse: reglages.adresse, securise, fournisseurs: reglages.fournisseurs, effacer });
+  await routesBases(app, importees, magasin);
   routesSources(app, sources, (r) => r.visiteur);
 
   if (reglages.interface) {
