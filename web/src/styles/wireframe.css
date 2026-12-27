@@ -17,6 +17,11 @@
   color-scheme: inherit;
 }
 
+.wireframe .react-flow__background,
+.schema .react-flow__background {
+  background: none;
+}
+
 .wireframe-vide {
   display: grid;
   flex: 1;
