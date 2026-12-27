@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import type { FunctionComponent } from 'react';
 import { ActionsResultat, ResumeResultat } from '../resultats/Actions.tsx';
 import { Resultats } from '../resultats/Resultats.tsx';
-import { BarreGraphique, VuePanneauGraphique } from '../graphiques/Panneau.tsx';
+import { BarreGraphique, VuePanneauGraphique } from '../graphiques/Paresseux.tsx';
 import { EditeurSql } from '../sql/EditeurSql.tsx';
 import { ActionsSql } from '../sql/Actions.tsx';
 import { ActionsIa, VueIa } from '../ia/Panneau.tsx';

@@ -3,29 +3,26 @@
 import { ecrireLecture, ecrirePourLaRequete, lireColonnes, lireGraphique, manqueDe, proposer } from '@blocky-db/graphiques';
 import type { ColonneLue, Graphique, ResultatLu } from '@blocky-db/graphiques';
 import type { BilanExecution } from '@blocky-db/serveur/api';
-import { createRef, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dehors } from '../composants/Dehors.tsx';
 import { Dialogue } from '../composants/Dialogue.tsx';
 import { Menu } from '../composants/Menu.tsx';
-import type { Entree } from '../composants/Menu.tsx';
-import { useCompte } from '../etat/compte.ts';
 import { useDisposition } from '../etat/disposition.ts';
-import { nomDeFichier, useDocuments, useOnglet } from '../etat/documents.ts';
+import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution } from '../etat/execution.ts';
 import type { Execution } from '../etat/execution.ts';
-import { dessine, useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
+import { dessine, place, useGraphiques } from '../etat/graphiques.ts';
 import { usePartage } from '../etat/partage.ts';
 import { nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
-import { enregistrerDessin } from '../image/fichier.ts';
 import { PoserSurUnDashboard } from '../resultats/Actions.tsx';
 import { Tableau } from '../resultats/Resultats.tsx';
 import { nomDeSortie } from './formats.ts';
-import { Bascule } from './Formulaire.tsx';
 import { Detacher, Reglages } from './icones.tsx';
-import { enTableau, enregistrerLesValeurs, imageDuGraphique } from './image.ts';
+import { useExports } from './Paresseux.tsx';
 import { instructionRelancable, lireValeurs } from './terrain.ts';
 import type { Terrain } from './terrain.ts';
+import { enTableau } from './valeurs.ts';
 import { Volet } from './Volet.tsx';
 import { VueGraphique } from './VueGraphique.tsx';
 
@@ -90,7 +87,6 @@ export function useGraphiqueCourant(propositions: readonly Graphique[]): Graphiq
   return useMemo(() => lireGraphique(graphique) ?? propositions[0] ?? null, [graphique, propositions]);
 }
 
-const place = createRef<HTMLDivElement>();
 
 // ------------------------------------------------------------------ panneau
 
@@ -146,25 +142,6 @@ function nomSimple(s: Parameters<typeof nomDeSortie>[0], langue: string, t: Retu
 }
 
 // ------------------------------------------------------------------ barre de titre
-
-/** Entrées d'export propres au graphique. */
-export function useExports(): Entree[] {
-  const t = useTextes();
-  const annoncer = useCompte((c) => c.annoncer);
-  const image = async (format: 'png' | 'svg') => {
-    const [c, cadre] = [dessine.current, place.current];
-    if (!c || !cadre) return;
-    try {
-      await enregistrerDessin(await imageDuGraphique(c, cadre), `${nomDeFichier()}-${t.graphiques.graphique.toLowerCase()}`, format);
-    } catch {
-      annoncer(t.graphiques.imageRatee);
-    }
-  };
-  return [
-    { texte: t.image.png, faire: () => void image('png') }, { texte: t.image.svg, faire: () => void image('svg') },
-    { texte: t.graphiques.valeursCsv, faire: () => dessine.current && enregistrerLesValeurs(dessine.current, `${nomDeFichier()}-valeurs`) },
-  ];
-}
 
 function VoirLesValeurs({ fermer }: { fermer: () => void }) {
   const t = useTextes();
@@ -224,17 +201,3 @@ export function BarreGraphique() {
     </>
   );
 }
-
-/** Passe du tableau au graphique, dans le panneau Résultat. */
-export function BasculeResultat() {
-  const t = useTextes().graphiques;
-  const { id } = useOnglet();
-  const montrer = useGraphiques((g) => g.montrer);
-  const montre = useGraphiqueMontre();
-  const detache = useDisposition((d) => d.visibles.includes('graphique'));
-  const photo = usePartage((p) => p.ouvert?.photo);
-  // Une photo ne contient que ce qui était à l'écran : le tableau ou le graphique
-  if (detache || photo) return null;
-  return <Bascule nom={t.affichage} valeur={montre ? 'graphique' : 'tableau'} choix={[['tableau', t.tableau], ['graphique', t.graphique]]} changer={(v) => montrer(id, v === 'graphique')} />;
-}
-

@@ -29,6 +29,8 @@ interface EtatGraphiques {
 
 /** Ce qui est dessiné en ce moment : pour l'exporter, le partager ou le commenter. Un seul graphique de requête est visible à la fois. */
 export const dessine: { current: Contexte | null } = { current: null };
+/** Cadre où il est dessiné. */
+export const place: { current: HTMLDivElement | null } = { current: null };
 
 const PASSE_MAX = 60;
 const gardee = (id: string) => useDocuments.getState().onglets.find((o) => o.id === id)?.graphique ?? null;

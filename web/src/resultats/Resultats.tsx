@@ -10,7 +10,7 @@ import { usePartage } from '../etat/partage.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { useSources } from '../etat/sources.ts';
-import { VuePanneauGraphique } from '../graphiques/Panneau.tsx';
+import { VuePanneauGraphique } from '../graphiques/Paresseux.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 const HAUTEUR = 27;
