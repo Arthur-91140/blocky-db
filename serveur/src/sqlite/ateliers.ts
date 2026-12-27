@@ -32,6 +32,9 @@ interface Poste {
   travail: Travail | null;
   minuterie: NodeJS.Timeout | null;
   ronde: NodeJS.Timeout | null;
+  ne: number;
+  /** Mort avant d'avoir servi : son remplaçant attend un peu. */
+  absent: boolean;
 }
 
 export interface OptionsAteliers {
@@ -45,6 +48,8 @@ export interface OptionsAteliers {
 
 const MEMOIRE_MAX = 256 * 1024 * 1024;
 const RONDE = 50;
+/** Un processus qui meurt plus tôt que cela n'a sans doute pas réussi à démarrer. */
+const DEMARRAGE = 1000;
 
 /** Mémoire réelle d'un processus, en octets. Linux seulement ; 0 ailleurs. */
 function memoireDe(pid: number | undefined): number {
@@ -80,9 +85,15 @@ export class Ateliers {
         ...dossiers.map((d) => `--allow-fs-write=${d}`),
       ],
     });
-    const poste: Poste = { processus, travail: null, minuterie: null, ronde: null };
+    const poste: Poste = { processus, travail: null, minuterie: null, ronde: null, ne: Date.now(), absent: false };
     processus.on('message', (r: Retour) => this.terminer(poste, r));
-    const perdu = () => this.renvoyer(poste, new ErreurMoteur('memoire', 'worker exited'));
+    const perdu = () => {
+      const raison = new ErreurMoteur('memoire', 'worker exited');
+      if (poste.travail || Date.now() - poste.ne > DEMARRAGE) return this.renvoyer(poste, raison);
+      // Mort sans avoir rien reçu à faire : sans pause, il serait relancé des centaines de fois par seconde
+      if (!poste.absent) setTimeout(() => this.renvoyer(poste, raison), DEMARRAGE).unref();
+      poste.absent = true;
+    };
     processus.on('exit', perdu);
     processus.on('error', perdu);
     return poste;
@@ -115,7 +126,7 @@ export class Ateliers {
 
   private avancer(): void {
     for (const poste of this.postes) {
-      if (poste.travail) continue;
+      if (poste.travail || poste.absent) continue;
       const travail = this.file.shift();
       if (!travail) return;
       const { delai } = travail;
