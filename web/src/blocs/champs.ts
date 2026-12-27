@@ -61,7 +61,7 @@ export class ChampBouton extends Blockly.Field {
 
   private get montre(): boolean {
     const b = this.getSourceBlock();
-    return !!b && !b.isInFlyout && (!this.discret || b.id === actif);
+    return !!b && !b.isInFlyout && !b.workspace.isReadOnly() && (!this.discret || b.id === actif);
   }
 
   override initView(): void {

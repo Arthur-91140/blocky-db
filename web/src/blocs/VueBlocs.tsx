@@ -102,7 +102,7 @@ export function VueBlocs() {
   const depuisLaPalette = useRef(false);
   const dernierChoisi = useRef<string | null>(null);
   const [pret, setPret] = useState(false);
-  const { version, origine, choisi, lu, dialecte } = useDocuments();
+  const { version, origine, choisi, lu, dialecte, lecture } = useDocuments();
   const { langue, sombre } = usePreferences();
   const tables = useSources((s) => s.tables);
   const vide = lu.instructions.length === 0;
@@ -218,8 +218,15 @@ export function VueBlocs() {
   };
 
   useEffect(() => {
-    if (pret && origine !== 'blocs') dessiner(origine === 'ouverture');
-  }, [pret, version, origine]);
+    const e = espace.current;
+    if (!pret || !e) return;
+    if (e.isReadOnly() !== lecture) {
+      e.setIsReadOnly(lecture);
+      e.getToolbox()?.setVisible(!lecture);
+      Blockly.svgResize(e);
+    }
+    if (origine !== 'blocs') dessiner(origine === 'ouverture');
+  }, [pret, version, origine, lecture]);
 
   useEffect(() => {
     if (!pret) return;

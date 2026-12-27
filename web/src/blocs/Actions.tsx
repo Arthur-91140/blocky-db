@@ -12,8 +12,9 @@ import { espaceCourant } from './VueBlocs.tsx';
 /** Revenir et rétablir, communs aux blocs et au wireframe. */
 export function Historique() {
   const t = useTextes().blocs;
-  const { actif, revenir, retablir, version } = useDocuments();
+  const { actif, lecture, revenir, retablir, version } = useDocuments();
   void version;
+  if (lecture) return null;
   return (
     <>
       <button type="button" className="bouton" disabled={!peutRevenir(actif)} onClick={revenir}>{t.annuler}</button>

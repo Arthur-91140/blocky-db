@@ -99,9 +99,9 @@ export function EditeurSql() {
   const t = useTextes();
   const cadre = useRef<HTMLDivElement>(null);
   const vue = useRef<EditorView | null>(null);
-  const reglages = useMemo(() => ({ langue: new Compartment(), invite: new Compartment() }), []);
+  const reglages = useMemo(() => ({ langue: new Compartment(), invite: new Compartment(), lecture: new Compartment() }), []);
   const { sql: texte, id } = useOnglet();
-  const { version, origine, lu, dialecte, choisi: noeud } = useDocuments();
+  const { version, origine, lu, dialecte, lecture, choisi: noeud } = useDocuments();
   const { tables } = useSources();
   const execution = useExecution();
 
@@ -121,6 +121,7 @@ export function EditeurSql() {
           EditorState.tabSize.of(2),
           reglages.langue.of(langue(useDocuments.getState().dialecte)),
           reglages.invite.of([]),
+          reglages.lecture.of([]),
           autocompletion({ override: [suggerer(schemaActuel)], icons: false, closeOnBlur: true }),
           teintes(() => useDocuments.getState().dialecte),
           choisi,
@@ -177,10 +178,11 @@ export function EditeurSql() {
       effects: [
         reglages.langue.reconfigure(sql({ dialect: dialecte === 'postgres' ? PostgreSQL : SQLite })),
         reglages.invite.reconfigure(placeholder(t.sql.vide)),
+        reglages.lecture.reconfigure(EditorState.readOnly.of(lecture)),
         changerDialecte.of(null),
       ],
     });
-  }, [dialecte, t, reglages]);
+  }, [dialecte, t, reglages, lecture]);
 
   // Surligne la clause choisie dans les blocs ou le wireframe
   useEffect(() => {
