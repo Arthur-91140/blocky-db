@@ -1,0 +1,29 @@
+{
+  "name": "blocky-db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Construire et exécuter du SQL en blocs, en wireframe ou en code",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "author": "Arthur Pruvost Rivière",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "workspaces": [
+    "sql",
+    "serveur",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node outils/dev.mjs",
+    "verifier": "npm run types && npm test",
+    "types": "tsc -b",
+    "test": "vitest run",
+    "construire": "npm run construire -w web && npm run construire -w serveur"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
