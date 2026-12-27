@@ -146,7 +146,7 @@ const REGLES: Record<Dialecte, () => Regle[]> = {
       [/^23514 .*constraint "(.+?)"/, ([, c]) => ({ titre: t.verification(c!) })],
       [/^22012 /, () => ({ titre: t.divisionZero })],
       [/^42501 /, () => ({ titre: t.droits })],
-      [/^25006 /, () => ({ titre: t.lectureSeule })],
+      [/^25006 /, () => ({ titre: t.lectureSeule, aide: t.permettreLEcriture })],
     ];
   },
 };
@@ -180,7 +180,7 @@ function situer(c: Contexte, rang: number, position: number | undefined, mot: st
 export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
   const t = textes().erreurs;
   const simple = (titre: string, aide: string | null = null): Explication => ({ titre, aide, origine: null, pos: null });
-  const detail = e.detail as { instruction?: number; position?: number; origine?: string; complement?: string; delai?: number };
+  const detail = e.detail as { instruction?: number; position?: number; origine?: string; complement?: string; delai?: number; lecture?: boolean };
 
   switch (e.code) {
     case 'reseau':
@@ -189,6 +189,13 @@ export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
       return simple(t.demandes);
     case 'source_inconnue':
       return simple(t.introuvable);
+    case 'mot_de_passe_requis':
+      return simple(textes().postgres.motDePasseManque);
+    case 'moteur_connexion': {
+      const { raisons } = textes().postgres;
+      const connue = raisons[String(detail.complement)];
+      return { titre: connue ?? raisons.autre!, aide: null, origine: connue ? null : e.message, pos: null };
+    }
     case 'trop_volumineux':
       return simple(t.trop);
     case 'rien_a_exporter':
@@ -200,7 +207,7 @@ export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
     case 'moteur_taille':
       return simple(t.taille);
     case 'moteur_interdit':
-      return simple(t.interdit(detail.complement ?? 'SQL'));
+      return simple(detail.lecture ? t.transactionLecture : t.interdit(detail.complement ?? 'SQL'));
     case 'moteur_lecture_seule':
       return simple(t.lectureSeule);
     case 'moteur_transaction_ouverte':
