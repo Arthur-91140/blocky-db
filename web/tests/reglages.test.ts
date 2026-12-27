@@ -3,7 +3,7 @@ import type { Cellule, Graphique } from '@blocky-db/graphiques';
 import { describe, expect, it } from 'vitest';
 import { auNiveau, filtresDeLAxe, plusBas } from '../src/graphiques/descente.ts';
 import { ecrireCategorie, ecrireDate, ecrireNombre, ecrirePeriodes } from '../src/graphiques/formats.ts';
-import { echelle, encreSur, melanger } from '../src/graphiques/palette.ts';
+import { echelle, encreSur, lireCouleurs, melanger } from '../src/graphiques/palette.ts';
 import { avecFormat, avecType, convient, deplacerChamp, emplacementDe, modifierChamp, placeNaturelle, poserChamp, preparer } from '../src/graphiques/reglages.ts';
 import { fr } from '../src/langue/fr.ts';
 
@@ -120,5 +120,13 @@ describe('couleurs', () => {
   it('mélange, et choisit une encre lisible', () => {
     expect([melanger('#ffffff', '#000000', 0), melanger('#ffffff', '#000000', 1)]).toEqual(['#ffffff', '#000000']);
     expect([encreSur('#fae8ff'), encreSur('#4a044e')]).toEqual(['#15191a', '#ffffff']);
+  });
+
+  it('lit les couleurs que la construction du site a abrégées', () => {
+    const { style } = document.documentElement;
+    for (const [nom, v] of [['--fond', '#fff'], ['--donnee-1', ' #0af '], ['--texte', 'red']] as const) style.setProperty(nom, v);
+    const { fond, series, texte } = lireCouleurs();
+    expect([fond, series[0], texte]).toEqual(['#ffffff', '#00aaff', '#15191a']);
+    for (const nom of ['--fond', '--donnee-1', '--texte']) style.removeProperty(nom);
   });
 });

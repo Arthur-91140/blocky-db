@@ -24,9 +24,15 @@ const DEFAUT: Couleurs = {
   fond: '#ffffff', plan: '#f7f8f8', survol: '#eff1f1', texte: '#15191a', doux: '#5b6466', ligne: '#d6dada', douce: '#e9ecec', fil: '#7c8688', bien: '#15803d', mal: '#c62828',
 };
 
+/** La construction du site abrège `#ffffff` en `#fff` : les mélanges ont besoin des six chiffres. */
+const enSixChiffres = (c: string): string => (/^#[0-9a-f]{3}$/i.test(c) ? `#${[...c.slice(1)].map((x) => x + x).join('')}` : c);
+
 export function lireCouleurs(): Couleurs {
   const s = getComputedStyle(document.documentElement);
-  const lire = (nom: string, defaut: string) => s.getPropertyValue(`--${nom}`).trim() || defaut;
+  const lire = (nom: string, defaut: string) => {
+    const lue = enSixChiffres(s.getPropertyValue(`--${nom}`).trim());
+    return /^#[0-9a-f]{6}$/i.test(lue) ? lue : defaut;
+  };
   return {
     series: DEFAUT.series.map((c, k) => lire(`donnee-${k + 1}`, c)),
     fond: lire('fond', DEFAUT.fond), plan: lire('plan', DEFAUT.plan), survol: lire('survol', DEFAUT.survol), texte: lire('texte', DEFAUT.texte),
