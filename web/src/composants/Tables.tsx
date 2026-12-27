@@ -28,7 +28,8 @@ function voirLeContenu(table: TableSchema): void {
 }
 
 /** Type court et lisible, dans les minuscules de la maquette. */
-const typeCourt = (type: string) => type.toLowerCase().replace('character varying', 'varchar').replace('timestamp without time zone', 'timestamp').replace('timestamp with time zone', 'timestamptz');
+export const typeCourt = (type: string): string =>
+  type.toLowerCase().replace('character varying', 'varchar').replace(/^character\b/, 'char').replace(/(time(?:stamp)?)(\(\d\))? without time zone/, '$1$2').replace(/(time(?:stamp)?)(\(\d\))? with time zone/, '$1tz$2');
 
 function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: boolean; basculer: () => void }) {
   const t = useTextes().tables;
