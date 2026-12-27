@@ -1,6 +1,7 @@
 import type { Dashboard, Filtre, Tuile } from '@blocky-db/graphiques';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXEMPLE, dashboardExemple } from '../src/dashboards/exemples.ts';
+import { modifierLaRequete } from '../src/dashboards/editeur.ts';
 import { lireLeFichier, relier, sourcesDe } from '../src/dashboards/fichier.ts';
 import { couperEnPages } from '../src/dashboards/image.ts';
 import { filtresPour, requeteDe } from '../src/dashboards/terrain.ts';
@@ -13,6 +14,7 @@ import type { TuileNeuve } from '../src/etat/dashboards.ts';
 import { toutOublier, useDocuments } from '../src/etat/documents.ts';
 import { useExecutions, valeurSaisie } from '../src/etat/execution.ts';
 import { adresseDe, aller, useRoute } from '../src/etat/route.ts';
+import { useSources } from '../src/etat/sources.ts';
 
 const e = () => useDashboards.getState();
 const titres = () => e().ouvert!.tuiles.map((t) => t.titre);
@@ -283,6 +285,33 @@ describe('adresses', () => {
     history.back();
     await vi.waitFor(() => expect(useRoute.getState().route).toEqual({ page: 'dashboards', id: 'abc' }));
     expect(adresseDe({ page: 'dashboards', id: null })).toBe('/d');
+  });
+});
+
+describe('aller-retour avec l’éditeur', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const jeux = dashboardExemple('fr').tuiles.find((t) => t.id === 'jeux')!;
+  const servir = (schema: () => Response) =>
+    vi.stubGlobal('fetch', async (adresse: string) => (adresse.endsWith('/schema') ? schema() : new Response(JSON.stringify({ resultats: [], ecrit: false, annulables: 0 }))));
+
+  it('attend que la base soit lue avant d’ouvrir la requête, et ne l’ouvre qu’une fois', async () => {
+    servir(() => new Response(JSON.stringify({ nom: 'jeux', dialecte: 'sqlite', tables: [], annulables: 0 })));
+    useSources.setState({ cle: 'exemple', etat: 'chargement', erreur: null });
+    useDocuments.setState({ cle: '' });
+    for (let k = 0; k < 2; k++) await modifierLaRequete(EXEMPLE, jeux);
+    const { cle, onglets, actif } = useDocuments.getState();
+    expect([cle, onglets.filter((o) => o.tuile?.id === 'jeux').length]).toEqual(['exemple:fr', 1]);
+    expect(onglets.find((o) => o.id === actif)).toMatchObject({ nom: 'Jeux les plus joués', sql: jeux.sql, graphique: jeux.graphique, tuile: { dashboard: EXEMPLE, id: 'jeux' } });
+    expect(useRoute.getState().route.page).toBe('editeur');
+  });
+
+  it('laisse demander le mot de passe sans parler de base absente', async () => {
+    servir(() => new Response(JSON.stringify({ erreur: { code: 'mot_de_passe_requis', detail: { connexion: 'x' } } }), { status: 409 }));
+    useCompte.setState({ annonce: null });
+    aller({ page: 'dashboards', id: 'd' });
+    await modifierLaRequete('d', { ...jeux, source: 'pg:x', dialecte: 'postgres' });
+    expect([useCompte.getState().annonce, useRoute.getState().route.page]).toEqual([null, 'dashboards']);
+    useSources.setState({ cle: 'exemple', erreur: null });
   });
 });
 
