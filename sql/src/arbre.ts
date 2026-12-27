@@ -201,16 +201,24 @@ export interface Cte extends Clause {
   type: 'cte';
   nom: string;
   colonnes: string[];
+  /** Indication propre à PostgreSQL. */
+  option: 'MATERIALIZED' | 'NOT MATERIALIZED' | null;
   requete: Requete;
 }
 
 export const LIENS = ['UNION', 'UNION ALL', 'INTERSECT', 'INTERSECT ALL', 'EXCEPT', 'EXCEPT ALL'] as const;
 export type Lien = (typeof LIENS)[number];
 
-/** Clauses d'une sélection qui peuvent porter des commentaires. */
-export type NomClause = 'source' | 'filtre' | 'groupes' | 'filtreGroupe' | 'tri' | 'limite';
+/** Clauses qui n'ont pas de nœud à elles : on garde ici leurs commentaires et leur emplacement. */
+export type NomClause = 'colonnes' | 'source' | 'filtre' | 'groupes' | 'filtreGroupe' | 'tri' | 'limite' | 'affectations';
 
-export interface Selection extends Clause {
+interface AvecClauses extends Clause {
+  notesDe?: Partial<Record<NomClause, string[]>>;
+  posDe?: Partial<Record<NomClause, Position>>;
+  blocDe?: Partial<Record<NomClause, string>>;
+}
+
+export interface Selection extends AvecClauses {
   type: 'selection';
   /** Ce qui la relie à la précédente. Vaut null pour la première. */
   lien: Lien | null;
@@ -223,10 +231,9 @@ export interface Selection extends Clause {
   filtreGroupe: Expression | null;
   /** Texte de la clause WINDOW, gardé tel quel. */
   fenetres: string | null;
-  notesDe?: Partial<Record<NomClause, string[]>>;
 }
 
-export interface Requete extends Noeud {
+export interface Requete extends AvecClauses {
   type: 'requete';
   recursif: boolean;
   ctes: Cte[];
@@ -236,7 +243,6 @@ export interface Requete extends Noeud {
   decalage: Expression | null;
   /** Fin de requête gardée telle quelle (`FOR UPDATE`, `FETCH FIRST …`). */
   fin: string | null;
-  notesDe?: Partial<Record<NomClause, string[]>>;
 }
 
 // ------------------------------------------------------------------ écriture
@@ -259,7 +265,7 @@ export interface Affectation extends Noeud {
   valeur: Expression;
 }
 
-export interface MiseAJour extends Clause {
+export interface MiseAJour extends AvecClauses {
   type: 'mise_a_jour';
   table: TableNommee;
   affectations: Affectation[];
@@ -267,7 +273,7 @@ export interface MiseAJour extends Clause {
   fin: string | null;
 }
 
-export interface Suppression extends Clause {
+export interface Suppression extends AvecClauses {
   type: 'suppression';
   table: TableNommee;
   filtre: Expression | null;
