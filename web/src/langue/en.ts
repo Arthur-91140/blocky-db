@@ -1,4 +1,5 @@
 import type { Textes } from './fr.ts';
+import { dashboardsEn } from './dashboards/en.ts';
 import { graphiquesEn } from './graphiques/en.ts';
 
 const s = (n: number) => (n === 1 ? '' : 's');
@@ -259,6 +260,7 @@ export const en: Textes = {
   },
 
   graphiques: graphiquesEn,
+  dashboards: dashboardsEn,
 
   danger: {
     titreSupprimer: (t) => `Delete every row of ${t}?`,
@@ -499,6 +501,7 @@ export const en: Textes = {
     motDePasseGarde: 'Leave empty to keep the current password.',
     motDePasseDemande: (qui, ou) => `Password for ${qui} on ${ou}.`,
     motDePasseManque: 'The password for this connection is needed.',
+    motDePasseDonner: 'Enter the password',
     connecter: 'Connect',
     essai: 'Connecting…',
     quandMeme: 'Continue anyway',
