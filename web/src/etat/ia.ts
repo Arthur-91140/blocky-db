@@ -5,7 +5,7 @@ import type { ClePubliee, Echange, ExtraitResultat, Modele, Niveau, NomFournisse
 import { create } from 'zustand';
 import { ErreurApi, demander } from '../api.ts';
 import type { Contexte } from '../graphiques/contexte.ts';
-import { tableauDesValeurs } from '../graphiques/image.ts';
+import { tableauDesValeurs } from '../graphiques/valeurs.ts';
 import { demanderLeMotDePasse } from './bases.ts';
 import { avecCompte, useCompte } from './compte.ts';
 import { useDisposition } from './disposition.ts';
