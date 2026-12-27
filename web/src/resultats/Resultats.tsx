@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
 import { corrigerAvecLIa } from '../etat/ia.ts';
+import { usePartage } from '../etat/partage.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { useSources } from '../etat/sources.ts';
@@ -179,7 +180,9 @@ function Resultat() {
   const montrer = useExecutions((e) => e.montrer);
   const { sql } = useOnglet();
   const graphique = useGraphiqueMontre();
+  const photo = usePartage((p) => p.ouvert?.photo?.contenu);
 
+  if (photo && 'donnees' in photo) return <div className="resultats" data-graphique="true"><VuePanneauGraphique /></div>;
   if (!execution) return <p className="resultat-vide doux">{t.vide}</p>;
   if (execution.etat === 'erreur' && execution.erreur.code === 'moteur_arret') return <p className="resultat-vide doux" role="status">{textes.erreurs.arret}</p>;
   if (execution.etat === 'erreur') return <Faute sql={execution.sql ?? sql} />;

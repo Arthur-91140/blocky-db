@@ -14,6 +14,7 @@ import { nomDeFichier, useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution } from '../etat/execution.ts';
 import type { Execution } from '../etat/execution.ts';
 import { useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
+import { usePartage } from '../etat/partage.ts';
 import { nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
@@ -46,8 +47,19 @@ export interface Matiere {
   propositions: Graphique[];
 }
 
+/** Valeurs d'un graphique jointes à un lien. */
+function useMatiereRecue(): Matiere | null {
+  const ouvert = usePartage((p) => p.ouvert);
+  return useMemo(() => {
+    const contenu = ouvert?.photo?.contenu;
+    if (!ouvert || !contenu || !('donnees' in contenu)) return null;
+    return { colonnes: [], propositions: [], terrain: { cle: 'photo', depart: { sql: ouvert.sql, dialecte: ouvert.dialecte, colonnes: [] }, photo: contenu.donnees, executer: null } };
+  }, [ouvert]);
+}
+
 /** Ce que la dernière exécution donne à dessiner. null s'il n'y a pas de tableau. */
 export function useMatiere(): { matiere: Matiere | null; enCours: boolean } {
+  const recue = useMatiereRecue();
   const execution = useExecution();
   const { cle, dialecte } = useSources();
   const { id } = useOnglet();
@@ -70,7 +82,7 @@ export function useMatiere(): { matiere: Matiere | null; enCours: boolean } {
       },
     };
   }, [faite, cle, dialecte]);
-  return { matiere, enCours: execution?.etat === 'encours' };
+  return { matiere: recue ?? matiere, enCours: execution?.etat === 'encours' };
 }
 
 /** Le graphique montré : celui qu'on a réglé, sinon la première proposition. */
@@ -82,6 +94,9 @@ export function useGraphiqueCourant(propositions: readonly Graphique[]): Graphiq
 /** Ce qui est dessiné en ce moment, pour les exports. Un seul graphique de requête est visible à la fois. */
 const dessine = createRef<Contexte | null>() as { current: Contexte | null };
 const place = createRef<HTMLDivElement>();
+
+/** Le graphique à l'écran, pour en partager les valeurs. */
+export const contexteDessine = (): Contexte | null => dessine.current;
 
 // ------------------------------------------------------------------ panneau
 
@@ -114,7 +129,7 @@ export function VuePanneauGraphique() {
             {g.format.sousTitre && <p className="doux">{g.format.sousTitre}</p>}
           </header>
         )}
-        <VueGraphique terrain={terrain} graphique={g} ensemble={`requete:${id}`} dessine={dessine} surTeintes={setTeintes} />
+        <VueGraphique terrain={terrain} graphique={g} ensemble={`requete:${id}`} dessine={dessine} surTeintes={setTeintes} vivant={terrain.executer !== null} />
       </div>
       {volet && !lecture && (
         <Volet
@@ -223,7 +238,9 @@ export function BasculeResultat() {
   const montrer = useGraphiques((g) => g.montrer);
   const montre = useGraphiqueMontre();
   const detache = useDisposition((d) => d.visibles.includes('graphique'));
-  if (detache) return null;
+  const photo = usePartage((p) => p.ouvert?.photo);
+  // Une photo ne contient que ce qui était à l'écran : le tableau ou le graphique
+  if (detache || photo) return null;
   return <Bascule nom={t.affichage} valeur={montre ? 'graphique' : 'tableau'} choix={[['tableau', t.tableau], ['graphique', t.graphique]]} changer={(v) => montrer(id, v === 'graphique')} />;
 }
 

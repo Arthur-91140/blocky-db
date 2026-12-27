@@ -7,15 +7,19 @@ import { useCompte } from '../etat/compte.ts';
 import { chargerLaListe, useDashboards } from '../etat/dashboards.ts';
 import { nomDeFichier, useDocuments, useOnglet } from '../etat/documents.ts';
 import { enErreurApi, useExecution, useExecutions } from '../etat/execution.ts';
-import { duree, nombre, useTextes } from '../etat/preferences.ts';
+import { usePartage } from '../etat/partage.ts';
+import { duree, nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { adresse, schemaActuel, useSources } from '../etat/sources.ts';
 import { useGraphiqueMontre } from '../etat/graphiques.ts';
 import { ActionsGraphique, BasculeResultat, useExports } from '../graphiques/Panneau.tsx';
 import { expliquer } from '../langue/erreurs.ts';
 
 export function ResumeResultat() {
-  const t = useTextes().resultat;
+  const { resultat: t, partage } = useTextes();
+  const langue = usePreferences((p) => p.langue);
+  const photo = usePartage((p) => p.ouvert?.photo);
   const e = useExecution();
+  if (photo) return <span className="doux nombre barre-note">{partage.photoDu(new Date(photo.quand).toLocaleString(langue, { dateStyle: 'long', timeStyle: 'short' }))}</span>;
   if (e?.etat !== 'fait' || e.bilan.resultats.length === 0) return null;
   const r = e.bilan.resultats[e.rang] ?? e.bilan.resultats[0]!;
   const n = r.lignes.length;
@@ -71,13 +75,14 @@ export function ActionsResultat() {
   };
   const graphique = useGraphiqueMontre();
   const partagee = useDocuments((d) => d.lecture);
+  const photo = usePartage((p) => p.ouvert?.photo?.contenu);
   const exports = useExports();
   const lecture = execution?.etat === 'fait' && !execution.bilan.ecrit && execution.bilan.resultats.some((r) => r.colonnes.length > 0);
 
   return (
     <>
       {note && <span className="barre-note" role="status">{note}</span>}
-      {graphique && <ActionsGraphique detachable />}
+      {(graphique || (photo && 'donnees' in photo)) && <ActionsGraphique detachable={!partagee} />}
       {annulables > 0 && (
         <button
           type="button"
@@ -98,10 +103,11 @@ export function ActionsResultat() {
       <Menu
         cote="droite"
         entrees={[
-          ...(graphique ? [...exports, { genre: 'filet' as const }] : []),
-          { texte: t.csv, inactive: !lecture, faire: () => void exporter('csv') },
-          { texte: t.csvExcel, inactive: !lecture, faire: () => void exporter('csv-excel') },
-          { texte: t.json, inactive: !lecture, faire: () => void exporter('json') },
+          ...(graphique || (photo && 'donnees' in photo) ? [...exports, { genre: 'filet' as const }] : []),
+          // L'export complet relit la base : une photo n'en a plus
+          { texte: t.csv, inactive: !lecture || !!photo, faire: () => void exporter('csv') },
+          { texte: t.csvExcel, inactive: !lecture || !!photo, faire: () => void exporter('csv-excel') },
+          { texte: t.json, inactive: !lecture || !!photo, faire: () => void exporter('json') },
           { genre: 'filet' },
           {
             texte: t.fichierSql, inactive: !sql.trim(),

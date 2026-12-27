@@ -29,9 +29,10 @@ export function App() {
   const { cle, dialecte, etat, relire } = useSources();
   const langue = usePreferences((p) => p.langue);
   const fenetre = useCompte((c) => c.fenetre);
-  const { attendu, ouvert } = usePartage();
+  const { attendu, ouvert, dashboard } = usePartage();
   const lecture = useDocuments((d) => d.lecture);
-  const editeur = useRoute((r) => r.route.page === 'editeur');
+  const page = useRoute((r) => r.route.page);
+  const editeur = page === 'editeur' || (page === 'partage' && !dashboard);
 
   useEffect(() => {
     void usePartage.getState().arriver();
@@ -81,7 +82,7 @@ export function App() {
 
   return (
     <>
-      {editeur ? (
+      {attendu ? <p className="application-attente doux">{textes().commun.chargement}</p> : editeur ? (
         <div className="application" data-lecture={lecture}>
           <Entete />
           <Tables />
