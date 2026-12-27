@@ -6,3 +6,7 @@ export type { Morceau } from './lexique.ts';
 export { lire, lireExpression } from './lecture.ts';
 export type { OptionsLecture } from './lecture.ts';
 export { ecrire, ecrireExpression, ecrireRequete } from './ecriture.ts';
+export * from './schema.ts';
+export * from './analyse.ts';
+export * from './etapes.ts';
+export * from './operations.ts';
