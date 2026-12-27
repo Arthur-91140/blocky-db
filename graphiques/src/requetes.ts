@@ -6,8 +6,8 @@
  * La base calcule ainsi sur toutes les lignes, et non sur celles du tableau.
  */
 
-import { binaire, copier, ecrireNom, ecrireRequete, ecrireTexte, estAgregat, lire, nombre, parcourirExpressions, requeteALEtape, texte } from '@blocky-db/sql';
-import type { Dialecte, Expression } from '@blocky-db/sql';
+import { binaire, copier, ecrireExpression, ecrireNom, ecrireRequete, ecrireTexte, estAgregat, libre, lire, nombre, parcourirExpressions, requeteALEtape, texte } from '@blocky-db/sql';
+import type { Dialecte, Expression, Requete } from '@blocky-db/sql';
 import { colonneDe } from './colonnes.ts';
 import type { ColonneLue, Genre } from './colonnes.ts';
 import { ecrireInstant, formeDuPas } from './dates.ts';
@@ -135,10 +135,13 @@ const nomsClairs = (colonnes: readonly ColonneLue[]) => colonnes.every((c) => c.
 export class Ecrivain {
   readonly depart: Depart;
   private readonly pg: boolean;
+  /** Ce qui remplace chaque colonne quand on écrit à l'intérieur de la requête, avant qu'elle ne porte ce nom. */
+  private readonly operandes: ReadonlyMap<string, string> | null;
 
-  constructor(depart: Depart) {
+  constructor(depart: Depart, operandes: ReadonlyMap<string, string> | null = null) {
     this.depart = depart;
     this.pg = depart.dialecte === 'postgres';
+    this.operandes = operandes;
   }
 
   nom(nom: string): string {
@@ -147,7 +150,7 @@ export class Ecrivain {
 
   /** Une colonne nue entre guillemets serait lue comme un texte par SQLite si elle n'existait pas. */
   colonne(nom: string): string {
-    return `source.${this.nom(nom)}`;
+    return this.operandes?.get(nom) ?? `source.${this.nom(nom)}`;
   }
 
   valeur(v: Valeur): string {
@@ -346,6 +349,58 @@ export function ecrirePourLaRequete(depart: Depart, g: Graphique, vue: Vue, opti
   const sens = (g.tri?.sens ?? (parValeur ? 'desc' : 'asc')) === 'desc' ? ' DESC' : '';
   const ordre = parValeur && mesures.length ? `${dimensions.length + 1}${sens}` : [`1${sens}`, ...dimensions.slice(1).map((_, k) => k + 2)].join(', ');
   return `${sql}\nORDER BY ${ordre};`;
+}
+
+/** Expression derrière chaque colonne d'une requête simple. Une valeur agrégée ou calculée sur une fenêtre n'en a pas. */
+function operandesDe({ sql, dialecte, colonnes }: Depart): { requete: Requete; operandes: Map<string, string> } | null {
+  try {
+    const instructions = lire(sql, { dialecte });
+    const [instruction] = instructions;
+    if (instructions.length !== 1 || instruction?.type !== 'lecture' || instruction.requete.selections.length !== 1) return null;
+    const s = instruction.requete.selections[0]!;
+    if (!s.source || s.colonnes.some((c) => c.expression.type === 'etoile') || s.colonnes.length !== colonnes.length) return null;
+    const operandes = new Map<string, string>();
+    s.colonnes.forEach(({ expression }, k) => {
+      let simple = true;
+      parcourirExpressions(expression, (e) => {
+        if (e.type === 'fonction' && (estAgregat(e.nom) || e.fenetre)) simple = false;
+      });
+      const texte = ecrireExpression(copier(expression), dialecte);
+      if (simple) operandes.set(colonnes[k]!.nom, expression.type === 'colonne' ? texte : `(${texte})`);
+    });
+    return { requete: instruction.requete, operandes };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fait entrer des filtres dans une requête qui se limite : « les dix jeux les plus
+ * joués », filtrée sur un pays, doit donner les dix de ce pays, et non ce qu'il reste
+ * de la première liste. Rend la requête et les filtres qui n'ont pas pu y entrer.
+ */
+export function faireEntrer(depart: Depart, filtres: readonly Filtre[]): { sql: string; reste: Filtre[] } {
+  const dehors = { sql: depart.sql, reste: [...filtres] };
+  if (filtres.length === 0) return dehors;
+  const lue = operandesDe(depart);
+  if (!lue || (!lue.requete.limite && !lue.requete.decalage)) return dehors;
+  const entrent = filtres.filter((f) => lue.operandes.has(f.colonne));
+  if (entrent.length === 0) return dehors;
+  const e = new Ecrivain(depart, lue.operandes);
+  const requete = copier(lue.requete);
+  const s = requete.selections[0]!;
+  const conditions = entrent.map((f): Expression => libre(`(${e.filtre(f)})`));
+  s.filtre = { type: 'logique', operateur: 'AND', termes: [...(s.filtre ? [s.filtre] : []), ...conditions] };
+  return { sql: ecrireRequete(requete, depart.dialecte), reste: filtres.filter((f) => !entrent.includes(f)) };
+}
+
+/** La même requête, dont on ne garde que certaines lignes. */
+export function ecrireFiltree(depart: Depart, vue: Vue): string {
+  const e = new Ecrivain(depart);
+  const conditions = e.conditions(vue);
+  if (!conditions) return depart.sql;
+  const { avec, de } = e.amener();
+  return `${avec}SELECT *\n${de}${conditions}`;
 }
 
 const enNoeud = (v: Valeur): Expression =>

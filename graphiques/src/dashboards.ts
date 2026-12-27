@@ -1,6 +1,7 @@
 /** La description d'un dashboard : ses tuiles, leurs requêtes et ses variables. Aucune donnée. */
 
 import type { Dialecte } from '@blocky-db/sql';
+import type { ColonneLue } from './colonnes.ts';
 import { lireGraphique } from './description.ts';
 import type { Graphique } from './description.ts';
 import { booleen, entier, liste, nombre, objet, parmi, texte } from './lecture.ts';
@@ -12,6 +13,7 @@ export const COLONNES = 12;
 export const TUILES_MAX = 60;
 export const VARIABLES_MAX = 20;
 export const SQL_MAX = 50_000;
+const COLONNES_MAX = 200;
 /** Minutes entre deux relectures. 0 : seulement à l'ouverture et sur demande. */
 export const RYTHMES = [0, 1, 5, 15, 60] as const;
 export type Rythme = (typeof RYTHMES)[number];
@@ -24,6 +26,16 @@ export interface Place {
   h: number;
 }
 
+/** Ce qu'une tuile retient de ses colonnes. Ni bornes ni valeurs : ce seraient déjà des données. */
+export type ColonneGardee = Pick<ColonneLue, 'nom' | 'origine' | 'type' | 'genre' | 'forme' | 'decalage' | 'entiers'>;
+
+export const garderLesColonnes = (l: readonly ColonneLue[]): ColonneGardee[] =>
+  l.slice(0, COLONNES_MAX).map(({ nom, origine, type, genre, forme, decalage, entiers }) => ({
+    nom, origine, type, genre, ...(forme ? { forme } : {}), ...(decalage ? { decalage } : {}), ...(entiers !== undefined ? { entiers } : {}),
+  }));
+
+export const retrouverLesColonnes = (l: readonly ColonneGardee[]): ColonneLue[] => l.map((c) => ({ ...c, distinctes: 0, vides: 0, longueur: 0 }));
+
 export interface Tuile {
   id: string;
   genre: 'graphique' | 'tableau' | 'texte';
@@ -33,6 +45,7 @@ export interface Tuile {
   source?: string;
   dialecte?: Dialecte;
   sql?: string;
+  colonnes?: ColonneGardee[];
   graphique?: Graphique;
   texte?: string;
   /** Un clic ailleurs ne la filtre pas. */
@@ -77,11 +90,16 @@ const lirePlace: Lecteur<Place> = (x) => {
   return p && { ...p, x: Math.min(p.x, COLONNES - p.l) };
 };
 
+const lireColonne = objet<ColonneGardee>(
+  { nom: texte(200), origine: texte(200), type: texte(80), genre: parmi(['nombre', 'date', 'texte', 'booleen', 'autre']), forme: parmi(['mois', 'jour', 'instant']), decalage: booleen, entiers: booleen },
+  ['nom', 'origine', 'type', 'genre'],
+);
+
 const lireTuile: Lecteur<Tuile> = (x) => {
   const t = objet<Tuile>(
     {
       id: identifiant, genre: parmi(['graphique', 'tableau', 'texte']), titre: texte(200), place: lirePlace, source: lireSource, dialecte: lireDialecte,
-      sql: texte(SQL_MAX), graphique: (g) => lireGraphique(g) ?? undefined, texte: texte(10_000), fixe: booleen,
+      sql: texte(SQL_MAX), colonnes: liste(lireColonne, COLONNES_MAX), graphique: (g) => lireGraphique(g) ?? undefined, texte: texte(10_000), fixe: booleen,
     },
     ['id', 'genre', 'place'],
   )(x);

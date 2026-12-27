@@ -14,6 +14,7 @@ export type { EtatRequete } from './ia/verification.ts';
 export type { ConnexionPubliee } from './postgres/connexions.ts';
 export type { NomProfil } from './reglages.ts';
 export type { OngletGarde } from './routes/classeurs.ts';
+export type { DashboardGarde } from './routes/dashboards.ts';
 export type { Partage } from './routes/partages.ts';
 
 export interface Refus {

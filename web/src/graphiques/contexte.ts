@@ -25,6 +25,8 @@ export interface Contexte extends Ecriture {
   fenetre?: readonly [string, string];
   /** Pour une image : ni animation ni infobulle. */
   fige?: boolean;
+  /** Titre écrit juste au-dessus : un nom identique ne se répète pas dans le dessin. */
+  titre?: string;
   /** Contours des pays, une fois chargés. */
   monde?: Monde;
 }
@@ -241,8 +243,9 @@ export function ranger(c: Contexte, noms: readonly string[], bande: number) {
   const taille = px(c, 12);
   const vus = noms.slice(0, 200);
   const [entier, mot] = [Math.max(0, ...vus.map((n) => largeurDe(n, taille))), Math.max(0, ...vus.flatMap((n) => n.split(/[\s-]+/)).map((n) => largeurDe(n, taille)))];
-  if (entier <= bande * 0.94) return { interval: 0 as const, rotate: 0 };
-  if (mot <= bande * 0.94 && entier <= bande * 2.6) return { interval: 0 as const, rotate: 0, width: bande * 0.96, overflow: 'break' as const };
+  // Chaque nom tient dans sa case : ECharts, plus prudent, en masquerait un sur deux
+  if (entier <= bande * 0.94) return { interval: 0 as const, rotate: 0, hideOverlap: false };
+  if (mot <= bande * 0.94 && entier <= bande * 2.6) return { interval: 0 as const, rotate: 0, width: bande * 0.96, overflow: 'break' as const, hideOverlap: false };
   return { interval: bande >= px(c, 13) ? (0 as const) : ('auto' as const), rotate: 38, width: Math.min(entier + px(c, 6), c.h * 0.36, px(c, 150)), overflow: 'truncate' as const };
 }
 

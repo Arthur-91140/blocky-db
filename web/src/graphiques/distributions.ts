@@ -4,7 +4,7 @@ import type { EChartsOption, SeriesOption } from 'echarts';
 import { cleDe, comparer, croiser, pasRond } from '@blocky-db/graphiques';
 import type { Valeur } from '@blocky-db/graphiques';
 import {
-  EFFACE, POLICE, axeDeValeurs, bulle, cadre, categorie, couleurDe, ecrire, estRetenue, filtreDe, formatDe, habiller, indexDe, infobulle, legende, mesuresDe, nomDe, px, ranger,
+  EFFACE, POLICE, axeDeValeurs, bulle, cadre, categorie, couleurDe, ecrire, estRetenue, filtreDe, formatDe, habiller, indexDe, infobulle, largeurDe, legende, mesuresDe, nomDe, px, ranger,
 } from './contexte.ts';
 import type { Contexte, Trace } from './contexte.ts';
 import { transparente } from './palette.ts';
@@ -147,7 +147,7 @@ export function chandeliers(c: Contexte): Trace {
   const nombreux = garde.length > c.l / 5;
   return {
     option: {
-      ...cadre(c), legend: { show: false }, grid: { ...grille(c, marges), bottom: marges.bas + (nombreux ? px(c, 16) : 0) },
+      ...cadre(c), legend: { show: false }, grid: { ...grille(c, marges), right: Math.max(marges.droite, largeurDe(categorie(c, cr.categories[garde.at(-1) ?? 0], x), px(c, 12)) / 2), bottom: marges.bas + (nombreux ? px(c, 16) : 0) },
       xAxis: { ...habiller(c, f.axeX, false), type: 'category', data: garde.map((k) => cleDe(cr.categories[k])), axisLabel: { ...habiller(c, f.axeX, false).axisLabel, formatter: (_: string, k: number) => categorie(c, cr.categories[garde[k]!], x) } } as EChartsOption['xAxis'],
       yAxis: axeDeValeurs(c, f.axeY, ordre[0]!.s.champ, { depuisZero: false, longueur: c.h }) as EChartsOption['yAxis'],
       ...(nombreux && !c.fige

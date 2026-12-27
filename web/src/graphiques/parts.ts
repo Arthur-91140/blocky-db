@@ -304,7 +304,7 @@ export function jauge(c: Contexte): Trace {
         axisLabel: { distance: -epais - px(c, 18), color: c.couleurs.doux, fontFamily: POLICE, fontSize: px(c, 12), formatter: (n: number) => (n === de || n === a ? ecrire(c, n, mesure.champ, { court: true }) : '') }, splitNumber: 1,
         title: { show: true, offsetCenter: [0, '34%'], color: c.couleurs.doux, fontFamily: POLICE, fontSize: px(c, 13), width: rayon * 1.6, overflow: 'truncate' },
         detail: { offsetCenter: [0, '-2%'], color: c.couleurs.texte, fontFamily: POLICE, fontWeight: 600, fontSize: Math.min(px(c, 38), rayon * 0.34), formatter: () => (v === null ? '–' : ecrire(c, v, mesure.champ)) },
-        data: [{ value: v ?? de, name: f.objectif === undefined ? nomDe(c, mesure) : `${c.textes.graphiques.objectif} ${ecrire(c, f.objectif, mesure.champ, { court: true })}` }],
+        data: [{ value: v ?? de, name: f.objectif === undefined ? (nomDe(c, mesure) === c.titre ? '' : nomDe(c, mesure)) : `${c.textes.graphiques.objectif} ${ecrire(c, f.objectif, mesure.champ, { court: true })}` }],
       }],
     },
     points: 1, notes: v !== null && (v > a || v < de) ? [c.textes.graphiques.horsJauge] : [],

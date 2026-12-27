@@ -16,6 +16,8 @@ interface EtatGraphiques {
   /** Réglages ouverts à côté du graphique. */
   volet: boolean;
   histoires: Record<string, Histoire>;
+  /** Graphique affiché en ce moment, réglé ou proposé. */
+  courant: Graphique | null;
   montrer: (id: string, graphique: boolean) => void;
   ouvrirLeVolet: (ouvert: boolean) => void;
   /** Change le graphique d'une requête. On peut revenir en arrière. */
@@ -42,6 +44,7 @@ export const useGraphiques = create<EtatGraphiques>((set, get) => {
     montres: {},
     volet: true,
     histoires: {},
+    courant: null,
     montrer: (id, graphique) => set({ montres: { ...get().montres, [id]: graphique } }),
     ouvrirLeVolet: (volet) => set({ volet }),
     poser: (id, g) => {

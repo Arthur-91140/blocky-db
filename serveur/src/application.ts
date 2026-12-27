@@ -30,6 +30,7 @@ import { routesBases } from './routes/bases.ts';
 import { routesClasseurs } from './routes/classeurs.ts';
 import { routesComptes } from './routes/comptes.ts';
 import { routesConnexions } from './routes/connexions.ts';
+import { routesDashboards } from './routes/dashboards.ts';
 import { routesIa } from './routes/ia.ts';
 import { DUREE_SANS_COMPTE, routesPartages } from './routes/partages.ts';
 import { routesSources } from './routes/sources.ts';
@@ -193,6 +194,7 @@ export async function creerApplication(reglages: Reglages, dependances: Dependan
   routesConnexions(app, connexions);
   routesIa(app, clesIa, new Assistant(magasin, clesIa), sources);
   routesClasseurs(app, magasin);
+  routesDashboards(app, magasin);
   routesPartages(app, magasin);
   routesSources(app, sources, (r) => r.visiteur);
 

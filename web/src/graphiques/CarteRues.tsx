@@ -114,7 +114,7 @@ export default function CarteRues({ c, surPoint }: { c: Contexte; surPoint: (f: 
     <div className="carte-rues" style={{ width: c.l, height: c.h }}>
       <div ref={cadre} className="carte-cadre" />
       {panne && <p className="carte-panne doux">{t.carte.panne}</p>}
-      {lus.ecartes > 0 && <p className="carte-note doux">{t.coordonnees(lus.ecartes)}</p>}
+      {!panne && lus.ecartes > 0 && <p className="carte-note doux">{t.coordonnees(lus.ecartes)}</p>}
     </div>
   );
 }

@@ -55,7 +55,7 @@ export function analyser(c: Contexte, suites: readonly Suite[], pose: Pose): { s
         silent: true, symbol: 'none', animation: false,
         lineStyle: { type: [6, 4], width: px(c, 1.5), color: couleur ?? c.couleurs.doux },
         label: {
-          position: 'insideEndTop', distance: [px(c, 4), px(c, 3)], color: c.couleurs.texte, fontFamily: POLICE, fontSize: px(c, 12), textBorderColor: c.couleurs.fond, textBorderWidth: px(c, 3),
+          position: 'insideEndTop', distance: [px(c, 2), px(c, 3)], color: c.couleurs.texte, fontFamily: POLICE, fontSize: px(c, 12), backgroundColor: transparente(c.couleurs.fond, 0.8), padding: [px(c, 2), px(c, 5)], borderRadius: 2,
           formatter: () => `${nom} ${ecrire(c, valeur)}`,
         },
         data: [pose.couche ? { xAxis: valeur } : { yAxis: valeur }],

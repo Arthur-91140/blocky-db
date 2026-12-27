@@ -55,7 +55,7 @@ export function chaleur(c: Contexte): Trace {
   const enPlus = mesuresDe(d, 'infobulle');
   const index = indexer(d, x, y);
   const axe = (s: Sortie, valeurs: Valeur[], horizontal: boolean) => ({
-    ...habiller(c, horizontal ? f.axeX : f.axeY, false), type: 'category', data: valeurs.map(cleDe), splitArea: { show: false }, axisLine: { show: false }, ...(horizontal ? {} : { inverse: true }),
+    ...habiller(c, horizontal ? f.axeX : f.axeY, false), type: 'category', data: valeurs.map(cleDe), splitArea: { show: horizontal, areaStyle: { color: [c.couleurs.plan] } }, axisLine: { show: false }, ...(horizontal ? {} : { inverse: true }),
     ...((horizontal ? f.axeX?.titre : f.axeY?.titre) ? { name: horizontal ? f.axeX!.titre : f.axeY!.titre, nameLocation: 'middle', nameGap: px(c, 10) } : {}),
     axisLabel: { ...habiller(c, undefined, false).axisLabel, formatter: (_: string, k: number) => categorie(c, valeurs[k], s), ...(horizontal ? (s.champ.pas ? { interval: 'auto' } : ranger(c, valeurs.map((v) => categorie(c, v, s)), large)) : { width: c.l * 0.26, overflow: 'truncate' }) },
   });

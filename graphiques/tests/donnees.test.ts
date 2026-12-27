@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { genererExemple } from '../../serveur/src/exemple/generer.ts';
-import { AUTRES, CALCULS, PAS, croiser, ecrireDetail, ecrirePourLaRequete, lireColonnes, nourrir } from '../src/index.ts';
+import { AUTRES, CALCULS, PAS, croiser, ecrireDetail, ecrireFiltree, ecrirePourLaRequete, faireEntrer, lireColonnes, nourrir } from '../src/index.ts';
 import type { Champ, Graphique, Vue } from '../src/index.ts';
 import { base, comparables, depart, desDeuxFacons, executerSqlite } from './outils.ts';
 
@@ -170,6 +170,27 @@ ORDER BY 1;`);
     const detail = ecrireDetail(depart(sql, lues), { filtres: [{ colonne: 'titre', valeurs: [titre as string] }, { colonne: 'pays', valeurs: [pays as string, null] }] });
     expect(detail).toContain('WHERE (p.duree_min > 20 OR p.score IS NULL)');
     expect(executer(detail).lignes).toHaveLength(combien as number);
+  });
+
+  it('fait entrer un filtre avant une limite, date et nom calculé compris', () => {
+    const sql = `SELECT upper(j.titre) AS jeu, u.pays, p.debut, COUNT(*) OVER () AS n FROM parties p JOIN jeux j ON j.id = p.jeu_id JOIN joueurs u ON u.id = p.joueur_id
+      WHERE p.duree_min > 5 OR p.score > 3 ORDER BY p.debut DESC LIMIT 20`;
+    const d = depart(sql, executer(sql));
+    const { sql: dedans, reste } = faireEntrer(d, [{ colonne: 'pays', valeurs: ['Japon'] }, { colonne: 'debut', pas: 'annee', valeurs: ['2025-01-01'] }, { colonne: 'n', valeurs: [1] }]);
+    expect(reste).toEqual([{ colonne: 'n', valeurs: [1] }]);
+    const { lignes } = executer(dedans);
+    expect(lignes).toHaveLength(20);
+    expect(new Set(lignes.map((l) => `${l[1]} ${String(l[2]).slice(0, 4)}`))).toEqual(new Set(['Japon 2025']));
+  });
+
+  it('laisse dehors ce qui ne peut pas entrer', () => {
+    const filtres = [{ colonne: 'pays', valeurs: ['Japon'] }];
+    for (const sql of ['SELECT pays FROM joueurs', 'SELECT * FROM joueurs LIMIT 5', 'SELECT pays FROM joueurs UNION SELECT pays FROM studios LIMIT 5', 'SELECT MAX(pays) AS pays FROM joueurs LIMIT 1']) {
+      expect(faireEntrer(depart(sql, executer(sql)), filtres), sql).toEqual({ sql, reste: filtres });
+    }
+    const sql = 'SELECT pays FROM joueurs';
+    expect(executer(ecrireFiltree(depart(sql, executer(sql)), { filtres })).lignes.every((l) => l[0] === 'Japon')).toBe(true);
+    expect(ecrireFiltree(depart(sql, executer(sql)), {})).toBe(sql);
   });
 
   it('se contente de la requête quand le point vient d’un calcul', () => {

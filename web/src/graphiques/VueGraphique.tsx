@@ -42,6 +42,8 @@ interface Props {
   surTeintes?: (t: readonly { nom: string; couleur: string }[]) => void;
   /** Faux pour une photo des données : il n'y a plus rien à relire. */
   vivant?: boolean;
+  /** Titre écrit au-dessus du graphique. */
+  titre?: string;
 }
 
 /** Taille d'un élément, suivie quand elle change. */
@@ -97,7 +99,7 @@ export function Souci({ erreur, colonnes, depart }: { erreur: ErreurApi; colonne
   );
 }
 
-export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, surPoint, dessine, surTeintes, vivant = true }: Props) {
+export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, surPoint, dessine, surTeintes, vivant = true, titre }: Props) {
   const textes = useTextes();
   const t = textes.graphiques;
   const { langue, sombre, zoom } = usePreferences();
@@ -137,9 +139,9 @@ export function VueGraphique({ terrain, graphique, ensemble, filtres, retenus, s
     if (!donnees || !taille || taille.l < 20 || taille.h < 20) return null;
     return {
       g: montre, d: donnees, l: taille.l, h: taille.h, zoom, couleurs, teinteDe, langue, textes, ...(montre.format?.dates ? { dates: montre.format.dates } : {}),
-      ...(retenus?.length ? { retenus } : {}), ...(fenetre ? { fenetre } : {}), ...(monde ? { monde } : {}),
+      ...(retenus?.length ? { retenus } : {}), ...(fenetre ? { fenetre } : {}), ...(monde ? { monde } : {}), ...(titre ? { titre } : {}),
     };
-  }, [donnees, taille, montre, zoom, couleurs, teinteDe, langue, textes, retenus, fenetre, monde]);
+  }, [donnees, taille, montre, zoom, couleurs, teinteDe, langue, textes, retenus, fenetre, monde, titre]);
   if (dessine) dessine.current = c;
 
   const vide = donnees !== null && donnees.lignes.length === 0 && !donnees.resume?.length && !donnees.densite;

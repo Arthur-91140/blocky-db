@@ -26,7 +26,7 @@ export function Chiffre({ c }: { c: Contexte }) {
   const place = (k: number, n: number) => `${((k / (points.length - 1)) * (l - 8) + 4).toFixed(1)} ${(h - 4 - ((n - bas) / (haut - bas || 1)) * (h - 8)).toFixed(1)}`;
   return (
     <div className="chiffre" style={{ width: c.l, height: c.h }}>
-      <span className="chiffre-nom">{nomDe(c, mesure)}</span>
+      {nomDe(c, mesure) !== c.titre && <span className="chiffre-nom">{nomDe(c, mesure)}</span>}
       <strong className="chiffre-valeur" style={{ fontSize: Math.max(px(c, 18), taille) }}>{valeur === null ? '–' : ecrire(c, valeur, mesure.champ)}</strong>
       {(ecart !== null || f.objectif !== undefined || derniere) && (
         <span className="chiffre-suite">

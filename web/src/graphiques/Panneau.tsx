@@ -3,7 +3,7 @@
 import { ecrireLecture, ecrirePourLaRequete, lireColonnes, lireGraphique, manqueDe, proposer } from '@blocky-db/graphiques';
 import type { ColonneLue, Graphique, ResultatLu } from '@blocky-db/graphiques';
 import type { BilanExecution } from '@blocky-db/serveur/api';
-import { createRef, useMemo, useRef, useState } from 'react';
+import { createRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Dehors } from '../composants/Dehors.tsx';
 import { Dialogue } from '../composants/Dialogue.tsx';
 import { Menu } from '../composants/Menu.tsx';
@@ -17,6 +17,7 @@ import { useGraphiqueMontre, useGraphiques } from '../etat/graphiques.ts';
 import { nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { enregistrerDessin } from '../image/fichier.ts';
+import { PoserSurUnDashboard } from '../resultats/Actions.tsx';
 import { Tableau } from '../resultats/Resultats.tsx';
 import type { Contexte } from './contexte.ts';
 import { nomDeSortie } from './formats.ts';
@@ -96,6 +97,7 @@ export function VuePanneauGraphique() {
   const [teintes, setTeintes] = useState<readonly { nom: string; couleur: string }[]>([]);
   const { remplacer } = useDocuments();
   const langue = usePreferences((p) => p.langue);
+  useEffect(() => useGraphiques.setState({ courant: matiere ? g : null }), [matiere, g]);
 
   if (!matiere) return <p className="resultat-vide doux">{execution?.etat === 'erreur' ? t.graphiques.apresErreur : enCours ? '' : t.graphiques.avantExecution}</p>;
   if (!g) return <p className="resultat-vide doux">{t.resultat.aucuneLigne}</p>;
@@ -203,10 +205,12 @@ export function BarreGraphique() {
   const t = useTextes().resultat;
   const { matiere } = useMatiere();
   const exports = useExports();
+  const lecture = useDocuments((d) => d.lecture);
   if (!matiere) return null;
   return (
     <>
       <ActionsGraphique />
+      {!lecture && <PoserSurUnDashboard genre="graphique" />}
       <Menu cote="droite" entrees={exports}>{t.exporter}</Menu>
     </>
   );

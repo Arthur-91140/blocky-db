@@ -16,6 +16,8 @@ export interface OngletGarde {
   quand: number;
   /** Graphique réglé par l'utilisateur. Absent, le site en propose un. */
   graphique?: Graphique;
+  /** Tuile dont cet onglet modifie la requête. */
+  tuile?: { dashboard: string; id: string };
   /** Moment où la requête a été fermée. Elle reste là pour pouvoir être rouverte. */
   ferme?: number;
 }
@@ -34,6 +36,9 @@ const onglet = {
     ferme: { type: 'integer', minimum: 1 },
     // Seule l'interface s'en sert, et elle le relit avec prudence
     graphique: { type: 'object' },
+    tuile: {
+      type: 'object', required: ['dashboard', 'id'], additionalProperties: false, properties: { dashboard: { type: 'string', maxLength: 40 }, id: { type: 'string', maxLength: 40 } },
+    },
     places: {
       type: 'object', maxProperties: 500,
       additionalProperties: { type: 'object', required: ['x', 'y'], additionalProperties: false, properties: { x: { type: 'number' }, y: { type: 'number' } } },

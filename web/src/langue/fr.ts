@@ -1,5 +1,6 @@
 /** Textes de l'interface, en français. Les autres langues suivent la même forme. */
 
+import { dashboardsFr } from './dashboards/fr.ts';
 import { graphiquesFr } from './graphiques/fr.ts';
 
 const s = (n: number) => (n > 1 ? 's' : '');
@@ -262,6 +263,7 @@ export const fr = {
   },
 
   graphiques: graphiquesFr,
+  dashboards: dashboardsFr,
 
   danger: {
     titreSupprimer: (t: string) => `Supprimer toutes les lignes de ${t} ?`,
@@ -503,6 +505,7 @@ export const fr = {
     motDePasseGarde: 'Laissez vide pour garder le mot de passe actuel.',
     motDePasseDemande: (qui: string, ou: string) => `Mot de passe de ${qui} sur ${ou}.`,
     motDePasseManque: 'Le mot de passe de cette connexion est nécessaire.',
+    motDePasseDonner: 'Donner le mot de passe',
     connecter: 'Se connecter',
     essai: 'Connexion…',
     quandMeme: 'Continuer quand même',
