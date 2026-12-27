@@ -14,8 +14,10 @@ import {
 import type { DecorationSet, ViewUpdate } from '@codemirror/view';
 import type { Dialecte, Position } from '@blocky-db/sql';
 import { useEffect, useMemo, useRef } from 'react';
+import { useDisposition } from '../etat/disposition.ts';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
+import { ouvrirLIa } from '../etat/ia.ts';
 import { surZoom, useTextes } from '../etat/preferences.ts';
 import { cheminAuCurseur, positionDuChemin } from '../etat/liens.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
@@ -107,6 +109,7 @@ export function EditeurSql() {
   const { version, origine, lu, dialecte, lecture, choisi: noeud } = useDocuments();
   const { tables } = useSources();
   const execution = useExecution();
+  const iaOuverte = useDisposition((d) => d.visibles.includes('ia'));
 
   useEffect(() => {
     const langue = (d: Dialecte) => sql({ dialect: d === 'postgres' ? PostgreSQL : SQLite });
@@ -225,7 +228,10 @@ export function EditeurSql() {
 
   return (
     <div className="editeur-sql">
-      <div className="editeur-sql-cadre" ref={cadre} />
+      <div className="editeur-sql-cadre">
+        <div className="editeur-sql-texte" ref={cadre} />
+        {!lecture && !iaOuverte && <button type="button" className="ia-bouton" aria-label={t.ia.ouvrir} title={t.ia.ouvrir} onClick={ouvrirLIa}>{t.panneaux.ia}</button>}
+      </div>
       {lu.erreur && !explication && (
         <p className="editeur-sql-note" role="status">
           {lu.erreur.code === 'fin' ? t.sql.enAttente : `${t.sql.ligne(texte.slice(0, lu.erreur.debut).split('\n').length)} : ${expliquerLecture(lu.erreur)}`}

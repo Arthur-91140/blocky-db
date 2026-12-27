@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
+import { oublierLaDiscussion } from '../etat/ia.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { Croix, Lecture, Plus } from './Icones.tsx';
@@ -17,6 +18,10 @@ export function Onglets() {
   const execution = useExecution();
   const lancer = useExecutions((e) => e.lancer);
   const enCours = execution?.etat === 'encours';
+  const fermerTout = (id: string) => {
+    oublierLaDiscussion(id);
+    fermer(id);
+  };
 
   return (
     <div className="onglets">
@@ -56,12 +61,12 @@ export function Onglets() {
                 onClick={() => activer(o.id)}
                 onDoubleClick={() => setRenomme(o.id)}
                 onKeyDown={(e) => e.key === 'F2' && setRenomme(o.id)}
-                onAuxClick={(e) => e.button === 1 && !lecture && fermer(o.id)}
+                onAuxClick={(e) => e.button === 1 && !lecture && fermerTout(o.id)}
               >
                 {nom}
               </button>
               {!lecture && (
-                <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermer(o.id)}>
+                <button type="button" className="onglet-fermer" aria-label={t.onglets.fermer(nom)} onClick={() => fermerTout(o.id)}>
                   <Croix />
                 </button>
               )}
