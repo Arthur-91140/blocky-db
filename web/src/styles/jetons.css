@@ -2,6 +2,9 @@
  * Couleurs, polices et mesures, nommées par leur rôle.
  * La couleur est réservée aux clauses SQL. Elle a le même sens dans les blocs,
  * le wireframe et l'éditeur de code ; le reste de l'interface est neutre.
+ * Les aplats (--bloc-*) sont ceux de la démonstration du site de Blockly, les
+ * mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
+ * écrire sur le fond du site, ils ont une version pour le texte (--code-*).
  */
 
 :root {
@@ -26,24 +29,23 @@
   --erreur-fond: #fdeeed;
   --voile: rgb(21 25 26 / 0.35);
 
-  --bloc-select: #1f5fbf;
-  --bloc-source: #1b7a4b;
-  --bloc-filtre: #b4540a;
-  --bloc-groupe: #a3307a;
-  --bloc-tri: #0e7486;
-  --bloc-calcul: #5a6568;
-  --bloc-ecrit: #bd332c;
+  --bloc-select: #2196f3;
+  --bloc-source: #a5d6a7;
+  --bloc-filtre: #ffca28;
+  --bloc-groupe: #d1c4e9;
+  --bloc-tri: #4db6ac;
+  --bloc-calcul: #d7ccc8;
+  --bloc-ecrit: #ef9a9a;
   --bloc-libre: #e1e5e5;
-  --bloc-libre-bord: #c5cccc;
-  --bloc-libre-encre: #15191a;
+  --bloc-encre: #000000;
 
-  --code-select: #1a55ad;
-  --code-source: #176a41;
-  --code-filtre: #a34b08;
-  --code-groupe: #962b70;
-  --code-tri: #0c6676;
-  --code-calcul: #4d575a;
-  --code-ecrit: #ad2d27;
+  --code-select: #1258a8;
+  --code-source: #29702d;
+  --code-filtre: #7d5200;
+  --code-groupe: #673ab7;
+  --code-tri: #00695c;
+  --code-calcul: #6d4c41;
+  --code-ecrit: #b71c1c;
 
   color-scheme: light;
 }
@@ -65,18 +67,13 @@
   --erreur-fond: #351b1a;
   --voile: rgb(0 0 0 / 0.55);
 
-  --bloc-select: #2563c4;
-  --bloc-libre: #343b3c;
-  --bloc-libre-bord: #4a5354;
-  --bloc-libre-encre: #e8ebeb;
-
-  --code-select: #86b4f7;
-  --code-source: #6ecb98;
-  --code-filtre: #f0a463;
-  --code-groupe: #ef95cd;
-  --code-tri: #6ac9da;
-  --code-calcul: #b3bfc1;
-  --code-ecrit: #f58d86;
+  --code-select: #7cc0f8;
+  --code-source: #a5d6a7;
+  --code-filtre: #ffca28;
+  --code-groupe: #c4b2ea;
+  --code-tri: #63c5bb;
+  --code-calcul: #cdbdb6;
+  --code-ecrit: #ef9a9a;
 
   color-scheme: dark;
 }

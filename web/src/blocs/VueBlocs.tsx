@@ -106,7 +106,7 @@ export function VueBlocs() {
     prepare = true;
 
     // Les champs se mesurent à l'écran : les polices doivent être là avant
-    void Promise.all(['600 14px', '700 14px', '400 13px'].map((p) =>
+    void Promise.all(['400 14px', '400 13px'].map((p) =>
       Promise.all([document.fonts.load(`${p} "Atkinson Hyperlegible Next Variable"`), document.fonts.load(`${p} "Atkinson Hyperlegible Mono Variable"`)]),
     )).then(() => {
       if (annule || !cadre.current) return;

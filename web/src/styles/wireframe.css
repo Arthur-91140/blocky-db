@@ -80,7 +80,7 @@
   padding: 0 4px 0 10px;
   border-radius: 4px 4px 0 0;
   background: var(--teinte);
-  color: #ffffff;
+  color: var(--bloc-encre);
 }
 
 .etape > header strong {
@@ -139,7 +139,7 @@
 }
 
 .etape-menu:hover {
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.45);
 }
 
 .etape .menu-liste {
