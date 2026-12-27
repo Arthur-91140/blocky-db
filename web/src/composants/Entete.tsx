@@ -1,4 +1,4 @@
-import { usePreferences, useTextes } from '../etat/preferences.ts';
+import { ZOOMS, nombre, usePreferences, useTextes } from '../etat/preferences.ts';
 import type { Langue, Theme } from '../etat/preferences.ts';
 import { useCompte } from '../etat/compte.ts';
 import { PANNEAUX, useDisposition } from '../etat/disposition.ts';
@@ -10,7 +10,7 @@ import { MenuBases } from './MenuBases.tsx';
 
 export function Entete() {
   const t = useTextes();
-  const { langue, theme, sombre, changerLangue, changerTheme } = usePreferences();
+  const { langue, theme, sombre, zoom, changerLangue, changerTheme, changerZoom } = usePreferences();
   const { visibles, basculer, reinitialiser } = useDisposition();
   const { compte, pret, ouvrir, sortir } = useCompte();
   const { ouvert, copier } = usePartage();
@@ -18,6 +18,7 @@ export function Entete() {
 
   const themes: [Theme, string][] = [['auto', t.entete.themeAuto], ['clair', t.entete.themeClair], ['sombre', t.entete.themeSombre]];
   const langues: [Langue, string][] = [['fr', 'Français'], ['en', 'English']];
+  const pourcent = (z: number) => nombre(z, { style: 'percent' });
 
   return (
     <header className="entete">
@@ -43,6 +44,14 @@ export function Entete() {
         ]}
       >
         {t.entete.panneaux}
+      </Menu>
+      <Menu
+        cote="droite"
+        etiquette={t.entete.zoom(pourcent(zoom))}
+        classe="bouton nombre"
+        entrees={ZOOMS.map((z) => ({ texte: pourcent(z), choisie: z === zoom, faire: () => changerZoom(z) }))}
+      >
+        {pourcent(zoom)}
       </Menu>
       <Menu
         cote="droite"

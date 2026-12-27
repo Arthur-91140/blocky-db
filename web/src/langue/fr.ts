@@ -27,6 +27,7 @@ export const fr = {
     themeSombre: 'Sombre',
     panneaux: 'Panneaux',
     dispositionOrigine: 'Disposition d’origine',
+    zoom: (niveau: string) => `Zoom : ${niveau}`,
     connexion: 'Se connecter',
     telecharger: 'Télécharger la base',
     reinitialiser: 'Remettre l’exemple à neuf',

@@ -1,3 +1,10 @@
+.vue-blocs-vide,
+.blocklyToolboxCategoryGroup,
+.choix,
+.choix-sql {
+  zoom: var(--zoom);
+}
+
 .vue-blocs {
   position: relative;
   height: 100%;
@@ -51,12 +58,12 @@
 /* Palette */
 
 .blocklyToolbox.blocklyToolbox {
-  width: 118px;
-  padding: 10px 0 !important;
+  width: calc(118px * var(--zoom));
+  padding: calc(10px * var(--zoom)) 0 !important;
   border-right: 1px solid var(--ligne-douce);
   background: var(--fond);
   color: var(--texte);
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 
 .blocklyToolboxCategory.blocklyToolboxCategory {
@@ -255,7 +262,7 @@
   width: max-content;
   min-width: 190px;
   max-width: 420px;
-  max-height: 300px;
+  max-height: min(300px, 50vh / var(--zoom));
   padding: 4px;
   outline: none;
 }
@@ -323,17 +330,17 @@
   border-radius: var(--rayon);
   background: var(--champ);
   color: var(--texte);
-  font: 400 13px var(--police-code) !important;
+  font: 400 calc(13px * var(--zoom)) var(--police-code) !important;
   text-align: center;
 }
 
 .blocklyTooltipDiv.blocklyTooltipDiv {
-  padding: 6px 10px;
+  padding: calc(6px * var(--zoom)) calc(10px * var(--zoom));
   border: 1px solid var(--ligne);
   border-radius: var(--rayon);
   background: var(--fond);
   color: var(--texte);
-  font: 13.5px/1.4 var(--police);
+  font: calc(13.5px * var(--zoom))/1.4 var(--police);
   opacity: 1;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
 }
@@ -347,8 +354,9 @@
 }
 
 .blocklyWidgetDiv .blocklyMenuItem {
+  padding: calc(6px * var(--zoom)) calc(15px * var(--zoom));
   color: var(--texte);
-  font: 14px var(--police);
+  font: calc(14px * var(--zoom)) var(--police);
 }
 
 .blocklyWidgetDiv .blocklyMenuItemHighlight {

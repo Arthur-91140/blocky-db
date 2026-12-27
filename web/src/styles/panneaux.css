@@ -1,9 +1,27 @@
+.panneau-titre,
+.panneau-actions,
+.panneau-resume,
+.panneaux-vides,
+.dv-tabs-overflow-dropdown-default,
+.dv-tabs-overflow-container,
+.resultats,
+.resultat-vide,
+.faute {
+  zoom: var(--zoom);
+}
+
+/* Ceux-là sont dans un cadre déjà agrandi */
+.dv-tabs-overflow-container .panneau-titre,
+.resultats > .resultat-vide {
+  zoom: 1;
+}
+
 /* Habillage de Dockview aux couleurs de l'interface */
 
 .dockview-theme-etabli {
   --dv-group-view-background-color: var(--fond);
   --dv-tabs-and-actions-container-background-color: var(--fond);
-  --dv-tabs-and-actions-container-height: var(--h-barre);
+  --dv-tabs-and-actions-container-height: calc(var(--h-barre) * var(--zoom));
   --dv-tabs-and-actions-container-font-size: 14px;
   --dv-tab-font-size: 14px;
   --dv-activegroup-visiblepanel-tab-background-color: transparent;
@@ -39,7 +57,7 @@
 
 .dockview-theme-etabli .dv-tab {
   min-width: 0;
-  padding: 0 0 0 12px;
+  padding: 0 0 0 calc(12px * var(--zoom));
 }
 
 .dockview-theme-etabli .dv-tab:focus-visible::after {

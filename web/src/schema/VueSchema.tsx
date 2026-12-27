@@ -6,7 +6,7 @@ import type { Edge, Node, NodeProps, ReactFlowInstance } from '@xyflow/react';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { Cle, Plus } from '../composants/Icones.tsx';
 import { ajouterALaRequete, typeCourt } from '../composants/Tables.tsx';
-import { nombre, useTextes } from '../etat/preferences.ts';
+import { nombre, surZoom, usePreferences, useTextes } from '../etat/preferences.ts';
 import { useSources } from '../etat/sources.ts';
 import { LARGEUR, colonnesMontrees, disposerSchema, nomComplet, tableVisee } from './disposition.ts';
 
@@ -47,11 +47,12 @@ const Table = memo(function Table({ data: { table } }: NodeProps<NoeudTable>) {
 });
 
 const TYPES = { table: Table };
-const CADRAGE = { padding: 0.08, maxZoom: 1 };
+const cadrage = () => ({ padding: 0.08, maxZoom: usePreferences.getState().zoom });
 
 export function VueSchema() {
   const t = useTextes().schema;
   const { tables, cle } = useSources();
+  const zoom = usePreferences((p) => p.zoom);
   const { nodes, edges } = useMemo(() => {
     const places = disposerSchema(tables);
     const noeuds = tables.map((table): NoeudTable => ({ id: nomComplet(table), type: 'table', data: { table }, position: places[nomComplet(table)]!, width: LARGEUR }));
@@ -79,10 +80,16 @@ export function VueSchema() {
   const vide = tables.length === 0;
   useEffect(() => {
     if (!cadre.current) return;
-    const observateur = new ResizeObserver(() => !deplace.current && void flux.current?.fitView(CADRAGE));
+    const observateur = new ResizeObserver(() => !deplace.current && void flux.current?.fitView(cadrage()));
     observateur.observe(cadre.current);
     return () => observateur.disconnect();
   }, [vide]);
+
+  // Déplacé, il suit le zoom de l'affichage là où on l'a laissé
+  useEffect(() => surZoom((rapport) => {
+    const vue = flux.current?.getViewport();
+    if (vue) void flux.current?.setViewport({ x: vue.x * rapport, y: vue.y * rapport, zoom: vue.zoom * rapport });
+  }), []);
 
   if (vide) return <p className="resultat-vide doux">{t.vide}</p>;
   return (
@@ -96,7 +103,7 @@ export function VueSchema() {
           deplace.current = false;
         }}
         onMoveStart={(e) => (deplace.current ||= e !== null)}
-        fitView fitViewOptions={CADRAGE} minZoom={0.2} maxZoom={1.6} panOnScroll proOptions={{ hideAttribution: true }}
+        fitView fitViewOptions={cadrage()} minZoom={0.2 * zoom} maxZoom={1.6 * zoom} panOnScroll proOptions={{ hideAttribution: true }}
       >
         <Background gap={24} size={1} color="var(--ligne-douce)" />
       </ReactFlow>

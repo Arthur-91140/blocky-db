@@ -7,6 +7,8 @@
  * le jaune, adouci pour ne pas être deux fois plus vif que ses voisins. Ils sont
  * les mêmes dans les deux thèmes, toujours sous un texte noir. Trop clairs pour
  * écrire sur le fond du site, ils ont une version pour le texte (--code-*).
+ * --zoom suit le choix fait dans l'en-tête : preferences.ts le change, et
+ * interface.css dit qui le suit.
  */
 
 :root {
@@ -14,6 +16,7 @@
   --police-code: 'Atkinson Hyperlegible Mono Variable', 'DejaVu Sans Mono', monospace;
   --rayon: 3px;
   --h-barre: 34px;
+  --zoom: 1;
 
   --fond: #ffffff;
   --plan: #f7f8f8;
