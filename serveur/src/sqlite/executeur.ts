@@ -4,10 +4,10 @@ import { ErreurMoteur } from '../commun/resultat.ts';
 import { repondre } from './actions.ts';
 import type { Demande, Retour } from './protocole.ts';
 
-process.on('message', ({ numero, commande }: Demande) => {
+process.on('message', async ({ numero, commande }: Demande) => {
   let retour: Retour;
   try {
-    retour = { numero, reponse: repondre(commande) };
+    retour = { numero, reponse: await repondre(commande) };
   } catch (e) {
     const { code, message, detail } = e instanceof ErreurMoteur ? e : new ErreurMoteur('interne', String(e));
     retour = { numero, erreur: { code, message, detail } };

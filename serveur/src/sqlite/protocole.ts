@@ -2,6 +2,7 @@
 
 import type { TableSchema } from '@blocky-db/sql';
 import type { CodeMoteur, DetailMoteur, Resultat } from '../commun/resultat.ts';
+import type { Feuille, FichierTableau, TableACreer } from '../import/tableaux.ts';
 
 export interface CommandeExecuter {
   action: 'executer';
@@ -29,6 +30,31 @@ export interface CommandeVerifier {
   fichier: string;
 }
 
+/** Crée une base en exécutant un script déposé. */
+export interface CommandeScript {
+  action: 'script';
+  fichier: string;
+  script: string;
+  tailleMax: number;
+}
+
+/** Décrit un CSV ou un classeur déposé : tables, colonnes, types, premières lignes. */
+export interface CommandeDecrire {
+  action: 'decrire';
+  tableau: FichierTableau;
+  /** Lecture préférée de « 01/02/2025 ». */
+  moisDAbord: boolean;
+}
+
+/** Verse un tableau déposé dans une base, nouvelle ou existante. */
+export interface CommandeVerser {
+  action: 'verser';
+  fichier: string;
+  tableau: FichierTableau;
+  tables: TableACreer[];
+  tailleMax: number;
+}
+
 /** Demande à SQLite si des instructions sont correctes, sans les exécuter. */
 export interface CommandeValider {
   action: 'valider';
@@ -42,7 +68,7 @@ export interface CommandeReparer {
   fichier: string;
 }
 
-export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier | CommandeValider | CommandeReparer;
+export type Commande = CommandeExecuter | CommandeSchema | CommandeVerifier | CommandeValider | CommandeReparer | CommandeScript | CommandeDecrire | CommandeVerser;
 
 export interface Reponses {
   executer: { resultats: Resultat[] };
@@ -50,6 +76,9 @@ export interface Reponses {
   verifier: { tables: number };
   valider: { valide: true };
   reparer: { fait: true };
+  script: { tables: number };
+  decrire: { feuilles: Feuille[] };
+  verser: { lignes: number };
 }
 
 export type ReponseA<C extends Commande> = Reponses[C['action']];
