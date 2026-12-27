@@ -65,6 +65,7 @@ describe('bases SQLite', () => {
     const { id } = (await n.deposer('a.sqlite', base('CREATE TABLE t (a); INSERT INTO t VALUES (1)'))).json().base;
     await lignes(n, id, 'INSERT INTO t VALUES (2)');
     expect(await lignes(n, id, 'SELECT COUNT(*) FROM t')).toEqual([[2]]);
+    expect((await n.lire(`/api/sources/base:${id}/schema`)).json().annulables).toBe(1);
     expect((await n.envoyer(`/api/sources/base:${id}/annuler`)).json()).toEqual({ fait: true, annulables: 0 });
     expect(await lignes(n, id, 'SELECT COUNT(*) FROM t')).toEqual([[1]]);
     await n.demander('PATCH', `/api/bases/${id}`, { nom: 'Comptabilité' });
