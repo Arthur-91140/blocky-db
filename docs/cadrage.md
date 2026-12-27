@@ -102,13 +102,14 @@ code en prend une version plus foncée ou plus claire, pour rester lisible.
 
 Les blocs suivent le style de la [démonstration du site de Blockly](https://github.com/RaspberryPiFoundation/blockly-samples/tree/main/examples/devsite-landing-demo) :
 rendu par défaut de la bibliothèque, aplats clairs, texte noir, champs clairs
-et liseré de la couleur du fond. Ses sept couleurs vont à sept familles :
+et liseré de la couleur du fond. Ses sept couleurs vont à sept familles. Seul le
+jaune change : celui du site, `#ffca28`, était trop vif à côté des autres.
 
 | Famille | Couleur |
 | --- | --- |
 | `SELECT`, `WITH`, `UNION` | Bleu `#2196f3` |
 | `FROM`, `JOIN` | Vert `#a5d6a7` |
-| `WHERE`, `HAVING` et les conditions | Jaune `#ffca28` |
+| `WHERE`, `HAVING` et les conditions | Jaune `#f0d078` |
 | `GROUP BY` et les agrégats | Lavande `#d1c4e9` |
 | `ORDER BY`, `LIMIT` | Turquoise `#4db6ac` |
 | Fonctions et calculs | Taupe `#d7ccc8` |
