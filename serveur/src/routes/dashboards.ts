@@ -57,7 +57,9 @@ export function routesDashboards(app: FastifyInstance, magasin: Magasin): void {
   );
 
   app.delete<{ Params: { id: string } }>('/api/dashboards/:id', { schema: parametres }, async (r) => {
-    if (!magasin.oublierDashboard(exigerCompte(r).id, r.params.id)) throw new Refus(404, 'dashboard_absent');
+    const u = exigerCompte(r);
+    magasin.oublierLesDiscussions(u.id, r.params.id);
+    if (!magasin.oublierDashboard(u.id, r.params.id)) throw new Refus(404, 'dashboard_absent');
     return { fait: true };
   });
 }
