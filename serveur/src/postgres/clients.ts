@@ -1,5 +1,6 @@
 /** Clients PostgreSQL gardés quelques instants, le temps d'enchaîner des requêtes. */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Socket } from 'node:net';
 import pg from 'pg';
 import { ErreurMoteur } from '../commun/resultat.ts';
@@ -27,6 +28,9 @@ export interface Poste {
   types: Map<number, string>;
 }
 
+/** Retrouve la liaison d'où vient une exception que personne n'attendait. */
+export const enCause = new AsyncLocalStorage<Socket>();
+
 const postes = new Map<string, Set<Poste>>();
 let total = 0;
 
@@ -52,7 +56,7 @@ async function ouvrir(acces: Acces, localPermis: boolean): Promise<Poste> {
     types: { getTypeParser: () => (v: unknown) => v as never },
   });
   try {
-    await client.connect();
+    await enCause.run(prise, () => client.connect());
   } catch (e) {
     prise.destroy();
     throw erreurDeConnexion(e);

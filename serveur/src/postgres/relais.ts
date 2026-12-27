@@ -7,6 +7,7 @@
 
 import { ErreurMoteur } from '../commun/resultat.ts';
 import { repondrePg } from './actions.ts';
+import { enCause } from './clients.ts';
 import type { DemandePg, RetourPg } from './protocole.ts';
 
 const localPermis = process.env.POSTGRES_LOCAL === 'oui';
@@ -20,6 +21,13 @@ process.on('message', async ({ numero, commande }: DemandePg) => {
     retour = { numero, erreur: { code, message, detail } };
   }
   process.send!(retour);
+});
+
+// Une réponse incohérente peut faire trébucher le client : on coupe cette liaison, pas les autres
+process.on('uncaughtException', (e) => {
+  const prise = enCause.getStore();
+  if (!prise) throw e;
+  prise.destroy(e);
 });
 
 process.on('disconnect', () => process.exit());
