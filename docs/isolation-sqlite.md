@@ -39,12 +39,15 @@ toujours un pour les autres. Vingt de ses demandes peuvent attendre, les
 suivantes sont refusées. Sans compte, une personne se reconnaît à son adresse IP,
 gardée en mémoire le temps de la servir.
 
+Le bouton « Arrêter » et la fermeture de la page arrêtent aussi le processus.
+Une demande qui attendait encore sort simplement de la file.
+
 ## Les écritures
 
 Un script s'applique en entier ou pas du tout, sauf s'il gère lui-même ses
 transactions. Avant chaque écriture, le fichier est copié. Les cinq dernières
 copies permettent de revenir en arrière.
 
-Quand une écriture est coupée par le délai, SQLite laisse un journal
+Quand une écriture est arrêtée ou coupée par le délai, SQLite laisse un journal
 d'annulation à côté du fichier. Le serveur rouvre aussitôt la base en écriture
 pour que ce journal soit rejoué, avant toute autre requête.
