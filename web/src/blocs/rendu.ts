@@ -52,6 +52,12 @@ class Calcul extends RenderInfo {
     return super.getInRowSpacing_(avant, apres);
   }
 
+  /** Le cadre d'une sous-requête va jusqu'au bout de ce qu'elle contient. */
+  protected override computeBounds_(): void {
+    super.computeBounds_();
+    if (this.outputConnection && this.block_.statementInputCount > 0) this.width = this.widthWithChildren + MARGE;
+  }
+
   /** Les lignes d'une même clause se suivent de près. */
   override getSpacerRowHeight_(avant: Blockly.blockRendering.Row, apres: Blockly.blockRendering.Row): number {
     const hauteur = super.getSpacerRowHeight_(avant, apres);
