@@ -97,12 +97,27 @@ et en SQL. Modifier l'une met les deux autres à jour.
 Quatre maquettes ont été comparées sur la même requête. La direction retenue
 est « Établi » : fond blanc ou presque noir, filets fins, aucun décor. La
 couleur est réservée aux clauses SQL et garde le même sens partout : le bleu
-de `SELECT` est le même dans les blocs, le wireframe et l'éditeur de code.
+de `SELECT` est le même dans les blocs, le wireframe et le logo. L'éditeur de
+code en prend une version plus foncée ou plus claire, pour rester lisible.
+
+Les blocs suivent le style de la [démonstration du site de Blockly](https://github.com/RaspberryPiFoundation/blockly-samples/tree/main/examples/devsite-landing-demo) :
+rendu par défaut de la bibliothèque, aplats clairs, texte noir, champs clairs
+et liseré de la couleur du fond. Ses sept couleurs vont à sept familles :
+
+| Famille | Couleur |
+| --- | --- |
+| `SELECT`, `WITH`, `UNION` | Bleu `#2196f3` |
+| `FROM`, `JOIN` | Vert `#a5d6a7` |
+| `WHERE`, `HAVING` et les conditions | Jaune `#ffca28` |
+| `GROUP BY` et les agrégats | Lavande `#d1c4e9` |
+| `ORDER BY`, `LIMIT` | Turquoise `#4db6ac` |
+| Fonctions et calculs | Taupe `#d7ccc8` |
+| `INSERT`, `UPDATE`, `DELETE` | Rose `#ef9a9a` |
 
 | Sujet | Décision |
 | --- | --- |
 | Police | Atkinson Hyperlegible Next, et sa version Mono pour le code et les valeurs. Elle distingue bien `0` et `O`, `1`, `l` et `I` |
-| Logo | Trois blocs crantés qui forment le cylindre d'une base de données |
+| Logo | Trois blocs emboîtés qui forment le cylindre d'une base de données, dans l'ordre d'une requête : `SELECT`, `FROM`, `WHERE` |
 
 ## Écarté pour l'instant
 
