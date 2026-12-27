@@ -1,6 +1,7 @@
 /** Tableau du résultat. Seules les lignes visibles sont dessinées. */
 
-import type { Cellule, Resultat } from '@blocky-db/serveur/api';
+import type { Cellule, Resultat as ResultatApi } from '@blocky-db/serveur/api';
+import { variablesDe } from '@blocky-db/sql';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDocuments, useOnglet } from '../etat/documents.ts';
 import { useExecution, useExecutions } from '../etat/execution.ts';
@@ -34,7 +35,7 @@ export function Valeur({ cellule }: { cellule: Cellule }) {
   return <span className="doux">{t.octets(nombre(cellule.octets))}</span>;
 }
 
-export function Tableau({ resultat, serre = false }: { resultat: Resultat; serre?: boolean }) {
+export function Tableau({ resultat, serre = false }: { resultat: ResultatApi; serre?: boolean }) {
   const { colonnes, lignes } = resultat;
   const cadre = useRef<HTMLDivElement>(null);
   const [vue, setVue] = useState({ haut: 0, hauteur: 600 });
@@ -137,12 +138,41 @@ function Faute({ sql }: { sql: string }) {
 }
 
 /** Ce qu'a fait une instruction sans tableau. */
-function Bilan({ resultat }: { resultat: Resultat }) {
+function Bilan({ resultat }: { resultat: ResultatApi }) {
   const t = useTextes().resultat;
   return <p className="resultat-vide">{resultat.modifiees === null ? `${t.fait}.` : `${t.modifiees(nombre(resultat.modifiees), resultat.modifiees)}.`}</p>;
 }
 
+/** Une requête qui cite :pays demande quelle valeur lui donner. */
+function VariablesDeLaRequete() {
+  const t = useTextes().dashboards;
+  const { id, sql } = useOnglet();
+  const dialecte = useDocuments((d) => d.dialecte);
+  const { variables, donner, lancer } = useExecutions();
+  const noms = useMemo(() => variablesDe(sql, dialecte), [sql, dialecte]);
+  if (noms.length === 0) return null;
+  return (
+    <div className="filtres" role="group" aria-label={t.variablesRequete}>
+      {noms.map((nom) => (
+        <label key={`${id}:${nom}`} className="variable-saisie">
+          <span className="doux">:{nom}</span>
+          <input className="champ" value={variables[id]?.[nom] ?? ''} placeholder={t.sansValeur} onChange={(e) => donner(nom, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && void lancer()} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function Resultats() {
+  return (
+    <div className="resultat-cadre">
+      <VariablesDeLaRequete />
+      <Resultat />
+    </div>
+  );
+}
+
+function Resultat() {
   const textes = useTextes();
   const t = textes.resultat;
   const execution = useExecution();

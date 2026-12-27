@@ -1,7 +1,7 @@
 /** Lancement des requêtes et résultats, un par onglet. */
 
-import { danger, lire } from '@blocky-db/sql';
-import type { Danger } from '@blocky-db/sql';
+import { danger, lire, remplacerVariables, variablesDe } from '@blocky-db/sql';
+import type { Danger, Dialecte, ValeurSql } from '@blocky-db/sql';
 import type { BilanExecution } from '@blocky-db/serveur/api';
 import { create } from 'zustand';
 import { ErreurApi, demander } from '../api.ts';
@@ -11,7 +11,8 @@ import { adresse, useSources } from './sources.ts';
 
 export type Execution =
   | { etat: 'encours'; avant: BilanExecution | null; arreter: () => void }
-  | { etat: 'fait'; sql: string; bilan: BilanExecution; rang: number }
+  /** `sql` est ce que la base a reçu ; `texte`, ce qu'on avait écrit, variables comprises. */
+  | { etat: 'fait'; sql: string; texte: string; bilan: BilanExecution; rang: number }
   | { etat: 'erreur'; sql: string; erreur: ErreurApi };
 
 export interface AConfirmer {
@@ -23,6 +24,12 @@ interface Executions {
   parOnglet: Record<string, Execution>;
   aConfirmer: AConfirmer | null;
   message: string | null;
+  /** Valeurs données aux variables de chaque requête, telles qu'on les a tapées. */
+  variables: Record<string, Record<string, string>>;
+
+  donner: (nom: string, valeur: string) => void;
+  /** La requête, avec les valeurs de ses variables à leur place. */
+  avecValeurs: (sql: string) => string;
 
   /** Lance le texte donné, ou toute la requête en cours. Demande confirmation si elle est risquée. */
   lancer: (sql?: string) => Promise<void>;
@@ -52,10 +59,20 @@ function dangersDe(sql: string): Danger[] {
   }
 }
 
+/**
+ * Valeur d'une variable tapée à la main. SQLite compare un nombre et un texte sans les
+ * convertir quand il ne s'agit pas d'une colonne ; PostgreSQL devine le type d'un texte.
+ */
+export function valeurSaisie(v: string, dialecte: Dialecte): ValeurSql {
+  const brut = v.trim();
+  if (brut === '') return null;
+  return dialecte === 'sqlite' && String(Number(brut)) === brut ? Number(brut) : brut;
+}
+
 export const useExecutions = create<Executions>((set, get) => {
   const noter = (id: string, e: Execution) => set({ parOnglet: { ...get().parOnglet, [id]: e } });
 
-  const partir = async (sql: string) => {
+  const partir = async (sql: string, texte = sql) => {
     const id = useDocuments.getState().actif;
     const avant = get().parOnglet[id];
     if (avant?.etat === 'encours') return;
@@ -69,7 +86,7 @@ export const useExecutions = create<Executions>((set, get) => {
       const bilan = await demander<BilanExecution>('POST', adresse(cle, 'executer'), { sql, execution }, coupure.signal);
       // On montre d'abord le dernier résultat qui a un tableau
       const rang = Math.max(bilan.resultats.findLastIndex((r) => r.colonnes.length > 0), 0);
-      noter(id, { etat: 'fait', sql, bilan, rang });
+      noter(id, { etat: 'fait', sql, texte, bilan, rang });
       if (bilan.ecrit) void useSources.getState().relire();
     } catch (e) {
       const erreur = enErreurApi(e);
@@ -82,13 +99,26 @@ export const useExecutions = create<Executions>((set, get) => {
     parOnglet: {},
     aConfirmer: null,
     message: null,
+    variables: {},
+
+    donner: (nom, valeur) => {
+      const { actif } = useDocuments.getState();
+      set({ variables: { ...get().variables, [actif]: { ...get().variables[actif], [nom]: valeur } } });
+    },
+
+    avecValeurs: (sql) => {
+      const { actif, dialecte } = useDocuments.getState();
+      if (variablesDe(sql, dialecte).length === 0) return sql;
+      return remplacerVariables(sql, dialecte, Object.fromEntries(Object.entries(get().variables[actif] ?? {}).map(([nom, v]) => [nom, valeurSaisie(v, dialecte)])));
+    },
 
     lancer: async (texte) => {
       const { onglets, actif } = useDocuments.getState();
-      const sql = texte ?? onglets.find((o) => o.id === actif)!.sql;
-      if (!sql.trim()) return;
+      const ecrit = texte ?? onglets.find((o) => o.id === actif)!.sql;
+      if (!ecrit.trim()) return;
+      const sql = get().avecValeurs(ecrit);
       const dangers = dangersDe(sql);
-      if (dangers.length === 0) return partir(sql);
+      if (dangers.length === 0) return partir(sql, ecrit);
       const lignes = await Promise.all(
         dangers.map(async (d) => {
           if (!d.comptage) return null;

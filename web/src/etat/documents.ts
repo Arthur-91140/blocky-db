@@ -71,6 +71,8 @@ interface Documents {
   placer: (places: Onglet['places']) => void;
   /** Garde le graphique réglé pour une requête. `null` revient à celui que le site propose. */
   dessiner: (id: string, graphique: Graphique | null) => void;
+  /** Relie une requête à la tuile qu'elle modifie, ou l'en détache. */
+  lier: (id: string, tuile: Onglet['tuile'] | null) => void;
   /** Reprend les requêtes gardées dans le compte, fermées comprises. */
   recevoir: (requetes: Onglet[], vu: number, change: boolean) => void;
   /** Note que le compte a bien reçu ces requêtes. */
@@ -151,6 +153,7 @@ interface Garde {
 export function toutOublier(): void {
   oublierLesRequetes();
   oublierLocal('ia:');
+  oublierLocal('dashboards');
 }
 
 function oublierLesRequetes(): void {
@@ -343,8 +346,26 @@ export const useDocuments = create<Documents>((set, get) => {
 
     dessiner: (id, graphique) => {
       if (get().lecture) return;
-      const { onglets } = avec(id, {});
-      set({ onglets: onglets.map(({ graphique: avant, ...o }) => (o.id === id ? { ...o, ...(graphique ? { graphique } : {}) } : { ...o, ...(avant ? { graphique: avant } : {}) })), change: true });
+      set({
+        change: true,
+        onglets: get().onglets.map((o) => {
+          if (o.id !== id) return o;
+          const { graphique: _, ...reste } = o;
+          return { ...reste, ...(graphique ? { graphique } : {}), quand: Date.now() };
+        }),
+      });
+      garder(get());
+    },
+
+    lier: (id, tuile) => {
+      set({
+        change: true,
+        onglets: get().onglets.map((o) => {
+          if (o.id !== id) return o;
+          const { tuile: _, ...reste } = o;
+          return { ...reste, ...(tuile ? { tuile } : {}) };
+        }),
+      });
       garder(get());
     },
 
@@ -382,6 +403,15 @@ export function toutesLesRequetes(): string {
     .filter((o) => o.sql.trim())
     .map((o) => `-- ${o.nom.replace(/\s+/g, ' ') || textes().onglets.sansTitre}\n${terminer(o.sql.trim())}\n`)
     .join('\n');
+}
+
+/** Requêtes de ce navigateur, base par base. Celles de la base ouverte viennent d'abord. */
+export function requetesParBase(): { cle: string; dialecte: Dialecte; onglets: Onglet[] }[] {
+  const d = useDocuments.getState();
+  const cles = clesLocales('requetes:').map((c) => c.slice('requetes:'.length));
+  return [...new Set([d.cle, ...cles])].filter((cle) => /^(?:exemple|base|pg):/.test(cle)).map((cle) => ({
+    cle, dialecte: cle.startsWith('pg:') ? ('postgres' as const) : ('sqlite' as const), onglets: (cle === d.cle ? d.onglets : (gardes(cle)?.onglets ?? [])).filter((o) => o.sql.trim()),
+  })).filter((b) => b.onglets.length > 0);
 }
 
 /** Oublie les requêtes et la disposition, si elles empêchent la page de s'afficher. */
