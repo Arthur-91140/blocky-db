@@ -8,6 +8,7 @@ import { useBases } from '../etat/bases.ts';
 import { avecCompte, useCompte } from '../etat/compte.ts';
 import { useTextes } from '../etat/preferences.ts';
 import { adresse, estExemple, useSources } from '../etat/sources.ts';
+import { EtatPostgres } from '../postgres/Fenetres.tsx';
 import { Dialogue } from './Dialogue.tsx';
 import { Menu } from './Menu.tsx';
 import type { Entree } from './Menu.tsx';
@@ -16,18 +17,22 @@ export function MenuBases() {
   const t = useTextes();
   const { cle, nom, relire, choisir } = useSources();
   const { ouvrir, annoncer } = useCompte();
-  const bases = useBases((b) => b.bases);
+  const { bases, connexions } = useBases();
   const ouverte = bases.find((b) => cle === `base:${b.id}`);
+  const connexion = connexions.find((c) => cle === `pg:${c.id}`);
 
   const entrees: Entree[] = [
     { texte: t.entete.exemple, choisie: estExemple(cle), faire: () => void choisir('exemple') },
     ...(bases.length ? [{ genre: 'titre' as const, texte: t.bases.importees }] : []),
     ...bases.map((b) => ({ texte: b.nom, choisie: b === ouverte, faire: () => void choisir(`base:${b.id}`) })),
+    ...(connexions.length ? [{ genre: 'titre' as const, texte: 'PostgreSQL' }] : []),
+    ...connexions.map((c) => ({ texte: c.nom, aide: c.hote, choisie: c === connexion, faire: () => void choisir(`pg:${c.id}`) })),
     { genre: 'filet' },
     { texte: t.bases.importer, faire: () => avecCompte(t.compte.importer, () => ouvrir({ genre: 'import' })) },
+    { texte: t.postgres.menu, faire: () => avecCompte(t.compte.postgres, () => ouvrir({ genre: 'postgres' })) },
     { genre: 'filet' },
-    { texte: t.entete.telecharger, faire: () => void telecharger(adresse(cle, 'fichier')) },
   ];
+  if (!connexion) entrees.push({ texte: t.entete.telecharger, faire: () => void telecharger(adresse(cle, 'fichier')) });
   if (estExemple(cle)) {
     entrees.push({
       texte: t.entete.reinitialiser,
@@ -40,11 +45,18 @@ export function MenuBases() {
       { texte: t.bases.supprimer, faire: () => ouvrir({ genre: 'supprimer_base', base: ouverte }) },
     );
   }
+  if (connexion) {
+    entrees.push(
+      { texte: `${t.postgres.modifier}…`, faire: () => ouvrir({ genre: 'postgres', id: connexion.id }) },
+      { texte: t.postgres.supprimer, faire: () => ouvrir({ genre: 'supprimer_pg', id: connexion.id }) },
+    );
+  }
   return (
     <>
       <Menu etiquette={t.entete.choisirBase} entrees={entrees}>
-        <span className="entete-base">{nom || t.commun.chargement}</span>
+        <span className="entete-base">{nom || connexion?.nom || t.commun.chargement}</span>
       </Menu>
+      <EtatPostgres />
       {estExemple(cle) && <span className="doux entete-note">{t.entete.exemple}</span>}
     </>
   );

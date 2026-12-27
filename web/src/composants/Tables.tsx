@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useDocuments } from '../etat/documents.ts';
 import { nombre, useTextes } from '../etat/preferences.ts';
 import { schemaActuel, useSources } from '../etat/sources.ts';
+import { expliquer } from '../langue/erreurs.ts';
 import { Chevron, Cle, Lignes, Plus } from './Icones.tsx';
 
 /** Ajoute la table à la requête affichée ; en commence une si la page est blanche. */
@@ -32,6 +33,8 @@ const typeCourt = (type: string) => type.toLowerCase().replace('character varyin
 function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: boolean; basculer: () => void }) {
   const t = useTextes().tables;
   const lecture = useDocuments((d) => d.lecture);
+  /** PostgreSQL ne connaît que l'ordre de grandeur. */
+  const estime = useSources((s) => s.dialecte === 'postgres');
   const nom = table.schema ? `${table.schema}.${table.nom}` : table.nom;
   return (
     <li>
@@ -46,7 +49,7 @@ function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: bool
         >
           <Chevron />
           <span>{nom}</span>
-          <span className="doux nombre table-nombre">{table.genre === 'vue' ? t.vue : table.lignes !== null && nombre(table.lignes)}</span>
+          <span className="doux nombre table-nombre">{table.genre === 'vue' ? t.vue : table.lignes !== null && `${estime ? '~' : ''}${nombre(table.lignes)}`}</span>
         </button>
         {!lecture && (
           <span className="table-actions">
@@ -84,7 +87,7 @@ function Table({ table, ouverte, basculer }: { table: TableSchema; ouverte: bool
 
 export function Tables() {
   const t = useTextes();
-  const { tables, etat, relire } = useSources();
+  const { tables, etat, erreur, dialecte, relire } = useSources();
   const [ouvertes, setOuvertes] = useState<ReadonlySet<string>>(new Set());
   const [filtre, setFiltre] = useState('');
   const visibles = useMemo(() => tables.filter((x) => x.nom.toLowerCase().includes(filtre.trim().toLowerCase())), [tables, filtre]);
@@ -105,7 +108,7 @@ export function Tables() {
       )}
       {etat === 'erreur' && (
         <div className="tables-vide">
-          <p>{t.tables.echec}</p>
+          <p>{erreur ? expliquer(erreur, { sql: '', dialecte, schema: schemaActuel() }).titre : t.tables.echec}</p>
           <button type="button" className="lien" onClick={() => void relire()}>{t.commun.reessayer}</button>
         </div>
       )}
