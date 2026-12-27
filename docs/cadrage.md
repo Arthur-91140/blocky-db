@@ -81,6 +81,27 @@ et en SQL. Modifier l'une met les deux autres à jour.
 | Isolation | Un processus à part, sans accès aux fichiers : un serveur mal intentionné ne peut pas faire tomber le site |
 | Chiffrement | TLS dès que possible, avertissement et confirmation sinon |
 
+## L'IA
+
+Un panneau aide à écrire une requête, à la modifier, à l'expliquer, à
+l'améliorer ou à la corriger. Il commente aussi un résultat, propose des
+questions et crée des tables. Il s'ouvre en colonne à droite, par un petit
+bouton posé sur l'éditeur SQL.
+
+| Sujet | Décision |
+| --- | --- |
+| Clé | Chacun donne la sienne. Elle est oubliée à la fin de la session, sauf si l'on demande de l'enregistrer chiffrée. Un compte est nécessaire |
+| Fournisseurs | Anthropic, OpenAI, Google, Mistral, ou une adresse libre au format d'OpenAI. Chacun choisit son modèle |
+| Adresse libre | En `https`, sur Internet seulement, avec les mêmes refus que PostgreSQL. Aucune redirection n'est suivie |
+| Données envoyées | Réglage par base, gardé dans le navigateur : la structure seule au départ, puis quelques valeurs, puis les résultats. Une réponse faite avec plus de données n'est pas rappelée au modèle quand on en permet moins |
+| Proposition | Les changements sont montrés ligne par ligne. Rien n'est remplacé sans un clic, et « Annuler » revient en arrière |
+| Vérification | La base contrôle la requête sans l'exécuter. Si elle la refuse, le modèle a deux essais pour la corriger. Un script qui crée ses tables n'est contrôlé que jusqu'à la première création |
+| Exécution | Toujours par l'utilisateur |
+| Discussions | Une par requête, gardées dans le compte. Fermer la requête efface la sienne. Jamais jointes à un lien partagé |
+
+Les branchements ont été écrits d'après la documentation des fournisseurs et
+testés sur des réponses simulées, sans clé réelle.
+
 ## La réalisation
 
 | Sujet | Décision |
