@@ -9,7 +9,9 @@ import type { Cellule, Resultat } from '../commun/resultat.ts';
 import { devinerEncodage, morceaux } from '../import/csv.ts';
 import { decouperScript } from '../import/decoupage.ts';
 import { decrire, verser } from '../import/tableaux.ts';
+import { changeLesDefinitions, changerLesDefinitions, ouvreLesDefinitions } from './definition.ts';
 import { ouvrir, traduireErreur } from './gardien.ts';
+import type { BaseGardee } from './gardien.ts';
 import type { Commande, CommandeExecuter, CommandeScript, CommandeVerser, Reponses } from './protocole.ts';
 
 /** Compression des grands tableaux : au-delà, le temps passé ne se rattrape plus en transport. */
@@ -51,13 +53,33 @@ function lancer(db: DatabaseSync, sql: string, { lignesMax, poidsMax, complet, e
   return { ...reste, lignes, ...(ecrit ? { json: gzipSync(ecrit.finir(reste), { level: NIVEAU }) } : {}) };
 }
 
+const sansTableau = (modifiees: number | null, duree = 0): Resultat => ({ colonnes: [], lignes: [], tronque: false, modifiees, duree });
+
+/** Exécute une instruction après l'autre, en prenant à part celles qui changent les définitions des tables. */
+function suivre(base: BaseGardee, c: CommandeExecuter): (sql: string) => Resultat {
+  let ouvertes = false;
+  return (sql) => {
+    const reglage = c.ecriture ? ouvreLesDefinitions(sql) : null;
+    if (reglage !== null) {
+      ouvertes = reglage;
+      return sansTableau(null);
+    }
+    if (!ouvertes || !changeLesDefinitions(sql)) return lancer(base.db, sql, c);
+    const debut = performance.now();
+    const tables = changerLesDefinitions(base, sql);
+    return sansTableau(tables, performance.now() - debut);
+  };
+}
+
 function executer(c: CommandeExecuter): Reponses['executer'] {
-  const { db, refus, fermer } = ouvrir(c.fichier, { ecriture: c.ecriture, tailleMax: c.tailleMax });
+  const base = ouvrir(c.fichier, { ecriture: c.ecriture, tailleMax: c.tailleMax });
+  const { db, refus, fermer } = base;
+  const passer = suivre(base, c);
   const resultats: Resultat[] = [];
   let rang = 0;
   try {
     if (c.atomique) db.exec('BEGIN');
-    for (; rang < c.instructions.length; rang++) resultats.push(lancer(db, c.instructions[rang]!, c));
+    for (; rang < c.instructions.length; rang++) resultats.push(passer(c.instructions[rang]!));
     if (c.atomique) db.exec('COMMIT');
     else if (db.isTransaction) throw new ErreurMoteur('transaction_ouverte', 'transaction left open');
     return { resultats };
@@ -130,7 +152,14 @@ function valider(fichier: string, instructions: string[]): Reponses['valider'] {
   const { db, refus, fermer } = ouvrir(fichier, { ecriture: false });
   let rang = 0;
   try {
-    for (; rang < instructions.length; rang++) db.prepare(instructions[rang]!);
+    let ouvertes = false;
+    for (; rang < instructions.length; rang++) {
+      const sql = instructions[rang]!;
+      const reglage = ouvreLesDefinitions(sql);
+      ouvertes = reglage ?? ouvertes;
+      // Un changement de définition ne se contrôle qu'en l'exécutant
+      if (reglage === null && !(ouvertes && changeLesDefinitions(sql))) db.prepare(sql);
+    }
     return { valide: true };
   } catch (e) {
     throw traduireErreur(e, refus(), { instruction: rang });

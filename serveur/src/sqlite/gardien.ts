@@ -27,17 +27,21 @@ export interface OptionsOuverture {
   tailleMax?: number;
   /** Base en cours de création, effacée au moindre échec : inutile de la protéger des coupures. */
   neuve?: boolean;
+  /** Accepte les textes entre guillemets doubles, que d'anciennes définitions emploient. */
+  anciensTextes?: boolean;
 }
 
 export interface BaseGardee {
   db: DatabaseSync;
   /** Dernier refus opposé par le gardien, pour expliquer l'erreur vague de SQLite. */
   refus: () => string | null;
+  /** Pour ce que le site écrit lui-même. Aucun SQL de visiteur ne doit y passer. */
+  sansGarde: (faire: () => void) => void;
   fermer: () => void;
 }
 
-export function ouvrir(fichier: string, { ecriture, tailleMax, neuve = false }: OptionsOuverture): BaseGardee {
-  const db = new DatabaseSync(fichier, { readOnly: !ecriture, allowExtension: false, defensive: true, timeout: 2000 });
+export function ouvrir(fichier: string, { ecriture, tailleMax, neuve = false, anciensTextes = false }: OptionsOuverture): BaseGardee {
+  const db = new DatabaseSync(fichier, { readOnly: !ecriture, allowExtension: false, defensive: true, enableDoubleQuotedStringLiterals: anciensTextes, timeout: 2000 });
   db.limits.length = VALEUR_MAX;
   // Les tris restent en mémoire, donc sous surveillance, au lieu de remplir le disque
   db.exec('PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF; PRAGMA cell_size_check = ON;');
@@ -52,7 +56,7 @@ export function ouvrir(fichier: string, { ecriture, tailleMax, neuve = false }: 
     refus = quoi;
     return constants.SQLITE_DENY;
   };
-  db.setAuthorizer((action, a, b) => {
+  const garde: Parameters<DatabaseSync['setAuthorizer']>[0] = (action, a, b) => {
     switch (action) {
       case constants.SQLITE_ATTACH:
       case constants.SQLITE_DETACH:
@@ -64,8 +68,19 @@ export function ouvrir(fichier: string, { ecriture, tailleMax, neuve = false }: 
       default:
         return constants.SQLITE_OK;
     }
-  });
-  return { db, refus: () => refus, fermer: () => db.close() };
+  };
+  db.setAuthorizer(garde);
+  const sansGarde = (faire: () => void) => {
+    db.setAuthorizer(null);
+    db.enableDefensive(false);
+    try {
+      faire();
+    } finally {
+      db.enableDefensive(true);
+      db.setAuthorizer(garde);
+    }
+  };
+  return { db, refus: () => refus, sansGarde, fermer: () => db.close() };
 }
 
 interface ErreurSqlite extends Error {
