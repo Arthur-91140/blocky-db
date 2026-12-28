@@ -4,7 +4,7 @@ import { TAILLE_MIN, garderLesColonnes } from '@blocky-db/graphiques';
 import type { Dashboard, Tuile } from '@blocky-db/graphiques';
 import type { DemandeDashboard, ExtraitResultat, Niveau, TuileConnue, TuileProposee, TuilesProposees } from '@blocky-db/serveur/api';
 import { variablesDe } from '@blocky-db/sql';
-import { avecCompte } from '../etat/compte.ts';
+import { avecCompte, useCompte } from '../etat/compte.ts';
 import { ajouterUneTuile, modifier, placerUneTuile, useDashboards } from '../etat/dashboards.ts';
 import type { TuileNeuve } from '../etat/dashboards.ts';
 import { amorcer, extraireDesLignes, extraireDuGraphique, niveauDe, useIa } from '../etat/ia.ts';
@@ -91,7 +91,12 @@ function demanderSur(t: Tuile, demande: string, visee: Omit<NonNullable<DemandeD
 }
 
 const nommer = (t: Tuile) => t.titre || textes().dashboards.genres[t.genre]!;
-export const commenterLaTuile = (t: Tuile): void => demanderSur(t, textes().ia.demandeCommenter(nommer(t)), {}, true);
+export function commenterLaTuile(t: Tuile): void {
+  // Une tuile encore en lecture, ou en panne, n'a rien à commenter
+  const d = dessinees.get(t.id);
+  if (!d?.contexte.current && !d?.lignes.current) return useCompte.getState().annoncer(textes().ia.tuileSansValeurs);
+  demanderSur(t, textes().ia.demandeCommenter(nommer(t)), {}, true);
+}
 export const corrigerLaTuile = (t: Tuile, titre: string, erreur: string): void => demanderSur(t, textes().ia.demandeCorriger(nommer(t), titre), { erreur: erreur.slice(0, 2000) }, false);
 
 // ------------------------------------------------------------------ ce qui revient
