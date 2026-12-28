@@ -11,7 +11,7 @@ import { useCompte } from '../src/etat/compte.ts';
 import { montrerLeDashboard, revenir, useDashboards } from '../src/etat/dashboards.ts';
 import { useDocuments } from '../src/etat/documents.ts';
 import { useGraphiques } from '../src/etat/graphiques.ts';
-import { useIa } from '../src/etat/ia.ts';
+import { niveauDe, useIa } from '../src/etat/ia.ts';
 import { memeGraphique } from '../src/ia/GraphiquePropose.tsx';
 import { VueIa } from '../src/ia/Panneau.tsx';
 
@@ -150,18 +150,62 @@ describe('commenter et corriger', () => {
     const t = d.tuiles.find((x) => x.id === 'dernieres')!;
     commenterLaTuile(t);
     await attendre();
+    expect(useIa.getState().saisie).toBe('Commente la tuile « Dernières parties »');
+    expect(texte()).toContain('ses valeurs doivent partir chez Anthropic. L’accord vaudra ensuite pour toutes vos demandes sur');
+    // Sans l'accord, ni le bouton ni la touche Entrée n'envoient une demande vide de chiffres
+    expect(boutons('Envoyer')[0]!.disabled).toBe(true);
+    await act(async () => void page.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await attendre();
     expect(envois()).toEqual([]);
-    expect([useIa.getState().saisie, useCompte.getState().annonce?.texte]).toEqual(['Commente la tuile « Dernières parties »', 'Il faut permettre l’envoi des résultats']);
 
     reponse = { texte: 'Beaucoup de parties en décembre.' };
-    act(() => useIa.getState().permettre('exemple:fr', 'resultats'));
-    await cliquer('Envoyer');
+    await cliquer('Permettre et envoyer');
+    expect(boutons('Permettre et envoyer')).toEqual([]);
+    expect(envois()).toHaveLength(1);
     const { corps } = envois()[0]!;
+    expect(corps.niveau).toBe('resultats');
     expect(corps.visee).toEqual({ id: 'dernieres' });
     expect(corps.valeurs).toEqual([{ id: 'dernieres', resultat: { colonnes: ['debut'], lignes: resultat.lignes.slice(0, 50), tronque: true } }]);
 
     await cliquer('En faire une note');
     expect(e().ouvert!.tuiles.at(-1)).toMatchObject({ genre: 'texte', titre: 'Ce qu’il faut retenir', texte: 'Beaucoup de parties en décembre.' });
+  });
+
+  it('laisse partir une autre demande sans les résultats', async () => {
+    const d = dashboardExemple('fr');
+    await ouvrir(d);
+    montrer('dernieres');
+    commenterLaTuile(d.tuiles.find((x) => x.id === 'dernieres')!);
+    await attendre();
+    act(() => useIa.getState().ecrire('Ajoute les parties par pays'));
+    expect(boutons('Permettre et envoyer')).toEqual([]);
+    await cliquer('Envoyer');
+    expect(envois()[0]!.corps).toMatchObject({ demande: 'Ajoute les parties par pays', niveau: 'structure' });
+  });
+
+  it('ne commente pas une tuile qui ne montre rien', async () => {
+    const d = dashboardExemple('fr');
+    await ouvrir(d);
+    useIa.getState().permettre('exemple:fr', 'resultats');
+    commenterLaTuile(d.tuiles.find((x) => x.id === 'dernieres')!);
+    await attendre();
+    expect(envois()).toEqual([]);
+    expect([useIa.getState().saisie, useCompte.getState().annonce?.texte]).toEqual(['', 'Cette tuile ne montre aucune valeur pour l’instant']);
+  });
+
+  it('demande l’accord et répond pour la base de la tuile, pas pour celle du dashboard', async () => {
+    const ailleurs = 'base:00000000-0000-4000-8000-000000000000';
+    const d = dashboardExemple('fr');
+    const t = { ...d.tuiles.find((x) => x.id === 'dernieres')!, source: ailleurs };
+    await ouvrir({ ...d, tuiles: d.tuiles.map((x) => (x.id === t.id ? t : x)) });
+    montrer(t.id);
+    reponse = { texte: 'Rien de neuf ailleurs.' };
+    commenterLaTuile(t);
+    await attendre();
+    await cliquer('Permettre et envoyer');
+    expect(envois()[0]).toMatchObject({ url: `/api/ia/dashboards/${ailleurs}/${d.id}`, corps: { niveau: 'resultats', valeurs: [{ id: t.id }] } });
+    expect(texte()).toContain('Rien de neuf ailleurs.');
+    expect([niveauDe('exemple:fr'), niveauDe(ailleurs)]).toEqual(['structure', 'resultats']);
   });
 
   it('envoie la requête d’une tuile en panne avec son erreur, jamais celles d’une autre base', async () => {
