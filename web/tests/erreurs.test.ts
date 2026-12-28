@@ -25,6 +25,13 @@ describe('erreurs des moteurs', () => {
     expect(faute('SELECT j.tite FROM jeux j', 'no such column: j.tite')).toMatchObject({ aide: 'Vouliez-vous dire « titre » ?', ou: 'tite' });
   });
 
+  it('dit pourquoi une définition de table n’a pas changé', () => {
+    const sql = "PRAGMA writable_schema = ON; UPDATE sqlite_master SET sql = ''";
+    const dire = (raison: string) => expliquer(new ErreurApi(422, { code: 'moteur_definition', message: 'x', detail: { instruction: 1, raison, complement: 'jeux' } }), { sql, dialecte: 'sqlite', schema: schema('sqlite') });
+    expect(dire('lignes')).toMatchObject({ titre: 'La définition de « jeux » n’a pas été changée.', aide: 'Des lignes ne respectent pas la nouvelle contrainte. Corrigez-les d’abord.', origine: 'x' });
+    expect(new Set(['objet', 'colonnes', 'lignes'].map((r) => dire(r).aide)).size).toBe(3);
+  });
+
   it('explique les guillemets employés pour un texte', () => {
     expect(faute('SELECT * FROM jeux WHERE titre = "Hades"', 'no such column: "Hades" - should this be a string literal in single-quotes?')).toMatchObject({
       titre: 'La colonne « Hades » n’existe pas dans les tables utilisées.', aide: 'S’il s’agit d’un texte, entourez-le d’apostrophes : \'Hades\'.', ou: 'Hades',
