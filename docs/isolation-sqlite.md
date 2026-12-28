@@ -21,6 +21,26 @@ secrets du serveur ne lui sont pas transmis.
   liste de réglages sans danger est permise ;
 - les fonctions qui chargent une extension ou touchent au disque.
 
+## Changer les contraintes d'une table
+
+SQLite ne sait pas modifier une contrainte `CHECK` avec `ALTER TABLE`. Beaucoup de
+scripts passent donc par `PRAGMA writable_schema`, puis réécrivent la définition
+de la table dans `sqlite_master`. Laissé libre, ce réglage permet de rendre une
+base illisible : le site ne l'active jamais pour un visiteur.
+
+Un script peut quand même l'écrire. `definition.ts` applique alors son `UPDATE` à
+une copie des définitions, compare, et n'écrit lui-même que si :
+
+- seul le texte d'une table a changé, pas celui d'une vue, d'un index ou d'un
+  déclencheur ;
+- les colonnes, leurs types, leurs valeurs par défaut, les clés et les index
+  automatiques restent les mêmes, ce que l'on vérifie en créant les deux versions
+  dans une base vide ;
+- toutes les lignes respectent la nouvelle définition.
+
+Sinon, la définition d'avant est remise et le message dit pourquoi. Toute autre
+écriture dans `sqlite_master` reste refusée.
+
 ## Les plafonds
 
 | Plafond | Comment il est tenu |
