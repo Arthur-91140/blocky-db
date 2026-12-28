@@ -383,7 +383,7 @@ export const en: Textes = {
     inviteDashboard: 'Ask for tiles or a change',
     amorceDashboard: 'A dashboard to track ',
     commenterTuile: 'Comment with AI',
-    accord: (qui, base) => `To comment on this tile, its values have to go to ${qui}. This will then apply to all your requests about ${base}.`,
+    accord: (qui, base) => `To comment on this tile, its values have to go to ${qui}. This will then apply to all your requests about “${base}”.`,
     permettreEtEnvoyer: 'Allow and send',
     tuileSansValeurs: 'This tile shows no values yet',
     demandeCommenter: (titre) => `Comment on the tile “${titre}”`,

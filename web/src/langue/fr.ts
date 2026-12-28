@@ -387,7 +387,7 @@ export const fr = {
     inviteDashboard: 'Demander des tuiles ou un changement',
     amorceDashboard: 'Un dashboard pour suivre ',
     commenterTuile: 'Commenter avec l’IA',
-    accord: (qui: string, base: string) => `Pour commenter cette tuile, ses valeurs doivent partir chez ${qui}. L’accord vaudra ensuite pour toutes vos demandes sur ${base}.`,
+    accord: (qui: string, base: string) => `Pour commenter cette tuile, ses valeurs doivent partir chez ${qui}. L’accord vaudra ensuite pour toutes vos demandes sur « ${base} ».`,
     permettreEtEnvoyer: 'Permettre et envoyer',
     tuileSansValeurs: 'Cette tuile ne montre aucune valeur pour l’instant',
     demandeCommenter: (titre: string) => `Commente la tuile « ${titre} »`,
