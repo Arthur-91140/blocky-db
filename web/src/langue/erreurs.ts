@@ -180,7 +180,7 @@ function situer(c: Contexte, rang: number, position: number | undefined, mot: st
 export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
   const t = textes().erreurs;
   const simple = (titre: string, aide: string | null = null): Explication => ({ titre, aide, origine: null, pos: null });
-  const detail = e.detail as { instruction?: number; position?: number; origine?: string; complement?: string; delai?: number; lecture?: boolean };
+  const detail = e.detail as { instruction?: number; position?: number; origine?: string; complement?: string; delai?: number; lecture?: boolean; raison?: string };
 
   switch (e.code) {
     case 'reseau':
@@ -210,6 +210,8 @@ export function expliquer(e: ErreurApi, contexte: Contexte): Explication {
       return simple(t.taille);
     case 'moteur_interdit':
       return simple(detail.lecture ? t.transactionLecture : t.interdit(detail.complement ?? 'SQL'));
+    case 'moteur_definition':
+      return { titre: t.definition(detail.complement ?? ''), aide: t.definitions[detail.raison ?? ''] ?? null, origine: e.message, pos: situer(contexte, detail.instruction ?? 0, undefined, undefined) };
     case 'moteur_lecture_seule':
       return simple(t.lectureSeule);
     case 'moteur_transaction_ouverte':

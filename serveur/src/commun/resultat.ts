@@ -44,6 +44,8 @@ export type CodeMoteur =
   | 'interdit'
   | 'lecture_seule'
   | 'transaction_ouverte'
+  /** Une définition de table ne peut pas être changée ainsi. `raison` dit pourquoi. */
+  | 'definition'
   | 'surcharge'
   | 'connexion'
   | 'fichier'

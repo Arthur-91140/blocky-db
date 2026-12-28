@@ -98,13 +98,97 @@ describe('structure', () => {
   });
 });
 
+describe('définitions', () => {
+  const NOTEE = "CREATE TABLE notes (id INTEGER PRIMARY KEY, jeu INTEGER NOT NULL REFERENCES jeux ON DELETE CASCADE, avis TEXT UNIQUE CHECK (avis IN ('bon', 'nul')))";
+  const [OUVRIR, FERMER] = ['PRAGMA writable_schema = ON', 'PRAGMA writable_schema = RESET'];
+  const elargir = "UPDATE sqlite_master SET sql = replace(sql, '''nul''', '''nul'', ''moyen''') WHERE type = 'table' AND name = 'notes'";
+  const ecrire = (...sql: string[]) => executer(sql, { ecriture: true });
+  const lire = (sql: string) => {
+    const db = new DatabaseSync(fichier, { readOnly: true });
+    try {
+      return db.prepare(sql).all().map((l) => Object.values(l));
+    } finally {
+      db.close();
+    }
+  };
+  const schema = () => lire('SELECT rowid, * FROM sqlite_schema ORDER BY rowid');
+  beforeEach(() => ecrire(NOTEE, 'CREATE INDEX notes_jeu ON notes (jeu)', "INSERT INTO notes VALUES (1, 1, 'bon'), (2, 2, 'nul')"));
+
+  it('élargit une contrainte au milieu d’un script, sans perdre les lignes liées', async () => {
+    const { resultats } = await ecrire(
+      'PRAGMA foreign_keys = ON', 'BEGIN IMMEDIATE', OUVRIR, elargir, FERMER, "INSERT INTO notes VALUES (3, 3, 'moyen')", 'COMMIT', 'PRAGMA integrity_check', 'PRAGMA foreign_key_check',
+    );
+    expect(resultats[3]).toMatchObject({ colonnes: [], modifiees: 1 });
+    expect(resultats.slice(-2).map((r) => r.lignes)).toEqual([[['ok']], []]);
+    expect(lire('SELECT id, avis FROM notes ORDER BY id')).toEqual([[1, 'bon'], [2, 'nul'], [3, 'moyen']]);
+    expect((await echec(ecrire("INSERT INTO notes VALUES (4, 3, 'autre')"))).message).toContain('CHECK constraint failed');
+  });
+
+  it('accepte les anciens textes entre guillemets doubles', async () => {
+    const db = new DatabaseSync(fichier, { enableDoubleQuotedStringLiterals: true });
+    db.exec('CREATE TABLE lieux (genre TEXT CHECK (genre IN ("carte","rattachement")))');
+    db.close();
+    await ecrire(OUVRIR, `UPDATE "main"."sqlite_schema" SET sql = replace(sql, '"rattachement"', '"rattachement","fiche"') WHERE name = 'lieux'`, FERMER, "INSERT INTO lieux VALUES ('fiche')");
+    expect(lire('SELECT genre FROM lieux')).toEqual([['fiche']]);
+  });
+
+  it.each([
+    ['une colonne de plus', "SET sql = replace(sql, 'avis TEXT', 'plus TEXT, avis TEXT') WHERE name = 'notes'", 'colonnes'],
+    ['un autre type', "SET sql = replace(sql, 'avis TEXT', 'avis BLOB') WHERE name = 'notes'", 'colonnes'],
+    ['une unicité en moins', "SET sql = replace(sql, 'UNIQUE ', '') WHERE name = 'notes'", 'colonnes'],
+    ['une clé qui se numérote', "SET sql = replace(sql, 'PRIMARY KEY', 'PRIMARY KEY AUTOINCREMENT') WHERE name = 'notes'", 'colonnes'],
+    ['un autre nom', "SET sql = replace(sql, 'TABLE notes', 'TABLE autres') WHERE name = 'notes'", 'colonnes'],
+    ['une requête à la place', "SET sql = 'SELECT 1' WHERE name = 'notes'", 'colonnes'],
+    ['une contrainte que des lignes ne respectent pas', "SET sql = replace(sql, '''nul''', '''rien''') WHERE name = 'notes'", 'lignes'],
+    ['une définition effacée', "SET sql = NULL WHERE name = 'notes'", 'objet'],
+    ['une page déplacée', "SET rootpage = 2 WHERE name = 'notes'", 'objet'],
+    ['un rang déplacé', "SET rowid = 99 WHERE name = 'notes'", 'objet'],
+    ['une vue', "SET sql = replace(sql, 'titre', 'id') WHERE name = 'titres'", 'objet'],
+    ['un index', "SET sql = replace(sql, 'jeu)', 'avis)') WHERE name = 'notes_jeu'", 'objet'],
+  ])('refuse %s, et ne laisse rien derrière', async (_quoi, suite, raison) => {
+    const avant = schema();
+    // Hors transaction : ce qui a précédé est déjà validé
+    const e = await echec(ecrire('BEGIN', 'COMMIT', OUVRIR, `UPDATE sqlite_master ${suite}`));
+    expect(e).toMatchObject({ code: 'definition', detail: { raison, instruction: 3 } });
+    expect(schema()).toEqual(avant);
+    expect(lire('PRAGMA integrity_check')).toEqual([['ok']]);
+  });
+
+  it('ne garde d’une définition que la table, pas ce qui la suit', async () => {
+    await ecrire(OUVRIR, "UPDATE sqlite_master SET sql = replace(sql, '''nul''', '''nul'', ''moyen''') || '; DROP TABLE studios' WHERE name = 'notes'", FERMER);
+    expect(lire("SELECT sql FROM sqlite_schema WHERE name = 'notes'")[0]![0]).toBe(NOTEE.replace("'nul'", "'nul', 'moyen'"));
+    expect(await compter('studios')).toBe(2);
+  });
+
+  it('n’ouvre rien d’autre', async () => {
+    const avant = schema();
+    for (const [sql, ...suite] of [
+      [elargir], [OUVRIR, FERMER, elargir], [OUVRIR, "DELETE FROM sqlite_master WHERE name = 'notes'"], [OUVRIR, "INSERT INTO sqlite_master VALUES ('table', 'x', 'x', 2, 'CREATE TABLE x (a)')"],
+      [OUVRIR, "WITH a AS (SELECT 1) UPDATE sqlite_master SET rootpage = 2 WHERE name = 'notes'"],
+    ] as [string, ...string[]][]) {
+      expect((await echec(ecrire(sql, ...suite))).message).toContain('may not be modified');
+    }
+    // Les fonctions et les fichiers interdits le restent dans une définition
+    expect((await echec(ecrire(OUVRIR, `UPDATE sqlite_master SET sql = 'ATTACH ''${dehors}'' AS x' WHERE name = 'notes'`))).code).toBe('interdit');
+    expect((await echec(executer([OUVRIR]))).code).toBe('interdit');
+    expect([schema(), existsSync(dehors)]).toEqual([avant, false]);
+  });
+
+  it('valide un tel script sans l’exécuter', async () => {
+    const avant = schema();
+    expect(await ateliers.lancer({ action: 'valider', fichier, instructions: [OUVRIR, elargir, FERMER, 'SELECT avis FROM notes'] }, 5000)).toEqual({ valide: true });
+    expect((await echec(ateliers.lancer({ action: 'valider', fichier, instructions: [OUVRIR, FERMER, elargir] }, 5000))).message).toContain('may not be modified');
+    expect(schema()).toEqual(avant);
+  });
+});
+
 describe('limites', () => {
   it.each([
     [`ATTACH '${dehors}' AS x`],
     [`VACUUM INTO '${dehors}'`],
     ['PRAGMA max_page_count = 1000000'],
     ['PRAGMA journal_mode = OFF'],
-    ['PRAGMA writable_schema = ON'],
+    ['PRAGMA writable_schema'],
     ["SELECT load_extension('x')"],
   ])('refuse %s', async (sql) => {
     expect((await echec(executer([sql], { ecriture: true }))).code).toBe('interdit');
@@ -194,6 +278,8 @@ describe('partage entre les personnes', () => {
 
   it('garde toujours un processus pour les autres', () =>
     avec(2, async (pour) => {
+      // Les deux processus sont prêts : on ne mesure pas leur démarrage
+      await Promise.all([pour('eve'), pour('zoé')]);
       let finies = 0;
       const longues = [1, 2, 3].map(() => echec(pour('ana', SANS_FIN, 700)).then(() => finies++));
       await pour('bob');

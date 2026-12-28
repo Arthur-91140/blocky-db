@@ -637,6 +637,12 @@ export const en: Textes = {
     memoire: 'The query needed too much memory and was stopped.',
     taille: 'The database would exceed its maximum size. Nothing was changed.',
     interdit: (quoi) => `${quoi} is not allowed on this site.`,
+    definition: (nom) => `The definition of “${nom}” was not changed.`,
+    definitions: {
+      objet: 'Only the constraints of a table can change this way. For a view, an index or a trigger, drop it and create it again.',
+      colonnes: 'Columns, their types and their keys must stay the same. To change them, use ALTER TABLE or create the table again.',
+      lignes: 'Some rows do not meet the new constraint. Fix them first.',
+    },
     lectureSeule: 'This database is open read-only.',
     permettreLEcriture: 'You can allow writing at the top of the page.',
     transactionLecture: 'In read-only mode, blocky-db handles the transaction: remove BEGIN and COMMIT, or allow writing.',
