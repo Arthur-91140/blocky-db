@@ -641,6 +641,12 @@ export const fr = {
     memoire: 'La requête demandait trop de mémoire et a été arrêtée.',
     taille: 'La base atteindrait sa taille maximale. Rien n’a été modifié.',
     interdit: (quoi: string) => `${quoi} n’est pas permis sur ce site.`,
+    definition: (nom: string) => `La définition de « ${nom} » n’a pas été changée.`,
+    definitions: {
+      objet: 'Seules les contraintes d’une table peuvent changer ainsi. Pour une vue, un index ou un déclencheur, supprimez-le puis recréez-le.',
+      colonnes: 'Les colonnes, leurs types et leurs clés doivent rester les mêmes. Pour les changer, utilisez ALTER TABLE ou recréez la table.',
+      lignes: 'Des lignes ne respectent pas la nouvelle contrainte. Corrigez-les d’abord.',
+    } as Record<string, string>,
     lectureSeule: 'Cette base est ouverte en lecture seule.',
     permettreLEcriture: 'Vous pouvez permettre l’écriture en haut de la page.',
     transactionLecture: 'En lecture seule, blocky-db gère la transaction : retirez BEGIN et COMMIT, ou permettez l’écriture.',
