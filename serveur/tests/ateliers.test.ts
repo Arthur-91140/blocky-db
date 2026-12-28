@@ -278,6 +278,8 @@ describe('partage entre les personnes', () => {
 
   it('garde toujours un processus pour les autres', () =>
     avec(2, async (pour) => {
+      // Les deux processus sont prêts : on ne mesure pas leur démarrage
+      await Promise.all([pour('eve'), pour('zoé')]);
       let finies = 0;
       const longues = [1, 2, 3].map(() => echec(pour('ana', SANS_FIN, 700)).then(() => finies++));
       await pour('bob');
