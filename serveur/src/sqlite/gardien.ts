@@ -90,7 +90,7 @@ interface ErreurSqlite extends Error {
 
 /** Codes de https://sqlite.org/rescode.html, réduits à leur famille. */
 export function traduireErreur(e: unknown, refus: string | null, detail: { instruction?: number } = {}): ErreurMoteur {
-  if (e instanceof ErreurMoteur) return e;
+  if (e instanceof ErreurMoteur) return new ErreurMoteur(e.code, e.message, { ...detail, ...e.detail });
   const { message, errcode = 0, code } = e as ErreurSqlite;
   const famille = errcode & 0xff;
   if (refus && (famille === 23 || famille === 1)) return new ErreurMoteur('interdit', message, { ...detail, complement: refus });
