@@ -193,7 +193,7 @@ export class Assistant {
     const acces = this.cles.acces(u, session, d.fournisseur);
     // Lire la structure d'une base lointaine prend déjà du temps sur la réponse
     const debut = Date.now();
-    const consigne = ecrireLaConsigne(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
+    const consigne = ecrireLaConsigne(source.dialecte, langue, d.niveau, ...(await this.decrire(source, d.niveau)));
     const erreur = await this.erreurEnCours(source, d);
     const resultat = d.niveau === 'resultats' ? (d.resultat ?? null) : null;
     const tours: Tour[] = [
@@ -232,7 +232,7 @@ export class Assistant {
     const acces = this.cles.acces(u, session, d.fournisseur);
     // Lire la structure d'une base lointaine prend déjà du temps sur la réponse
     const debut = Date.now();
-    const consigne = ecrireLaConsigneDuDashboard(source.dialecte, langue, ...(await this.decrire(source, d.niveau)));
+    const consigne = ecrireLaConsigneDuDashboard(source.dialecte, langue, d.niveau, ...(await this.decrire(source, d.niveau)));
     const tuile = d.visee && d.tuiles.find((t) => t.id === d.visee!.id);
     const visee = tuile
       ? {
