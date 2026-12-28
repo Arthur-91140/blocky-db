@@ -26,6 +26,8 @@ export interface Sujet {
   envoi: string;
   /** Ce qui accompagne la demande, selon ce qu'on permet d'envoyer. */
   corps: (niveau: Niveau, demande: string) => Record<string, unknown>;
+  /** Vrai si la demande n'a pas de sens sans les résultats. */
+  exigeLesResultats?: (demande: string) => boolean;
 }
 
 export interface Choix {

@@ -35,6 +35,8 @@ const LIGNES_MAX = 50;
 
 /** Tuile dont parle une demande. Un nouvel essai de la même demande la retrouve. */
 const visees = new Map<string, NonNullable<DemandeDashboard['visee']>>();
+/** Demandes qui commentent ce que montre une tuile : sans ses valeurs, l'IA n'aurait rien à en dire. */
+const commentaires = new Set<string>();
 
 function valeursDe(ids: string[]): { id: string; resultat: ExtraitResultat }[] {
   return ids.flatMap((id) => {
@@ -54,6 +56,7 @@ function decrire(t: Tuile, source: string, niveau: Niveau): TuileConnue {
 
 export const sujetDuDashboard = (source: string, dashboard: string): Sujet => ({
   source, requete: dashboard, envoi: `/api/ia/dashboards/${source}/${dashboard}`,
+  exigeLesResultats: (demande) => commentaires.has(demande),
   corps: (niveau, demande) => {
     const d = useDashboards.getState().ouvert!;
     const visee = visees.get(demande);
@@ -74,11 +77,13 @@ export const ouvrirLIa = (composer = false): void =>
 /** Pose une question sur une tuile. Il manque parfois une clé, un modèle ou un accord : la demande attend alors dans le champ. */
 function demanderSur(t: Tuile, demande: string, visee: Omit<NonNullable<DemandeDashboard['visee']>, 'id'>, avecDonnees: boolean): void {
   avecCompte(textes().compte.ia, () => {
-    useDashboards.setState({ ia: true, reglee: null });
+    // La réponse arrive dans la discussion de sa base : c'est elle qu'il faut montrer
+    useDashboards.setState({ ia: true, baseIa: t.source!, reglee: null });
     visees.set(demande, { id: t.id, ...visee });
+    if (avecDonnees) commentaires.add(demande);
     void useIa.getState().chargerLesCles().catch(() => undefined).then(() => {
+      // Le panneau demande alors l'accord, au-dessus du champ
       const interdit = avecDonnees && niveauDe(t.source!) !== 'resultats';
-      if (interdit) useCompte.getState().annoncer(textes().ia.resultatInterdit);
       if (interdit || !useIa.getState().choix) amorcer(demande);
       else void useIa.getState().envoyer(demande, sujetDuDashboard(t.source!, useDashboards.getState().ouvert!.id));
     });
@@ -86,7 +91,12 @@ function demanderSur(t: Tuile, demande: string, visee: Omit<NonNullable<DemandeD
 }
 
 const nommer = (t: Tuile) => t.titre || textes().dashboards.genres[t.genre]!;
-export const commenterLaTuile = (t: Tuile): void => demanderSur(t, textes().ia.demandeCommenter(nommer(t)), {}, true);
+export function commenterLaTuile(t: Tuile): void {
+  // Une tuile encore en lecture, ou en panne, n'a rien à commenter
+  const d = dessinees.get(t.id);
+  if (!d?.contexte.current && !d?.lignes.current) return useCompte.getState().annoncer(textes().ia.tuileSansValeurs);
+  demanderSur(t, textes().ia.demandeCommenter(nommer(t)), {}, true);
+}
 export const corrigerLaTuile = (t: Tuile, titre: string, erreur: string): void => demanderSur(t, textes().ia.demandeCorriger(nommer(t), titre), { erreur: erreur.slice(0, 2000) }, false);
 
 // ------------------------------------------------------------------ ce qui revient

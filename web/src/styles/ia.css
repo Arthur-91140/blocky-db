@@ -324,6 +324,13 @@
   border-top: 1px solid var(--ligne-douce);
 }
 
+.ia-accord {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-bottom: 8px;
+}
+
 .ia-champ {
   display: block;
   width: 100%;

@@ -223,7 +223,12 @@ function Saisie() {
     { genre: 'titre', texte: t.envoyeTitre(base) },
     ...NIVEAUX.map((n): Entree => ({ texte: t.niveaux[n]![0], aide: t.niveaux[n]![1], choisie: n === niveau, faire: () => permettre(cle, n) })),
   ];
-  const partir = () => void envoyer(saisie, sujet);
+  const aPermettre = niveau !== 'resultats' && (sujet?.exigeLesResultats?.(saisie.trim()) ?? false);
+  const partir = () => void (aPermettre || envoyer(saisie, sujet));
+  const permettreEtPartir = () => {
+    permettre(cle, 'resultats');
+    void envoyer(saisie, sujet);
+  };
   return (
     <form
       className="ia-saisie"
@@ -232,6 +237,12 @@ function Saisie() {
         partir();
       }}
     >
+      {aPermettre && choix && (
+        <div className="ia-accord" role="status">
+          <p>{t.accord(noms(choix.fournisseur), base)}</p>
+          <button type="button" className="bouton cadre" disabled={attente !== null} onClick={permettreEtPartir}>{t.permettreEtEnvoyer}</button>
+        </div>
+      )}
       <textarea
         className="champ ia-champ" rows={1} aria-label={t.champ} placeholder={invite} value={saisie} maxLength={4000}
         onChange={(e) => ecrire(e.target.value)}
@@ -248,7 +259,7 @@ function Saisie() {
           <span className="ia-modele">{choix ? modele(choix) : t.choisirModele}</span>
         </Menu>
         <Menu etiquette={`${t.envoye} : ${t.niveaux[niveau]![0]}`} entrees={entreesNiveaux}>{t.niveaux[niveau]![0]}</Menu>
-        <button type="submit" className="bouton fort" disabled={!saisie.trim() || !choix || attente !== null}>{t.envoyer}</button>
+        <button type="submit" className="bouton fort" disabled={!saisie.trim() || !choix || attente !== null || aPermettre}>{t.envoyer}</button>
       </div>
     </form>
   );
