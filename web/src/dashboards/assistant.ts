@@ -4,7 +4,7 @@ import { TAILLE_MIN, garderLesColonnes } from '@blocky-db/graphiques';
 import type { Dashboard, Tuile } from '@blocky-db/graphiques';
 import type { DemandeDashboard, ExtraitResultat, Niveau, TuileConnue, TuileProposee, TuilesProposees } from '@blocky-db/serveur/api';
 import { variablesDe } from '@blocky-db/sql';
-import { avecCompte, useCompte } from '../etat/compte.ts';
+import { avecCompte } from '../etat/compte.ts';
 import { ajouterUneTuile, modifier, placerUneTuile, useDashboards } from '../etat/dashboards.ts';
 import type { TuileNeuve } from '../etat/dashboards.ts';
 import { amorcer, extraireDesLignes, extraireDuGraphique, niveauDe, useIa } from '../etat/ia.ts';
@@ -35,6 +35,8 @@ const LIGNES_MAX = 50;
 
 /** Tuile dont parle une demande. Un nouvel essai de la même demande la retrouve. */
 const visees = new Map<string, NonNullable<DemandeDashboard['visee']>>();
+/** Demandes qui commentent ce que montre une tuile : sans ses valeurs, l'IA n'aurait rien à en dire. */
+const commentaires = new Set<string>();
 
 function valeursDe(ids: string[]): { id: string; resultat: ExtraitResultat }[] {
   return ids.flatMap((id) => {
@@ -54,6 +56,7 @@ function decrire(t: Tuile, source: string, niveau: Niveau): TuileConnue {
 
 export const sujetDuDashboard = (source: string, dashboard: string): Sujet => ({
   source, requete: dashboard, envoi: `/api/ia/dashboards/${source}/${dashboard}`,
+  exigeLesResultats: (demande) => commentaires.has(demande),
   corps: (niveau, demande) => {
     const d = useDashboards.getState().ouvert!;
     const visee = visees.get(demande);
@@ -77,9 +80,10 @@ function demanderSur(t: Tuile, demande: string, visee: Omit<NonNullable<DemandeD
     // La réponse arrive dans la discussion de sa base : c'est elle qu'il faut montrer
     useDashboards.setState({ ia: true, baseIa: t.source!, reglee: null });
     visees.set(demande, { id: t.id, ...visee });
+    if (avecDonnees) commentaires.add(demande);
     void useIa.getState().chargerLesCles().catch(() => undefined).then(() => {
+      // Le panneau demande alors l'accord, au-dessus du champ
       const interdit = avecDonnees && niveauDe(t.source!) !== 'resultats';
-      if (interdit) useCompte.getState().annoncer(textes().ia.resultatInterdit);
       if (interdit || !useIa.getState().choix) amorcer(demande);
       else void useIa.getState().envoyer(demande, sujetDuDashboard(t.source!, useDashboards.getState().ouvert!.id));
     });
