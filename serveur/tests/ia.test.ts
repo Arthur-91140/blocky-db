@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appelerDehors, appelerIci, lireAdresse } from '../src/ia/adresse.ts';
 import type { DemandeDashboard, DemandeIa, Echange } from '../src/ia/assistant.ts';
 import { rappeler } from '../src/ia/assistant.ts';
-import { decrireStructure, lireLaReponse } from '../src/ia/consigne.ts';
+import { decrireStructure, ecrireLaConsigne, lireLaReponse } from '../src/ia/consigne.ts';
 import { GUIDE, lireGraphiqueDe, lireJson } from '../src/ia/graphiques.ts';
 import type { Appeler } from '../src/ia/types.ts';
 import { MOT_DE_PASSE, Navigateur, demarrer, inscrire } from './outils.ts';
@@ -306,6 +306,27 @@ describe('ce qui part chez le fournisseur', () => {
     await poser(n, { niveau: 'resultats', resultat });
     expect(envoye()).toContain('Secret du résultat');
     expect(envoye()).toContain('… et d’autres lignes');
+  });
+
+  it('dit au modèle que les résultats manquent, et quel réglage les joindrait', async () => {
+    const n = await avecCle();
+    const corps = { demande: 'Commente', fournisseur: 'anthropic', modele: 'claude-opus-5-6', tuiles: [] };
+    for (const niveau of ['structure', 'valeurs', 'resultats'] as const) {
+      const attendu = niveau !== 'resultats';
+      reponses = [claude('Bien.'), claude('Bien.')];
+      await poser(n, { niveau });
+      expect(envoye().includes('indique le réglage « Avec les résultats »'), `requête, ${niveau}`).toBe(attendu);
+      await n.envoyer('/api/ia/dashboards/exemple:fr/d1', { ...corps, niveau });
+      expect(envoye().includes('indique le réglage « Avec les résultats »'), `dashboard, ${niveau}`).toBe(attendu);
+    }
+  });
+
+  it('nomme ce réglage comme l’interface', () => {
+    const lire = (langue: string) => readFileSync(new URL(`../../web/src/langue/${langue}.ts`, import.meta.url), 'utf8');
+    for (const langue of ['fr', 'en'] as const) {
+      const nom = /indique le réglage « (.+?) »/.exec(ecrireLaConsigne('sqlite', langue, 'structure', '', null))![1]!;
+      expect(lire(langue)).toContain(`resultats: ['${nom}'`);
+    }
   });
 
   it('dit au modèle ce que la base reproche à la requête ouverte', async () => {
