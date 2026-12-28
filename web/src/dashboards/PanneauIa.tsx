@@ -67,13 +67,14 @@ export function PanneauIa() {
   const langue = usePreferences((p) => p.langue);
   const { bases, connexions } = useBases();
   const nommer = useNomDeBase();
-  const [source, setSource] = useState(() => basePrincipale(ouvert));
+  const [depart] = useState(() => basePrincipale(ouvert));
+  const source = useDashboards((d) => d.baseIa) ?? depart;
   const sujet = useMemo(() => sujetDuDashboard(source, ouvert.id), [source, ouvert.id]);
   useIa((i) => i.niveaux);
   const vide = ouvert.tuiles.length === 0;
   const choix: Entree[] = [
     { genre: 'titre', texte: t.baseInterrogee },
-    ...[`exemple:${langue}`, ...bases.map((b) => `base:${b.id}`), ...connexions.map((c) => `pg:${c.id}`)].map((s): Entree => ({ texte: nommer(s), choisie: s === source, faire: () => setSource(s) })),
+    ...[`exemple:${langue}`, ...bases.map((b) => `base:${b.id}`), ...connexions.map((c) => `pg:${c.id}`)].map((s): Entree => ({ texte: nommer(s), choisie: s === source, faire: () => useDashboards.setState({ baseIa: s }) })),
   ];
   const proposer = ({ dashboard, texte, questions }: Echange, cout: string | null) => {
     if (dashboard) return <Tuiles source={source} proposees={dashboard} cout={cout} />;

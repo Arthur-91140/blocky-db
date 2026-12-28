@@ -36,6 +36,8 @@ interface EtatDashboards {
   reglee: string | null;
   /** Panneau de l'IA ouvert. Les réglages d'une tuile prennent sa place. */
   ia: boolean;
+  /** Base dont parle ce panneau. null : celle que le dashboard emploie le plus. */
+  baseIa: string | null;
   /** Valeurs données aux variables, par leur nom. */
   valeurs: Record<string, Valeur[]>;
   choix: Choix[];
@@ -49,7 +51,7 @@ interface EtatDashboards {
 }
 
 export const useDashboards = create<EtatDashboards>(() => ({
-  liste: null, ouvert: null, etat: 'chargement', lecture: false, vu: 0, passe: [], futur: [], edition: false, reglee: null, ia: false, valeurs: {}, choix: [], fraicheur: 1, luLe: Date.now(), presente: false,
+  liste: null, ouvert: null, etat: 'chargement', lecture: false, vu: 0, passe: [], futur: [], edition: false, reglee: null, ia: false, baseIa: null, valeurs: {}, choix: [], fraicheur: 1, luLe: Date.now(), presente: false,
   aRelier: null,
 }));
 
@@ -146,7 +148,7 @@ const departDes = (variables: readonly Variable[]) => Object.fromEntries(variabl
 /** Montre un dashboard, en repartant des valeurs que ses variables ont au départ. */
 export function montrerLeDashboard(d: Dashboard, vu: number, lecture = false): void {
   poser({
-    ouvert: d, vu, lecture, etat: 'pret', passe: [], futur: [], reglee: null, valeurs: departDes(d.variables), choix: [], fraicheur: lire().fraicheur + 1, luLe: Date.now(),
+    ouvert: d, vu, lecture, etat: 'pret', passe: [], futur: [], reglee: null, baseIa: null, valeurs: departDes(d.variables), choix: [], fraicheur: lire().fraicheur + 1, luLe: Date.now(),
     edition: !lecture && d.tuiles.length === 0,
   });
 }

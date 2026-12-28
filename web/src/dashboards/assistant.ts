@@ -74,7 +74,8 @@ export const ouvrirLIa = (composer = false): void =>
 /** Pose une question sur une tuile. Il manque parfois une clé, un modèle ou un accord : la demande attend alors dans le champ. */
 function demanderSur(t: Tuile, demande: string, visee: Omit<NonNullable<DemandeDashboard['visee']>, 'id'>, avecDonnees: boolean): void {
   avecCompte(textes().compte.ia, () => {
-    useDashboards.setState({ ia: true, reglee: null });
+    // La réponse arrive dans la discussion de sa base : c'est elle qu'il faut montrer
+    useDashboards.setState({ ia: true, baseIa: t.source!, reglee: null });
     visees.set(demande, { id: t.id, ...visee });
     void useIa.getState().chargerLesCles().catch(() => undefined).then(() => {
       const interdit = avecDonnees && niveauDe(t.source!) !== 'resultats';
